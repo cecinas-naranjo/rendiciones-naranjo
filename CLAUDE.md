@@ -1001,3 +1001,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v237 — Unidades estimadas del inventario se redondean (requiere pegar APPS_SCRIPT.js COMPLETO)
 - Pedido del dueño: lo que se cuenta en unidades no lleva decimales. En `inventarioDia_`, cuando no se anotaron unidades en Despacho, las unidades estimadas (kilos ÷ `kgUnidad_`) se redondean al entero (antes 31,23). Solo sintaxis verificada.
+
+## v238 — El inventario en unidades usa solo las unidades anotadas (requiere pegar APPS_SCRIPT.js COMPLETO)
+- Pedido del dueño: Despacho ya permite anotar salida y retorno en kilos Y en unidades, así que el stock en unidades sale de esas unidades, sin dividir kilos. Reemplaza v237: en `inventarioDia_`, si no se anotó `salida_un`/`retorno_un`, cuenta 0 (antes estimaba kilos ÷ `kgUnidad_`). Los kilos siguen alimentando solo la comparación de kilos vs facturado. Si un día no se anotaron las unidades, ese movimiento no baja el stock. Solo sintaxis verificada.
