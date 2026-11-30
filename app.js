@@ -177,7 +177,7 @@ function enlazarCampoArchivos(id) {
 const LECTURA = new Set(['getCanal', 'getCajaChica', 'getPozoMonedas', 'listarClientes', 'getAvance', 'listaUsuarios', 'catalogo', 'misDocumentos', 'getDespacho', 'getInventario', 'getSaldosClientes', 'listarTerminales',
   'getResumen', 'getInspeccion', 'descuentosPendientes', 'efectivoParaDepositar', 'historial', 'listarMov', 'listarDevoluciones', 'getConteoEfectivo', 'porCobrar', 'listarCheques', 'listarUsuariosAdmin', 'getKpis', 'getSugerido', 'listarAdelantos', 'listarAnulaciones', 'anulacionesPendientes']);
 const MSG = { login: 'Ingresando…', catalogo: 'Preparando la app…', importarDTE: 'Importando ventas de Mi DTE…', importarDetalle: 'Importando detalle de productos…',
-  cerrarRendicion: 'Generando el archivo de rendición…', vistaPreviaRendicion: 'Armando el borrador…', generarPlanillaInventario: 'Armando la planilla de inventario…',
+  cerrarRendicion: 'Generando el archivo de rendición…', vistaPreviaRendicion: 'Armando el borrador…', informeVentaDiario: 'Armando el informe de venta diario…', generarPlanillaInventario: 'Armando la planilla de inventario…',
   subirAdjunto: 'Subiendo archivo…', getResumen: 'Calculando la rendición…', getInventario: 'Calculando el inventario…', getSaldosClientes: 'Calculando saldos…',
   misDocumentos: 'Cargando folios…', getInspeccion: 'Preparando el detalle…', xlsx: 'Preparando el lector de Excel…', getDespacho: 'Cargando despacho…', listarMov: 'Cargando…', listarDevoluciones: 'Cargando devoluciones…', getConteoEfectivo: 'Cargando el conteo…', porCobrar: 'Buscando lo que hay por cobrar…', listarCheques: 'Cargando los cheques…', listarUsuariosAdmin: 'Cargando usuarios…', listarPrecios: 'Cargando los precios…', guardarPrecios: 'Guardando los precios…', guardarUsuario: 'Guardando el usuario…', restablecerClave: 'Generando la clave…', marcarCheque: 'Guardando…', cargarCreditos: 'Cargando la lista de créditos…', generarPlanillaPorCobrar: 'Armando la planilla por cobrar…', reintentarRut: 'Buscando RUT…', historial: 'Cargando historial…', getKpis: 'Calculando los indicadores…', getSugerido: 'Calculando la carga sugerida…' };
 const textoBoton = fn => /^(guardar|save|resolver|asignar)/.test(fn) ? 'Guardando…' : /^importar/.test(fn) ? 'Importando…' : /^borrar/.test(fn) ? 'Borrando…'
@@ -3516,9 +3516,21 @@ async function vDepositos(m) {
 /* ============ HISTORIAL ============ */
 async function vHistorial(m) {
   const h = await api('historial', S.sess.token);
-  render(m, `<h2>Rendiciones cerradas</h2><p class="lead">Cada cierre genera una planilla en la carpeta Resumen Rendición.</p>` + (h.length ? `<div class="tw"><table><thead><tr><th>Fecha</th><th>Estado</th><th>Cerrada por</th><th>Archivo</th></tr></thead><tbody>
+  const mesHoy = hoyCL().slice(0, 7);
+  render(m, `<div class="card" id="ivd"><b style="font-size:17px">Informe de venta diario</b>
+      <p class="muted" style="margin:4px 0 10px">Arma la planilla del mes con la venta, kilos, folios y RUT de cada vendedor, supermercado y distribuidor, a partir de lo importado de Mi DTE. Retorno, crédito y cobranza se agregan después.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" type="month" id="ivm" value="${mesHoy}" style="max-width:190px"><button class="btn" id="ivb">Generar informe</button></div><div id="ivr" style="margin-top:10px"></div></div>
+    <h2>Rendiciones cerradas</h2><p class="lead">Cada cierre genera una planilla en la carpeta Resumen Rendición.</p>` + (h.length ? `<div class="tw"><table><thead><tr><th>Fecha</th><th>Estado</th><th>Cerrada por</th><th>Archivo</th></tr></thead><tbody>
     ${h.map(x => `<tr><td>${esc(x.fecha.split('-').reverse().join('-'))}</td><td>${esc(x.estado)}</td><td>${esc(x.cerrado_por)}</td><td>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Abrir</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`
     : '<div class="empty"><b>Todavía no hay cierres</b>Cuando cierres una rendición, aparecerá aquí.</div>'));
+  $('#ivb', m).onclick = async e => {
+    const mes = $('#ivm', m).value; if (!mes) return toast('Elige el mes.');
+    const fin = botonOcupado(e.currentTarget, 'Armando el informe…');
+    try { const r = await api('informeVentaDiario', S.sess.token, mes);
+      $('#ivr', m).innerHTML = `<a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Abrir informe de ${esc(mes.split('-').reverse().join('-'))}</a> <span class="muted">${r.dias} días</span>`;
+    } catch (er) { toast(er.message || 'No se pudo armar el informe.'); }
+    fin();
+  };
 }
 
 /* ============ COBRAR A UN CLIENTE (desde la lista de créditos) ============ */

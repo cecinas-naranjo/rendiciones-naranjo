@@ -304,7 +304,7 @@ function setup() {
 const API = {
   listarPrecios, guardarPrecios, getAvance, batch, ping, login, cambiarClaveInicial, cambiarMiClave, listarUsuariosAdmin, guardarUsuario, restablecerClave, logout, catalogo, getDespacho, saveDespacho, importarDTE, asignarVendedor,
   misDocumentos, guardarDetalle, guardarDetalleVarios, guardarVarios, reasignarSinVendedor, getCanal, importarDetalle, listarTerminales, asignarTerminal, descuentosPendientes, resolverDescuento, listarMov, guardarMov,
-  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, marcarNotaEmitida, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, reabrirRendicion, historial, getKpis, getSugerido,
+  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, marcarNotaEmitida, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, reabrirRendicion, historial, getKpis, getSugerido,
 };
 
 function doGet() { return json_({ ok: true, app: CFG.APP_NAME }); }
@@ -3776,6 +3776,141 @@ function archivoRendicion(token, fecha) {
   const id = PropertiesService.getScriptProperties().getProperty('ARCH_' + fecha);
   if (!id) return { url: '', cerrada: false };
   try { return { url: SpreadsheetApp.openById(id).getUrl(), cerrada: false }; } catch (e) { return { url: '', cerrada: false }; }
+}
+
+/* ============================ INFORME DE VENTA DIARIO MENSUAL (v241) ============================ */
+// Planilla del mes con el formato de «NOVIEMBRE_2026» (hoja BASE DE INGRESO VENDEDORES): una columna por día y 7 líneas por bloque
+// (T1..T5 = vendedores por orden de terminal NARANJOT#, Supermercado = terminal SUPERMERCADO, Distribuidor = terminal BODEGA).
+// Paso 1: lo que sale de Mi DTE (venta neta, kilos, folios, RUT, propios/terceros). Retorno, crédito y cobranza quedan como bloques vacíos.
+const INF_BLOQUES_ = [   // [clave, título, fila de los días de la semana, líneas, formato]
+  ['venta', 'Venta Valorizada ( todos los productos)', 1, 7, 'm'], ['ventaAnt', 'Venta Valorizada mes pasado ', 13, 7, 'm'],
+  ['kilos', 'Venta en kilos', 26, 7, 'k'], ['kilosAnt', 'Venta en kilos mes pasado ', 39, 7, 'k'],
+  ['retorno', 'Retorno kilos', 52, 5, 'k'], ['retornoPct', 'Retorno % solo cecinas', 63, 5, 'p'],
+  ['credito', 'CRÉDITO (neto)', 74, 7, 'm'], ['cobranza', 'RECAUDACION / COBRANZA', 88, 7, 'm'],
+  ['folF', 'Folios Facturas', 101, 7, 'n'], ['folB', 'Folios Boletas', 114, 7, 'n'],
+  ['propios', 'PROPIOS', 126, 7, 'm'], ['terceros', 'TERCEROS ', 138, 7, 'm'],
+  ['rutF', 'Rut  Facturas', 153, 7, 'n'], ['rutB', 'Rut Boletas', 166, 7, 'n']];
+const INF_DIAS_ = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
+const INF_MESES_ = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+
+/** Líneas del informe: vendedores de ruta ordenados por su terminal NARANJOT# (T1..), Supermercado y Distribuidor. */
+function infLineas_() {
+  const rutas = [];
+  vendedores_().forEach(u => {
+    const ts = String(u.terminales || '').split(',').map(x => x.trim().toUpperCase()).filter(x => /^NARANJOT\d+$/.test(x));
+    if (ts.length) rutas.push({ nombre: u.nombre, ts, n: Math.min.apply(null, ts.map(t => Number(t.slice(8)))) });
+  });
+  rutas.sort((a, b) => a.n - b.n);
+  const term = {}, nombres = [];
+  rutas.forEach((r, i) => { r.ts.forEach(t => term[t] = i); nombres.push(['T' + (i + 1), r.nombre]); });
+  term.SUPERMERCADO = rutas.length; nombres.push(['', 'Supermercado']);
+  term.BODEGA = rutas.length + 1; nombres.push(['', 'Distribuidor']);
+  return { term, nombres, n: nombres.length, rutas: rutas.length };
+}
+/** Días del mes que van como columna: lunes a viernes, más sábado/domingo solo si hubo venta. */
+function infDias_(mes, conVenta) {
+  const [a, m] = mes.split('-').map(Number), ult = new Date(a, m, 0).getDate(), out = [];
+  for (let d = 1; d <= ult; d++) {
+    const iso = mes + '-' + String(d).padStart(2, '0'), dow = new Date(a, m - 1, d).getDay();
+    if ((dow >= 1 && dow <= 5) || conVenta[iso]) out.push(iso);
+  }
+  return out;
+}
+/** Cifras de Mi DTE por día y línea entre dos fechas (inclusive). Se lee por día con `byFecha_`, así quien «rinde con el día anterior»
+ *  (Javier, José) cuenta en su día de rendir con los dos días juntos, igual que su rendición. */
+function infDatos_(desde, hasta, L) {
+  const z = () => Array(L.n).fill(0), por = {}, nc = { venta: z(), kilos: z(), propios: z() };
+  const dia = f => por[f] = por[f] || { venta: z(), kilos: z(), folF: z(), folB: z(), propios: z(), rutF: Array.from({ length: L.n }, () => ({})), rutB: Array.from({ length: L.n }, () => ({})) };
+  const esNC = t => /cr[eé]dito/i.test(String(t));
+  for (let f = desde; f <= hasta; f = sumarDias_(f, 1)) {
+    byFecha_('DOCUMENTOS', f).forEach(d => {
+      if (esGuia_(d.tipo)) return;
+      const i = L.term[String(d.terminal || '').trim().toUpperCase()]; if (i === undefined) return;
+      const neto = num_(d.total) / 1.19;
+      if (esNC(d.tipo)) { nc.venta[i] += Math.abs(neto); return; }
+      const x = dia(f); x.venta[i] += neto;
+      const rut = String(d.rut || '').replace(/[^0-9kK]/g, '').toUpperCase() || ('N' + normTxt_(d.cliente));
+      if (/boleta/i.test(String(d.tipo))) { x.folB[i]++; x.rutB[i][rut] = 1; }
+      else if (/factura/i.test(String(d.tipo))) { x.folF[i]++; x.rutF[i][rut] = 1; }
+    });
+    byFecha_('VENTAS_DETALLE', f).forEach(r => {
+      if (esGuiaFlag_(r.es_guia)) return;
+      const i = L.term[String(r.terminal || '').trim().toUpperCase()]; if (i === undefined) return;
+      const neto = num_(r.neto) || num_(r.total) / 1.19, kg = num_(r.cantidad), prop = String(r.categoria || '').toUpperCase() === 'PROPIOS';
+      if (esNC(r.tipo)) { nc.kilos[i] += Math.abs(kg); if (prop) nc.propios[i] += Math.abs(neto); return; }
+      const x = dia(f); x.kilos[i] += kg; if (prop) x.propios[i] += neto;
+    });
+  }
+  Object.keys(por).forEach(f => { por[f].rutF = por[f].rutF.map(o => Object.keys(o).length); por[f].rutB = por[f].rutB.map(o => Object.keys(o).length); });
+  return { por, nc };
+}
+
+function informeVentaDiario(token, mes) {
+  auth_(token, ['RENDICION', 'SUPERVISOR', 'GERENCIA', 'ADMIN']);
+  mes = /^\d{4}-\d{2}$/.test(String(mes || '')) ? String(mes) : hoy_().slice(0, 7);
+  FRESCO_ = true; MEMO_ = {}; SLICE_ = {};                    // sin candado: solo lee la app y escribe en Drive
+  const [A, M] = mes.split('-').map(Number), ant = M === 1 ? (A - 1) + '-12' : A + '-' + String(M - 1).padStart(2, '0');
+  const ultimo = m => { const [a, mm] = m.split('-').map(Number); return m + '-' + String(new Date(a, mm, 0).getDate()).padStart(2, '0'); };
+  const L = infLineas_(), D = infDatos_(mes + '-01', ultimo(mes), L), P = infDatos_(ant + '-01', ultimo(ant), L);
+  const dias = infDias_(mes, D.por), diasAnt = infDias_(ant, P.por);
+  const ncol = Math.max(dias.length, diasAnt.length, 21), COL_AD = Math.max(30, 4 + ncol + 1), COL_AF = COL_AD + 2, filas = 177, cols = COL_AF + 1;
+  const g = Array.from({ length: filas }, () => Array(cols).fill('')), cl = colL_;
+  const fechaDe = iso => { const p = iso.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+  const fmtRango = [];                                              // [fila, desde, hasta, formato]
+  const FM = { m: '$ #,##0;-$ #,##0;"-"', k: '#,##0.00;-#,##0.00;"-"', n: '#,##0;-#,##0;"-"', p: '0.0%;-0.0%;"-"' };
+  INF_BLOQUES_.forEach(([k, titulo, fw, nl, fmt]) => {
+    const fd = fw + 1, ft = fw + 2, f1 = fw + 3, ftot = f1 + nl;     // semana, fecha, título, primera línea, total
+    const esAnt = k === 'ventaAnt' || k === 'kilosAnt', lista = esAnt ? diasAnt : dias, datos = esAnt ? P : D;
+    g[ft - 1][2] = titulo;
+    lista.forEach((iso, j) => { const c = 3 + j; g[fw - 1][c] = INF_DIAS_[fechaDe(iso).getDay()]; g[fd - 1][c] = fechaDe(iso); g[ft - 1][c] = j + 1; });
+    const base = esAnt ? (k === 'ventaAnt' ? 'venta' : 'kilos') : k;
+    for (let i = 0; i < nl; i++) {
+      const fila = f1 + i - 1;
+      g[fila][1] = L.nombres[i][0]; g[fila][2] = L.nombres[i][1];
+      if (['venta', 'ventaAnt', 'kilos', 'kilosAnt', 'folF', 'folB', 'propios', 'rutF', 'rutB'].indexOf(k) >= 0)
+        lista.forEach((iso, j) => { const x = datos.por[iso]; g[fila][3 + j] = x ? (Math.round(x[base][i] * 100) / 100 || 0) : 0; });
+      if (k === 'terceros') lista.forEach((iso, j) => { const c = cl(4 + j); g[fila][3 + j] = '=' + c + (4 + i) + '-' + c + (129 + i); });
+      // acumulado y notas de crédito (como la planilla: propios y kilos restan sus NC)
+      const rest = k === 'kilos' || k === 'propios';
+      g[fila][COL_AD - 1] = '=SUM(D' + (f1 + i) + ':' + cl(COL_AD - 1) + (f1 + i) + ')' + (rest ? '-' + cl(COL_AF) + (f1 + i) : '');
+      if (k === 'venta') g[fila][COL_AF - 1] = Math.round(D.nc.venta[i]);
+      if (rest) g[fila][COL_AF - 1] = Math.round(D.nc[k][i] * 100) / 100;
+      if (k === 'terceros') g[fila][COL_AD - 1] = '=SUM(D' + (f1 + i) + ':' + cl(COL_AD - 1) + (f1 + i) + ')';
+    }
+    if (k !== 'retornoPct') {
+      for (let j = 0; j < ncol; j++) { const c = cl(4 + j); g[ftot - 1][3 + j] = '=SUM(' + c + f1 + ':' + c + (f1 + nl - 1) + ')'; }
+      g[ftot - 1][COL_AD - 1] = '=SUM(' + cl(COL_AD) + f1 + ':' + cl(COL_AD) + (f1 + nl - 1) + ')';
+    }
+    g[ft - 1][COL_AD - 1] = 'Acumulado';
+    if (k === 'venta' || k === 'kilos' || k === 'propios' || k === 'terceros') g[ft - 1][COL_AF - 1] = k === 'terceros' ? '' : 'NOTA DE CREDITO';
+    fmtRango.push([f1, ftot, fmt]);
+  });
+  g[148 + 1][2] = 'Total (propios + terceros)'; for (let j = 0; j < ncol; j++) { const c = cl(4 + j); g[149][3 + j] = '=' + c + '136+' + c + '148'; }
+  // nota para quien lea la planilla
+  g[0][0] = 'Generado por la app el ' + hoy_() + '. Retorno, crédito y cobranza se agregarán en el siguiente paso.';
+
+  const props = PropertiesService.getScriptProperties(), clave = 'INFVTA_' + mes, nombre = 'Informe de venta diario ' + INF_MESES_[M - 1] + ' ' + A;
+  let ss = null;
+  const idPrev = props.getProperty(clave);
+  if (idPrev) { try { ss = SpreadsheetApp.openById(idPrev); } catch (e) { ss = null; } }
+  if (!ss) { ss = SpreadsheetApp.create(nombre); props.setProperty(clave, ss.getId());
+    try { DriveApp.getFileById(ss.getId()).moveTo(sub_(carpetaBase_(), 'Informe de venta diario')); } catch (e) { /* queda en Mi unidad */ } }
+  let sh = ss.getSheetByName('BASE DE INGRESO VENDEDORES');
+  if (!sh) { sh = ss.getSheets()[0]; sh.setName('BASE DE INGRESO VENDEDORES'); }
+  sh.clear(); sh.clearFormats();
+  if (sh.getMaxRows() < filas) sh.insertRowsAfter(sh.getMaxRows(), filas - sh.getMaxRows());
+  if (sh.getMaxColumns() < cols) sh.insertColumnsAfter(sh.getMaxColumns(), cols - sh.getMaxColumns());
+  sh.getRange(1, 1, filas, cols).setValues(g).setFontFamily('Calibri');
+  fmtRango.forEach(([a, b, f]) => sh.getRange(a, 4, b - a + 1, cols - 3).setNumberFormat(FM[f]));
+  INF_BLOQUES_.forEach(([k, t, fw, nl]) => {
+    sh.getRange(fw + 1, 4, 1, cols - 3).setNumberFormat('dd/mm/yy');
+    sh.getRange(fw, 1, 3, cols).setFontWeight('bold').setHorizontalAlignment('center');
+    sh.getRange(fw + 2, 3).setHorizontalAlignment('left');
+    sh.getRange(fw + 3 + nl, 1, 1, cols).setFontWeight('bold').setBorder(true, null, null, null, null, null);
+  });
+  sh.setColumnWidth(1, 10); sh.setColumnWidth(3, 190); sh.setFrozenColumns(3);
+  ss.rename(nombre);
+  return { url: ss.getUrl(), mes, dias: dias.length, lineas: L.nombres.map(n => n[1]) };
 }
 
 function reabrirRendicion(token, fecha) {
