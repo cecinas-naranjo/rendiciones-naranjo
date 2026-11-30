@@ -2201,7 +2201,7 @@ function inventarioDia_(fecha) {
   desp.forEach(d => { const c = codeKey_(d.codigo), x = D(c, d.fecha); fechas[d.fecha] = 1;
     let sal = num_(d.salida), ret = num_(d.retorno); const pr = pm[c];
     if (pr && pr.unidad === 'UN' && pr.unidadVenta !== 'UN') {      // el inventario cuenta unidades y el despacho se pesa en kilos: se usan las unidades anotadas (si no hay, se estiman con el peso por unidad)
-      const est = (un, kg) => un !== undefined && un !== '' && un !== null ? num_(un) : (pr.kgUn ? r3_(kg / pr.kgUn) : kg);
+      const est = (un, kg) => un !== undefined && un !== '' && un !== null ? num_(un) : (pr.kgUn ? Math.round(kg / pr.kgUn) : kg);
       sal = est(d.salida_un, sal); ret = est(d.retorno_un, ret); }
     const dest = destinoDesp_(d.vendedor);
     if (dest) { x.otras[dest] = (x.otras[dest] || 0) + sal - ret; return; }

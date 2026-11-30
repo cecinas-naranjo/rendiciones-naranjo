@@ -998,3 +998,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v235 — Botones Editar / borrar de Cobranza alineados (solo frontend: app.js, style.css, sw.js)
 - «Editar» y «×» quedaban de distinto tamaño y desalineados. Ahora van juntos en `.accx` (flex, 34 px de alto), «Editar» es `.cedb` (botón blanco con borde) y «×» cuadrado del mismo alto. Solo sintaxis verificada.
+
+## v237 — Unidades estimadas del inventario se redondean (requiere pegar APPS_SCRIPT.js COMPLETO)
+- Pedido del dueño: lo que se cuenta en unidades no lleva decimales. En `inventarioDia_`, cuando no se anotaron unidades en Despacho, las unidades estimadas (kilos ÷ `kgUnidad_`) se redondean al entero (antes 31,23). Solo sintaxis verificada.
