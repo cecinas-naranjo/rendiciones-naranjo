@@ -1368,3 +1368,6 @@ details.dpl .dfolio{padding:6px 0}
 .accx .x{width:34px;height:34px;min-height:34px;padding:0;border-radius:8px;font-size:18px;line-height:1}
 .cedb{height:34px;min-height:34px;padding:0 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;font-size:14px;font-weight:700}
 .cedb:hover{border-color:var(--cu)}
+
+/* v239: el interruptor Ver stock / Contar y anotar se oculta de verdad para solo lectura */
+#invm[hidden]{display:none!important}

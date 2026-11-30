@@ -2298,7 +2298,7 @@ async function vInventario(m) {
     const todos = S.secInv === 'TODOS';
     const filtrar = sec => inv.filas.filter(f => f.seccion === sec && (!q || String(f.nombre).toLowerCase().indexOf(q) >= 0) && (!mov || conMov(f)) && (!dife || conDif(f)));
     const negativos = inv.filas.filter(f => calc(est[f.codigo]).final < -0.001);
-    $('#alertInv').innerHTML = negativos.length ? `<div class="alert"><b>${negativos.length} producto(s) con stock negativo:</b> ${negativos.slice(0, 6).map(f => esc(f.nombre)).join(', ')}${negativos.length > 6 ? '…' : ''}. Revisa ingresos o registra un conteo.</div>` : '';
+    $('#alertInv').innerHTML = negativos.length && S.sess.rol !== 'STOCK' ? `<div class="alert"><b>${negativos.length} producto(s) con stock negativo:</b> ${negativos.slice(0, 6).map(f => esc(f.nombre)).join(', ')}${negativos.length > 6 ? '…' : ''}. Revisa ingresos o registra un conteo.</div>` : '';
     const difH = (e, c, fq) => e.conteo === '' ? '' : Math.abs(c.ajuste) < 0.001 ? '<span class="chip okc">calza</span>' : c.ajuste < 0 ? `<span class="chip difc">faltan ${fq(-c.ajuste)}</span>` : `<span class="chip difc">sobran ${fq(c.ajuste)}</span>`;
     const inpt = (k, ph, v, pk, pv) => `<input class="in n" data-k="${k}"${pk ? ` data-pk="${pk}"` : ''} inputmode="decimal" enterkeyhint="next" placeholder="${ph}" value="${pk && v !== '' && v != null ? Math.round(dec(v) / pk * 1000) / 1000 : v}">${pv ? `<small class="pkq pkv" data-pv="${pv}">${v !== '' && v != null && dec(v) ? '= ' + Math.round(dec(v) / pv * 100) / 100 + ' pack' : ''}</small>` : ''}`;   // v164: en packs se ve el número de packs; el estado sigue en unidades
     const fila = f => {

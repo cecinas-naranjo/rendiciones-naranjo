@@ -1004,3 +1004,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v238 — El inventario en unidades usa solo las unidades anotadas (requiere pegar APPS_SCRIPT.js COMPLETO)
 - Pedido del dueño: Despacho ya permite anotar salida y retorno en kilos Y en unidades, así que el stock en unidades sale de esas unidades, sin dividir kilos. Reemplaza v237: en `inventarioDia_`, si no se anotó `salida_un`/`retorno_un`, cuenta 0 (antes estimaba kilos ÷ `kgUnidad_`). Los kilos siguen alimentando solo la comparación de kilos vs facturado. Si un día no se anotaron las unidades, ese movimiento no baja el stock. Solo sintaxis verificada.
+
+## v239 — Rol STOCK: sin aviso de stock negativo ni «Contar y anotar» (solo frontend: app.js, style.css, sw.js)
+- El interruptor `#invm` tenía el atributo `hidden` pero `.seg` lo mostraba igual; ahora `#invm[hidden]{display:none!important}`. El aviso «producto(s) con stock negativo» no se muestra al rol STOCK. Solo sintaxis verificada.
