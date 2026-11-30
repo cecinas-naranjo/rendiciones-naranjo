@@ -1007,3 +1007,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v239 — Rol STOCK: sin aviso de stock negativo ni «Contar y anotar» (solo frontend: app.js, style.css, sw.js)
 - El interruptor `#invm` tenía el atributo `hidden` pero `.seg` lo mostraba igual; ahora `#invm[hidden]{display:none!important}`. El aviso «producto(s) con stock negativo» no se muestra al rol STOCK. Solo sintaxis verificada.
+
+## v240 — Rol STOCK: solo el buscador (solo frontend: app.js, style.css, sw.js)
+- Se oculta también el filtro Todos / Con movimiento / Con diferencia (`#invf`) para STOCK. Solo sintaxis verificada.

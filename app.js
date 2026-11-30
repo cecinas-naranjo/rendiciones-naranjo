@@ -2293,6 +2293,7 @@ async function vInventario(m) {
     $('#npc').hidden = !contar; $('#invfoot').hidden = !contar;
     $('#invh').textContent = contar ? 'Lo de los vendedores llega solo desde Despacho. Aquí anota lo que entra de fábrica, lo que sale a otros lados y lo que cuentas.' : 'Cuánto había al empezar el día, qué se movió y cuánto queda de cada producto.';
     if (LEE_INV()) { $('#invm').hidden = true; S.invM = 'ver'; }
+    if (S.sess.rol === 'STOCK') { $('#invf').hidden = true; S.invF = 'todos'; }
     const conMov = f => { const e = est[f.codigo]; return e.cambio || sum(f.salVend) + sum(f.retVend) + sum(e.desp) + sum(e.otras) > 0 || dec(e.ingreso) > 0 || dec(e.ingreso2) > 0 || e.conteo !== ''; };
     const conDif = f => { const c = calc(est[f.codigo]); return (est[f.codigo].conteo !== '' && Math.abs(c.ajuste) > 0.001) || c.final < -0.001; };
     const todos = S.secInv === 'TODOS';

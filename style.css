@@ -1370,4 +1370,4 @@ details.dpl .dfolio{padding:6px 0}
 .cedb:hover{border-color:var(--cu)}
 
 /* v239: el interruptor Ver stock / Contar y anotar se oculta de verdad para solo lectura */
-#invm[hidden]{display:none!important}
+#invm[hidden],#invf[hidden]{display:none!important}
