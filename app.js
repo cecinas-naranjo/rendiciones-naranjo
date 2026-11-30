@@ -3523,16 +3523,28 @@ async function vHistorial(m) {
 
 /* ============ INFORMES (v242): reportes que la app arma sola ============ */
 async function vInformes(m) {
-  const mesHoy = hoyCL().slice(0, 7);
+  const hoy = hoyCL(), puedeBase = ['ADMIN', 'SUPERVISOR'].indexOf(S.sess.rol) >= 0;
+  let pl = {}; try { pl = await api('plantillaInforme', S.sess.token); } catch (e) { pl = {}; }
   render(m, `<h2>Informes</h2><p class="lead">Reportes que la app arma sola con lo que ya está importado y rendido.</p>
     <div class="card" id="ivd"><b style="font-size:17px">Informe de venta diario</b>
-      <p class="muted" style="margin:4px 0 10px">Planilla del mes con la venta, kilos, folios y RUT de cada vendedor, supermercado y distribuidor (formato de la planilla manual). Retorno, crédito y cobranza se agregan en los próximos pasos.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" type="month" id="ivm" value="${mesHoy}" style="max-width:190px"><button class="btn" id="ivb">Generar informe</button></div><div id="ivr" style="margin-top:10px"></div></div>`);
-  $('#ivb', m).onclick = async e => {
-    const mes = $('#ivm', m).value; if (!mes) return toast('Elige el mes.');
+      ${pl.fijada ? `<p class="muted" style="margin:4px 0 10px">Copia la planilla base «${esc(pl.nombre)}» (mismo formato y hojas) y completa solo el día elegido: venta, kilos, folios, RUT y mix de productos desde Mi DTE. Retorno, crédito y cobranza siguen a mano por ahora.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" type="date" id="ivf" value="${hoy}" max="${hoy}" style="max-width:190px"><button class="btn" id="ivb">Generar informe del día</button></div>`
+      : `<p class="muted" style="margin:4px 0 10px">Falta indicar la planilla base (la del mes con el formato de siempre).${puedeBase ? '' : ' Pídele a la administración que la fije.'}</p>`}
+      <div id="ivr" style="margin-top:10px"></div>
+      ${puedeBase ? `<details class="mas" style="margin-top:12px"${pl.fijada ? '' : ' open'}><summary>Planilla base</summary>
+        <p class="muted" style="margin:6px 0">Pega el enlace de la planilla de Google Sheets (debe estar compartida con la cuenta que publica la app).${pl.fijada ? ` Actual: <a href="${esc(pl.url)}" target="_blank" rel="noopener">${esc(pl.nombre)}</a>.` : ''}</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" id="ivu" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:220px"><button class="btn ghost" id="ivg">Guardar</button></div></details>` : ''}</div>`);
+  const g = $('#ivg', m); if (g) g.onclick = async e => {
+    const u = $('#ivu', m).value.trim(); if (!u) return toast('Pega el enlace.');
+    const fin = botonOcupado(e.currentTarget, 'Revisando…');
+    try { const r = await api('fijarPlantillaInforme', S.sess.token, u); toast('Planilla base: ' + r.nombre); fin(); vInformes(m); return; } catch (er) { toast(er.message || 'No se pudo guardar.'); }
+    fin(); };
+  const bt = $('#ivb', m); if (bt) bt.onclick = async e => {
+    const f = $('#ivf', m).value; if (!f) return toast('Elige el día.');
     const fin = botonOcupado(e.currentTarget, 'Armando el informe…');
-    try { const r = await api('informeVentaDiario', S.sess.token, mes);
-      $('#ivr', m).innerHTML = `<a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Abrir informe de ${esc(mes.split('-').reverse().join('-'))}</a> <span class="muted">${r.dias} días</span>`;
+    try { const r = await api('informeVentaDiario', S.sess.token, f.slice(0, 7), f);
+      const sf = (r.sinFila || []).length ? `<div class="muted" style="margin-top:8px"><b>Productos sin fila en la planilla</b> (no se sumaron al mix): ${r.sinFila.map(x => esc(x.producto) + ' ' + x.kilos + ' kg').join(' · ')}</div>` : '';
+      $('#ivr', m).innerHTML = `<a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Abrir informe del ${esc(f.split('-').reverse().join('-'))}</a> <span class="muted">día ${r.dia} del mes</span>${sf}`;
     } catch (er) { toast(er.message || 'No se pudo armar el informe.'); }
     fin();
   };
