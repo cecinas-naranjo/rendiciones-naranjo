@@ -306,7 +306,7 @@ function setup() {
 const API = {
   listarPrecios, guardarPrecios, getAvance, batch, ping, login, cambiarClaveInicial, cambiarMiClave, listarUsuariosAdmin, guardarUsuario, restablecerClave, logout, catalogo, getDespacho, saveDespacho, importarDTE, asignarVendedor,
   misDocumentos, guardarDetalle, guardarDetalleVarios, guardarVarios, reasignarSinVendedor, getCanal, importarDetalle, listarTerminales, asignarTerminal, descuentosPendientes, resolverDescuento, listarMov, guardarMov,
-  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, marcarNotaEmitida, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, fijarPlantillaInforme, plantillaInforme, estadoInformeMes, reabrirRendicion, historial, getKpis, getSugerido,
+  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, marcarNotaEmitida, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, fijarPlantillaInforme, plantillaInforme, reabrirRendicion, historial, getKpis, getSugerido,
 };
 
 function doGet() { return json_({ ok: true, app: CFG.APP_NAME }); }
@@ -3852,7 +3852,7 @@ function infDatos_(desde, hasta, L) {
   return { por, nc };
 }
 
-function informeVentaDiario(token, mes, fecha, diasSel) {
+function informeVentaDiario(token, mes, fecha, diaVenta) {
   auth_(token, ['RENDICION', 'SUPERVISOR', 'GERENCIA', 'ADMIN']);
   fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(fecha || '')) ? String(fecha) : '';
   if (fecha) mes = fecha.slice(0, 7);
@@ -3862,7 +3862,7 @@ function informeVentaDiario(token, mes, fecha, diasSel) {
   const ultimo = m => { const [a, mm] = m.split('-').map(Number); return m + '-' + String(new Date(a, mm, 0).getDate()).padStart(2, '0'); };
   const L = infLineas_(), D = infDatos_(mes + '-01', ultimo(mes), L);
   const plantillaId = PropertiesService.getScriptProperties().getProperty('INFVTA_PLANTILLA');
-  if (plantillaId && fecha) return informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diasSel);   // v243: copia de la planilla base, solo se completa el día
+  if (plantillaId && fecha) return informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta);   // v243: copia de la planilla base, solo se completa el día
   const P = infDatos_(ant + '-01', ultimo(ant), L);
   const dias = infDias_(mes, D.por), diasAnt = infDias_(ant, P.por);
   const ncol = Math.max(dias.length, diasAnt.length, 21), COL_AD = Math.max(30, 4 + ncol + 1), COL_AF = COL_AD + 2, filas = 177, cols = COL_AF + 1;
@@ -3935,14 +3935,6 @@ function fijarPlantillaInforme(token, ref) {
   PropertiesService.getScriptProperties().setProperty('INFVTA_PLANTILLA', m[1]);
   return { nombre: ss.getName(), url: ss.getUrl() };
 }
-/** v248: ¿ya existe el informe de ese mes? Si no existe, la encargada puede elegir los días de venta antes de armarlo. */
-function estadoInformeMes(token, mes) {
-  auth_(token, ['RENDICION', 'SUPERVISOR', 'GERENCIA', 'ADMIN']);
-  mes = /^\d{4}-\d{2}$/.test(String(mes || '')) ? String(mes) : hoy_().slice(0, 7);
-  const props = PropertiesService.getScriptProperties(), id = props.getProperty('INFVTA_' + mes);
-  let existe = false; if (id) { try { SpreadsheetApp.openById(id); existe = true; } catch (e) { existe = false; } }
-  return { existe, base: !!props.getProperty('INFVTA_PLANTILLA') };
-}
 function plantillaInforme(token) {
   auth_(token, ['RENDICION', 'SUPERVISOR', 'GERENCIA', 'ADMIN']);
   const id = PropertiesService.getScriptProperties().getProperty('INFVTA_PLANTILLA'); if (!id) return { fijada: false };
@@ -3950,16 +3942,9 @@ function plantillaInforme(token) {
 }
 /** v247: pasa una copia del informe de un mes al mes siguiente: lo del mes cerrado queda como «mes pasado», se borran los datos diarios
  *  y se escriben los días hábiles del mes nuevo (lunes a viernes). No toca fórmulas con referencias ni el formato. */
-function infRodarMes_(ss, mes, diasSel) {
+function infRodarMes_(ss, mes) {
   const [A, M] = mes.split('-').map(Number), DS = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
-  let dias = infDias_(mes, {});
-  if (Array.isArray(diasSel) && diasSel.length) {   // días de venta elegidos por la encargada (feriados fuera, sábados con venta dentro)
-    const ok = [...new Set(diasSel.map(String))].filter(f => /^\d{4}-\d{2}-\d{2}$/.test(f) && f.slice(0, 7) === mes).sort();
-    if (!ok.length) throw new Error('No quedó ningún día de venta elegido.');
-    dias = ok;
-  }
-  if (dias.length > 26) throw new Error('Son demasiados días (máximo 26 columnas).');
-  const n = dias.length, W = 26;
+  const dias = infDias_(mes, {}), n = dias.length, W = 26;
   const fechas = dias.map(f => new Date(A, M - 1, Number(f.slice(8)))), pad = (a, v) => a.concat(Array(Math.max(0, W - a.length)).fill(v));
   const cab = [pad(fechas.map(d => DS[d.getDay()]), ''), pad(fechas, ''), pad(fechas.map((d, i) => i + 1), '')];
   const esConst = f => !/\$?[A-Z]{1,3}\$?\d/.test(f);   // fórmula sin referencias a celdas (p. ej. =925845/1.19): dato digitado
@@ -4014,7 +3999,7 @@ function infRodarMes_(ss, mes, diasSel) {
   }
   SpreadsheetApp.flush();
 }
-function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diasSel) {
+function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta) {
   const x = D.por[fecha];
   if (!x) throw new Error('No hay ventas importadas de Mi DTE para el ' + fecha.split('-').reverse().join('-') + '.');
   const props = PropertiesService.getScriptProperties(), clave = 'INFVTA_' + mes, [A, M] = mes.split('-').map(Number);
@@ -4030,7 +4015,7 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diasSel) {
     const copia = DriveApp.getFileById(plantillaId).makeCopy(nombre);
     try { copia.moveTo(sub_(carpetaBase_(), 'Informe de venta diario')); } catch (e) { /* queda en Mi unidad */ }
     ss = SpreadsheetApp.openById(copia.getId()); props.setProperty(clave, copia.getId());
-    if (mesBase < mes) infRodarMes_(ss, mes, diasSel);   // v247: la base es de un mes anterior → se pasa al mes nuevo
+    if (mesBase < mes) infRodarMes_(ss, mes);   // v247: la base es de un mes anterior → se pasa al mes nuevo
   }
   const bv = ss.getSheetByName('BASE DE INGRESO VENDEDORES'), bk = ss.getSheetByName('BASE ACUMULADO POR KILOS'), res = ss.getSheetByName('Resumen');
   const idx = fechasDe(ss).indexOf(fecha), dv = Math.floor(Number(diaVenta) || 0);
@@ -4039,7 +4024,7 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diasSel) {
   const j = dv || idx + 1, cv = 3 + j, ck = 1 + j, fechaD = new Date(Number(fecha.slice(0, 4)), Number(fecha.slice(5, 7)) - 1, Number(fecha.slice(8, 10)));
   if (dv) {   // v249: la encargada fija el N.º de día de venta: esa columna toma la fecha elegida en todos los encabezados
     const sem = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'][fechaD.getDay()], BV = "'BASE DE INGRESO VENDEDORES'!";
-    INF_BLOQUES_.forEach(([k, , fw]) => { if (k === 'ventaAnt' || k === 'kilosAnt') return; if (typeof bv.getRange(fw + 2, 4).getValue() === 'number') { bv.getRange(fw, cv, 3, 1).setValues([[sem], [fechaD], [j]]); } });
+    INF_BLOQUES_.forEach(([k, , fw]) => { if (k === 'ventaAnt' || k === 'kilosAnt') return; if (typeof bv.getRange(fw + 2, 4).getValue() === 'number') bv.getRange(fw, cv, 3, 1).setValues([[sem], [fechaD], [j]]); });
     bk.getRange(1, ck, 3, 1).setValues([[sem], [fechaD], [j]]);
     const br = ss.getSheetByName('Base de ingreso Resumen');
     if (br) {
