@@ -3934,15 +3934,25 @@ function fijarPlantillaInforme(token, ref) {
   const m = String(ref || '').match(/\/d\/([\w-]{20,})/) || String(ref || '').trim().match(/^([\w-]{20,})$/);
   if (!m) throw new Error('Pega el enlace de la planilla de Google Sheets.');
   let ss; try { ss = SpreadsheetApp.openById(m[1]); } catch (e) { throw new Error('No puedo abrir esa planilla. Compártela con la cuenta que publica la app (basta «Lector»).'); }
-  ['Resumen', 'BASE DE INGRESO VENDEDORES', 'BASE ACUMULADO POR KILOS'].forEach(n => { if (!ss.getSheetByName(n)) throw new Error('A esa planilla le falta la hoja «' + n + '».'); });
+  ['Resumen', 'BASE DE INGRESO VENDEDORES', 'BASE ACUMULADO POR KILOS'].forEach(n => { if (!hojaDe_(ss, n)) throw new Error('A esa planilla le falta la hoja «' + n + '».'); });
   PropertiesService.getScriptProperties().setProperty('INFVTA_PLANTILLA', m[1]);
   return { nombre: ss.getName(), url: ss.getUrl() };
 }
 /** v250: id de la planilla desde la que se arma el informe de `mes`: 1) el informe de ese mes si ya existe; 2) el del mes anterior que armó la app
  *  (hasta 12 meses atrás); 3) la fijada a mano; 4) una Google Sheet del Drive cuyo nombre lleve el mes anterior y el año (la más reciente). */
+/** Busca una hoja por nombre sin importar mayúsculas, tildes ni espacios sobrantes. */
+function hojaDe_(ss, nombre) {
+  const n = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const t = n(nombre); return ss.getSheets().filter(h => n(h.getName()) === t)[0] || null;
+}
+function hojaReq_(ss, nombre) {
+  const h = hojaDe_(ss, nombre);
+  if (!h) throw new Error('A la planilla «' + ss.getName() + '» le falta la hoja «' + nombre + '». Hojas que tiene: ' + ss.getSheets().map(x => x.getName()).join(', '));
+  return h;
+}
 const INF_HOJAS_ = ['Resumen', 'BASE DE INGRESO VENDEDORES', 'BASE ACUMULADO POR KILOS'];
 function infBaseDe_(mes) {
-  const props = PropertiesService.getScriptProperties(), abre = id => { try { if (id) { const s = SpreadsheetApp.openById(id); if (INF_HOJAS_.every(n => s.getSheetByName(n))) return id; } } catch (e) { /* no se puede abrir */ } return ''; };
+  const props = PropertiesService.getScriptProperties(), abre = id => { try { if (id) { const s = SpreadsheetApp.openById(id); if (INF_HOJAS_.every(n => hojaDe_(s, n))) return id; } } catch (e) { /* no se puede abrir */ } return ''; };
   let r = abre(props.getProperty('INFVTA_' + mes)); if (r) return r;
   let [A, M] = mes.split('-').map(Number);
   for (let i = 0; i < 12; i++) { M--; if (M < 1) { M = 12; A--; } r = abre(props.getProperty('INFVTA_' + A + '-' + String(M).padStart(2, '0'))); if (r) return r; }
@@ -3979,7 +3989,7 @@ function infRodarMes_(ss, mes) {
     }
     if (L.length) sh.getRangeList(L).clearContent();
   };
-  const bv = ss.getSheetByName('BASE DE INGRESO VENDEDORES'), bk = ss.getSheetByName('BASE ACUMULADO POR KILOS'), br = ss.getSheetByName('Base de ingreso Resumen');
+  const bv = hojaDe_(ss, 'BASE DE INGRESO VENDEDORES'), bk = hojaDe_(ss, 'BASE ACUMULADO POR KILOS'), br = hojaDe_(ss, 'Base de ingreso Resumen');
   const bl = k => INF_BLOQUES_.find(b => b[0] === k)[2];
   // Valores del mes que se cierra (antes de borrar nada)
   const cur = {};
@@ -4029,7 +4039,7 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta) {
   const props = PropertiesService.getScriptProperties(), clave = 'INFVTA_' + mes, [A, M] = mes.split('-').map(Number);
   const nombre = 'REPORTE DE VENTA ' + INF_MESES_[M - 1] + ' ' + A;
   const isoDe = (ss, v) => v instanceof Date ? Utilities.formatDate(v, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd') : '';
-  const fechasDe = ss => (ss.getSheetByName('BASE DE INGRESO VENDEDORES') || (() => { throw new Error('La planilla «' + ss.getName() + '» no tiene la hoja BASE DE INGRESO VENDEDORES.'); })()).getRange(2, 4, 1, 26).getValues()[0].map(v => isoDe(ss, v));
+  const fechasDe = ss => (hojaReq_(ss, 'BASE DE INGRESO VENDEDORES')).getRange(2, 4, 1, 26).getValues()[0].map(v => isoDe(ss, v));
   let ss = null; const idPrev = props.getProperty(clave);
   if (idPrev) { try { ss = SpreadsheetApp.openById(idPrev); } catch (e) { ss = null; } }
   if (!ss) {
@@ -4041,7 +4051,7 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta) {
     ss = SpreadsheetApp.openById(copia.getId()); props.setProperty(clave, copia.getId());
     if (mesBase < mes) infRodarMes_(ss, mes);   // v247: la base es de un mes anterior → se pasa al mes nuevo
   }
-  const bv = ss.getSheetByName('BASE DE INGRESO VENDEDORES'), bk = ss.getSheetByName('BASE ACUMULADO POR KILOS'), res = ss.getSheetByName('Resumen');
+  const bv = hojaReq_(ss, 'BASE DE INGRESO VENDEDORES'), bk = hojaReq_(ss, 'BASE ACUMULADO POR KILOS'), res = hojaReq_(ss, 'Resumen');
   const idx = fechasDe(ss).indexOf(fecha), dv = Math.floor(Number(diaVenta) || 0);
   if (!dv && idx < 0) throw new Error('El ' + fecha.split('-').reverse().join('-') + ' no tiene columna en la planilla base (¿es feriado o fin de semana?). Escribe el «Día de venta» a mano.');
   if (dv && (dv < 1 || dv > 26)) throw new Error('El día de venta debe estar entre 1 y 26.');
@@ -4050,7 +4060,7 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta) {
     const sem = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'][fechaD.getDay()], BV = "'BASE DE INGRESO VENDEDORES'!";
     INF_BLOQUES_.forEach(([k, , fw]) => { if (k === 'ventaAnt' || k === 'kilosAnt') return; if (typeof bv.getRange(fw + 2, 4).getValue() === 'number') bv.getRange(fw, cv, 3, 1).setValues([[sem], [fechaD], [j]]); });
     bk.getRange(1, ck, 3, 1).setValues([[sem], [fechaD], [j]]);
-    const br = ss.getSheetByName('Base de ingreso Resumen');
+    const br = hojaDe_(ss, 'Base de ingreso Resumen');
     if (br) {
       [2, 8, 15, 23, 30].forEach(r => br.getRange(r, cv, 3, 1).setValues([[sem], [fechaD], [j]]));
       const c = colL_(cv); br.getRange(6, cv).setFormula('=+' + BV + c + '11'); br.getRange(12, cv).setFormula('=+' + BV + c + '36'); br.getRange(19, cv).setFormula('=+' + BV + c + '60');
@@ -4084,7 +4094,7 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta) {
   [[67, 33], [68, 51], [69, 64], [70, 73]].forEach(([f, o]) => res.getRange(f, 5).setFormula('=+' + BAK + kc + o));
   res.getRange('E40:G41').setValues([[sum(x.folF), sum(x.rutF), sum(x.valF)], [sum(x.folB), sum(x.rutB), sum(x.valB)]]);
   try { res.getRange('C26').setValue(fechaD); res.getRange('H26').setValue(fechaD); } catch (e) { /* sin esas celdas */ }
-  const rv = ss.getSheetByName('Resumen vendedores'); if (rv) { rv.getRange('C4').setValue(fechaD); rv.getRange('C6').setValue(j); }
+  const rv = hojaDe_(ss, 'Resumen vendedores'); if (rv) { rv.getRange('C4').setValue(fechaD); rv.getRange('C6').setValue(j); }
   ss.setActiveSheet(res); SpreadsheetApp.flush();
   return { url: ss.getUrl(), mes, fecha, dia: j, sinFila: sinFila.slice(0, 20), plantilla: true };
 }

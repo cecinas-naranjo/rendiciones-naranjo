@@ -1059,3 +1059,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 ## v255 — «REPORTE DE VENTA» y el enlace no se pierde (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
 - Pedido del dueño: se llama «REPORTE DE VENTA» (no «Informe de venta diario»): título en Informes, archivo «REPORTE DE VENTA <MES> <AÑO>» y carpeta «Reporte de venta» (los archivos ya creados conservan su nombre; el id sigue en `INFVTA_<mes>`).
 - Bug: el botón «Abrir reporte» no aparecía (la pantalla se redibuja sola y borraba `#ivr`). Ahora el último enlace se guarda en localStorage `rn_rep` y se pinta siempre al abrir Informes (`pintarRep`).
+
+## v256 — «getRange» de null al generar el reporte (requiere pegar APPS_SCRIPT.js COMPLETO)
+- Causa probable: una hoja de la planilla base con nombre algo distinto (mayúsculas, tilde o espacio sobrante) → `getSheetByName` devolvía null. Ahora `hojaDe_`/`hojaReq_` buscan sin mayúsculas, tildes ni espacios sobrantes y, si falta una hoja, el error dice cuál y lista las que tiene la planilla. Solo servidor; sintaxis verificada.
