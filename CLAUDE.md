@@ -1055,3 +1055,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v254 — El informe de venta diario usa el día elegido arriba (solo frontend: app.js, sw.js)
 - Informes ya no tiene selector de fecha propio: el día del informe es `S.fecha` (la píldora del día de la cabecera), mostrado en texto («viernes, 27 de noviembre»), para no confundir fechas. Para otro día, cambiar el día arriba. Solo sintaxis verificada.
+
+## v255 — «REPORTE DE VENTA» y el enlace no se pierde (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
+- Pedido del dueño: se llama «REPORTE DE VENTA» (no «Informe de venta diario»): título en Informes, archivo «REPORTE DE VENTA <MES> <AÑO>» y carpeta «Reporte de venta» (los archivos ya creados conservan su nombre; el id sigue en `INFVTA_<mes>`).
+- Bug: el botón «Abrir reporte» no aparecía (la pantalla se redibuja sola y borraba `#ivr`). Ahora el último enlace se guarda en localStorage `rn_rep` y se pinta siempre al abrir Informes (`pintarRep`).

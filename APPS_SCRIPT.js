@@ -3904,12 +3904,12 @@ function informeVentaDiario(token, mes, fecha, diaVenta) {
   // nota para quien lea la planilla
   g[0][0] = 'Generado por la app el ' + hoy_() + '. Retorno, crédito y cobranza se agregarán en el siguiente paso.';
 
-  const props = PropertiesService.getScriptProperties(), clave = 'INFVTA_' + mes, nombre = 'Informe de venta diario ' + INF_MESES_[M - 1] + ' ' + A;
+  const props = PropertiesService.getScriptProperties(), clave = 'INFVTA_' + mes, nombre = 'REPORTE DE VENTA ' + INF_MESES_[M - 1] + ' ' + A;
   let ss = null;
   const idPrev = props.getProperty(clave);
   if (idPrev) { try { ss = SpreadsheetApp.openById(idPrev); } catch (e) { ss = null; } }
   if (!ss) { ss = SpreadsheetApp.create(nombre); props.setProperty(clave, ss.getId());
-    try { DriveApp.getFileById(ss.getId()).moveTo(sub_(carpetaBase_(), 'Informe de venta diario')); } catch (e) { /* queda en Mi unidad */ } }
+    try { DriveApp.getFileById(ss.getId()).moveTo(sub_(carpetaBase_(), 'Reporte de venta')); } catch (e) { /* queda en Mi unidad */ } }
   let sh = ss.getSheetByName('BASE DE INGRESO VENDEDORES');
   if (!sh) { sh = ss.getSheets()[0]; sh.setName('BASE DE INGRESO VENDEDORES'); }
   sh.clear(); sh.clearFormats();
@@ -4027,7 +4027,7 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta) {
   const x = D.por[fecha];
   if (!x) throw new Error('No hay ventas importadas de Mi DTE para el ' + fecha.split('-').reverse().join('-') + '.');
   const props = PropertiesService.getScriptProperties(), clave = 'INFVTA_' + mes, [A, M] = mes.split('-').map(Number);
-  const nombre = 'Informe de venta diario ' + INF_MESES_[M - 1] + ' ' + A;
+  const nombre = 'REPORTE DE VENTA ' + INF_MESES_[M - 1] + ' ' + A;
   const isoDe = (ss, v) => v instanceof Date ? Utilities.formatDate(v, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd') : '';
   const fechasDe = ss => (ss.getSheetByName('BASE DE INGRESO VENDEDORES') || (() => { throw new Error('La planilla «' + ss.getName() + '» no tiene la hoja BASE DE INGRESO VENDEDORES.'); })()).getRange(2, 4, 1, 26).getValues()[0].map(v => isoDe(ss, v));
   let ss = null; const idPrev = props.getProperty(clave);
@@ -4037,7 +4037,7 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta) {
     const mesesBase = fechasDe(base).filter(f => f).map(f => f.slice(0, 7)), mesBase = mesesBase[0] || '';
     if (!mesBase || mesBase > mes) throw new Error('La planilla base es de un mes posterior o no tiene fechas. Fija como base la planilla de ' + INF_MESES_[M - 1] + ' ' + A + ' o la de un mes anterior.');
     const copia = DriveApp.getFileById(plantillaId).makeCopy(nombre);
-    try { copia.moveTo(sub_(carpetaBase_(), 'Informe de venta diario')); } catch (e) { /* queda en Mi unidad */ }
+    try { copia.moveTo(sub_(carpetaBase_(), 'Reporte de venta')); } catch (e) { /* queda en Mi unidad */ }
     ss = SpreadsheetApp.openById(copia.getId()); props.setProperty(clave, copia.getId());
     if (mesBase < mes) infRodarMes_(ss, mes);   // v247: la base es de un mes anterior → se pasa al mes nuevo
   }

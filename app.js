@@ -177,7 +177,7 @@ function enlazarCampoArchivos(id) {
 const LECTURA = new Set(['getCanal', 'getCajaChica', 'getPozoMonedas', 'listarClientes', 'getAvance', 'listaUsuarios', 'catalogo', 'misDocumentos', 'getDespacho', 'getInventario', 'getSaldosClientes', 'listarTerminales',
   'getResumen', 'getInspeccion', 'descuentosPendientes', 'efectivoParaDepositar', 'historial', 'listarMov', 'listarDevoluciones', 'getConteoEfectivo', 'porCobrar', 'listarCheques', 'listarUsuariosAdmin', 'getKpis', 'getSugerido', 'listarAdelantos', 'listarAnulaciones', 'anulacionesPendientes']);
 const MSG = { login: 'Ingresando…', catalogo: 'Preparando la app…', importarDTE: 'Importando ventas de Mi DTE…', importarDetalle: 'Importando detalle de productos…',
-  cerrarRendicion: 'Generando el archivo de rendición…', vistaPreviaRendicion: 'Armando el borrador…', informeVentaDiario: 'Armando el informe de venta diario…', generarPlanillaInventario: 'Armando la planilla de inventario…',
+  cerrarRendicion: 'Generando el archivo de rendición…', vistaPreviaRendicion: 'Armando el borrador…', informeVentaDiario: 'Armando el reporte de venta diario…', generarPlanillaInventario: 'Armando la planilla de inventario…',
   subirAdjunto: 'Subiendo archivo…', getResumen: 'Calculando la rendición…', getInventario: 'Calculando el inventario…', getSaldosClientes: 'Calculando saldos…',
   misDocumentos: 'Cargando folios…', getInspeccion: 'Preparando el detalle…', xlsx: 'Preparando el lector de Excel…', getDespacho: 'Cargando despacho…', listarMov: 'Cargando…', listarDevoluciones: 'Cargando devoluciones…', getConteoEfectivo: 'Cargando el conteo…', porCobrar: 'Buscando lo que hay por cobrar…', listarCheques: 'Cargando los cheques…', listarUsuariosAdmin: 'Cargando usuarios…', listarPrecios: 'Cargando los precios…', guardarPrecios: 'Guardando los precios…', guardarUsuario: 'Guardando el usuario…', restablecerClave: 'Generando la clave…', marcarCheque: 'Guardando…', cargarCreditos: 'Cargando la lista de créditos…', generarPlanillaPorCobrar: 'Armando la planilla por cobrar…', reintentarRut: 'Buscando RUT…', historial: 'Cargando historial…', getKpis: 'Calculando los indicadores…', getSugerido: 'Calculando la carga sugerida…' };
 const textoBoton = fn => /^(guardar|save|resolver|asignar)/.test(fn) ? 'Guardando…' : /^importar/.test(fn) ? 'Importando…' : /^borrar/.test(fn) ? 'Borrando…'
@@ -3527,7 +3527,7 @@ async function vInformes(m) {
   const hoy = hoyCL(), puedeBase = ['ADMIN', 'SUPERVISOR'].indexOf(S.sess.rol) >= 0;
   let pl = {}; try { pl = await api('plantillaInforme', S.sess.token); } catch (e) { pl = {}; }
   render(m, `<h2>Informes</h2><p class="lead">Reportes que la app arma sola con lo que ya está importado y rendido.</p>
-    <div class="card" id="ivd"><b style="font-size:17px">Informe de venta diario</b>
+    <div class="card" id="ivd"><b style="font-size:17px">REPORTE DE VENTA</b>
       ${pl.fijada ? `<p class="muted" style="margin:4px 0 10px">Copia la planilla base «${esc(pl.nombre)}» (mismo formato y hojas) y completa solo el día elegido: venta, kilos, folios, RUT y mix de productos desde Mi DTE. Retorno, crédito y cobranza siguen a mano por ahora.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><input type="hidden" id="ivf" value="${S.fecha}"><div class="in" style="max-width:260px;display:flex;align-items:center;font-weight:700;background:#f7f5f2" title="Es el día que está elegido arriba">${esc(fechaLarga(S.fecha))}</div><input class="in n" id="ivj" type="number" inputmode="numeric" min="1" max="26" placeholder="Día de venta (N.º)" title="Día de venta" style="max-width:220px;min-width:180px"><button class="btn" id="ivb">Generar informe del día</button></div>
       <p class="muted" style="margin:6px 0 0">Día de venta: el número del día en el informe (el 1.º día con venta del mes es 1). Si lo dejas vacío, la app lo calcula por la fecha.</p>`
@@ -3541,12 +3541,16 @@ async function vInformes(m) {
     const fin = botonOcupado(e.currentTarget, 'Revisando…');
     try { const r = await api('fijarPlantillaInforme', S.sess.token, u); toast('Planilla base: ' + r.nombre); fin(); vInformes(m); return; } catch (er) { toast(er.message || 'No se pudo guardar.'); }
     fin(); };
+  const pintarRep = () => { let u = null; try { u = JSON.parse(localStorage.getItem('rn_rep') || 'null'); } catch (x) {}
+    const z = $('#ivr', m); if (z && u && u.url) z.innerHTML = `<a class="btn" href="${esc(u.url)}" target="_blank" rel="noopener">Abrir reporte del ${esc(String(u.f).split('-').reverse().join('-'))}</a> <span class="muted">día ${u.dia} del mes</span>${u.sf || ''}`; };
+  pintarRep();
   const bt = $('#ivb', m); if (bt) bt.onclick = async e => {
     const f = $('#ivf', m).value; if (!f) return toast('Elige el día.');
-    const fin = botonOcupado(e.currentTarget, 'Armando el informe…');
+    const fin = botonOcupado(e.currentTarget, 'Armando el reporte…');
     try { const r = await api('informeVentaDiario', S.sess.token, f.slice(0, 7), f, ($('#ivj', m).value || '').trim());
       const sf = (r.sinFila || []).length ? `<div class="muted" style="margin-top:8px"><b>Productos sin fila en la planilla</b> (no se sumaron al mix): ${r.sinFila.map(x => esc(x.producto) + ' ' + x.kilos + ' kg').join(' · ')}</div>` : '';
-      $('#ivr', m).innerHTML = `<a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Abrir informe del ${esc(f.split('-').reverse().join('-'))}</a> <span class="muted">día ${r.dia} del mes</span>${sf}`;
+      try { localStorage.setItem('rn_rep', JSON.stringify({ url: r.url, f, dia: r.dia, sf })); } catch (x) {}
+      pintarRep();
     } catch (er) { toast(er.message || 'No se pudo armar el informe.'); }
     fin();
   };
