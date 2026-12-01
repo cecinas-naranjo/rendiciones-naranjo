@@ -35,17 +35,19 @@ const CFG = {
   //   modo 'PACK_VENTA'  = Mi DTE vende por pack y el bodeguero cuenta unidades (la carga sugerida se multiplica por pack)
   //   modo 'CAJA'        = se vende y se cuenta por caja/pack (solo cambia el rótulo; pack = unidades que trae, informativo)
   NO_VIGENTES: ['P.LAM-CERVECERO 150G'],
+  // v244: productos de la cámara de carnes que también salen con el vendedor en Despacho (la salida baja el stock de la cámara; nombre del inventario)
+  CAMARA_EN_DESPACHO: ['TRUTRO ENTERO POLLO'],
   // v168: nombre que se muestra en la app (el nombre interno no cambia, así no se pierde lo ya guardado)
   // v169: orden de Despacho = el de las planillas de papel del bodeguero (3 bloques). Nombres como en la nómina del inventario; lo que no esté aquí va al final de su bloque.
   DESPACHO_PLANILLA: [
     ['Productos terminados', ['LONGANIZA CORTA', 'LONGANIZA LARGA', 'PATE CERDO', 'ARROLLADO C/AJI', 'ARROLLADO SIN CUERO', 'Q. CABEZA', 'S. CERVEZA', 'M. LISA', 'M. JAMONADA', 'JAMON SANDWICH', 'JAMON ACARAMELADO', 'JAMON AHUMADO']],
-    ['Cárnicos', ['CHULETA AHUMADA', 'COSTILLAR', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', 'FILETILLO DE POLLO', 'PECHUGA DE POLLO', 'CAZUELA', 'CAZUELA AHUMADA', 'TAPABARRIGA', 'MECHADA CAMPESTRE', 'MECHADA CERDO BBQ', 'CARNE MOLIDA 10', 'CARNE MOLIDA 5']],
+    ['Cárnicos', ['CHULETA AHUMADA', 'COSTILLAR', 'TRUTRO ENTERO POLLO', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', 'FILETILLO DE POLLO', 'PECHUGA DE POLLO', 'CAZUELA', 'CAZUELA AHUMADA', 'TAPABARRIGA', 'MECHADA CAMPESTRE', 'MECHADA CERDO BBQ', 'CARNE MOLIDA 10', 'CARNE MOLIDA 5']],
     ['Congelados y verduras', ['CHOCLO M.V', 'ARVEJA M.V', 'PRIMAVERA M.V', 'POROTO VERDE M.V', 'SOFRITO M.V', 'CHOCLO TROZITO', 'EMPANADA QUESO 16X600', 'EMPANADA PINO 16X600', 'EMPANADA QUESO CAMARON', 'SOPAIPILLA 20X12', 'SOPAIPILLA 20X48', 'PASTA CHOCLO 15X1', 'EMPANADA QUESO 3X3']],
     ['Quesos y otros', ['PAPAS FRITAS', 'GAUDA LAM. RIG. 24X500G HUILCO', 'QUESO CREMA TONADITA CHEDDAR 200GR', 'MANTEQUILLA TONADITA 125GR 24X1', 'UNTABLE TONADITA', 'QUESO CREMA TONADITA 100GR 20X1', 'MANTEQUILLA TONADITA 250GR 12X1']]
   ],
   RENOMBRAR: { 'CHULETA AHUMADA': 'CHULETA' },
   // v167: cortes de carne que deben salir en «Cárnicos» (en la hoja PRODUCTOS algunos quedaron en Productos propios o Congelados). Nombre del inventario.
-  CARNICOS: ['TAPABARRIGA', 'CHULETA AHUMADA', 'CAZUELA', 'COSTILLAR', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', 'FILETILLO DE POLLO', 'PECHUGA DE POLLO', 'CARNE MOLIDA 10', 'CARNE MOLIDA 5', 'MECHADA CAMPESTRE', 'MECHADA CERDO BBQ'],
+  CARNICOS: ['TRUTRO ENTERO POLLO', 'TAPABARRIGA', 'CHULETA AHUMADA', 'CAZUELA', 'COSTILLAR', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', 'FILETILLO DE POLLO', 'PECHUGA DE POLLO', 'CARNE MOLIDA 10', 'CARNE MOLIDA 5', 'MECHADA CAMPESTRE', 'MECHADA CERDO BBQ'],
   UNIDADES: {
     'ARROLLADO C/AJI': { kgUn: 3 }, 'ARROLLADO SIN CUERO': { kgUn: 3 }, 'Q. CABEZA': { kgUn: 3 }, 'S. CERVEZA': { kgUn: 1.5 },
     'M. LISA': { kgUn: 2.8 }, 'M. JAMONADA': { kgUn: 2.8 }, 'JAMON SANDWICH': { kgUn: 3 }, 'JAMON ACARAMELADO': { kgUn: 2.5 }, 'JAMON AHUMADO': { kgUn: 2.5 },
@@ -936,11 +938,12 @@ function cfgUn_(p) {
 }
 /** v164: producto del listado vigente (terminados, congelados y laminados de la nómina). Cámara va solo en Inventario. */
 function vigente_(p) {
-  if (!p.seccion || p.seccion === 'CAMARA' || invOculto_(p)) return false;
   const k = claveInv_(p.nombre_inv || p.nombre);
+  if (p.seccion === 'CAMARA' && CFG.CAMARA_EN_DESPACHO.some(n => claveInv_(n) === k)) return !invOculto_(p);   // v244
+  if (!p.seccion || p.seccion === 'CAMARA' || invOculto_(p)) return false;
   return !CFG.NO_VIGENTES.some(n => claveInv_(n) === k);
 }
-function categoriaDe_(p) { return CFG.CARNICOS.some(n => claveInv_(n) === claveInv_(p.nombre_inv || p.nombre)) && p.seccion !== 'CAMARA' ? 'CARNICOS' : p.categoria; }
+function categoriaDe_(p) { return CFG.CARNICOS.some(n => claveInv_(n) === claveInv_(p.nombre_inv || p.nombre)) && (p.seccion !== 'CAMARA' || CFG.CAMARA_EN_DESPACHO.some(n => claveInv_(n) === claveInv_(p.nombre_inv || p.nombre))) ? 'CARNICOS' : p.categoria; }
 /** v169: posición del producto en las planillas del bodeguero → {g: título del bloque, o: orden global}. */
 function despPos_(p) {
   if (!MEMO_.__dp) { MEMO_.__dp = {}; CFG.DESPACHO_PLANILLA.forEach(([t, l], gi) => l.forEach((n, i) => MEMO_.__dp[claveInv_(n)] = { gi, o: gi * 1000 + i })); }
