@@ -3523,13 +3523,15 @@ async function vHistorial(m) {
 }
 
 /* ============ INFORMES (v242): reportes que la app arma sola ============ */
+const INF_MES_TXT = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 async function vInformes(m) {
   const hoy = hoyCL(), puedeBase = ['ADMIN', 'SUPERVISOR'].indexOf(S.sess.rol) >= 0;
   let pl = {}; try { pl = await api('plantillaInforme', S.sess.token); } catch (e) { pl = {}; }
   render(m, `<h2>Informes</h2><p class="lead">Reportes que la app arma sola con lo que ya está importado y rendido.</p>
     <div class="card" id="ivd"><b style="font-size:17px">Informe de venta diario</b>
       ${pl.fijada ? `<p class="muted" style="margin:4px 0 10px">Copia la planilla base «${esc(pl.nombre)}» (mismo formato y hojas) y completa solo el día elegido: venta, kilos, folios, RUT y mix de productos desde Mi DTE. Retorno, crédito y cobranza siguen a mano por ahora.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" type="date" id="ivf" value="${hoy}" max="${hoy}" style="max-width:190px"><button class="btn" id="ivb">Generar informe del día</button></div>`
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" type="date" id="ivf" value="${hoy}" max="${hoy}" style="max-width:190px"><button class="btn" id="ivb">Generar informe del día</button></div>
+      <div id="ivdias" style="margin-top:10px"></div>`
       : `<p class="muted" style="margin:4px 0 10px">Falta indicar la planilla base (la del último mes terminado, con el formato de siempre; al cambiar de mes la app la copia y la deja lista sola).${puedeBase ? '' : ' Pídele a la administración que la fije.'}</p>`}
       <div id="ivr" style="margin-top:10px"></div>
       ${puedeBase ? `<details class="mas" style="margin-top:12px"${pl.fijada ? '' : ' open'}><summary>Planilla base</summary>
@@ -3540,10 +3542,29 @@ async function vInformes(m) {
     const fin = botonOcupado(e.currentTarget, 'Revisando…');
     try { const r = await api('fijarPlantillaInforme', S.sess.token, u); toast('Planilla base: ' + r.nombre); fin(); vInformes(m); return; } catch (er) { toast(er.message || 'No se pudo guardar.'); }
     fin(); };
+  // v248: si el informe del mes aún no existe, se pueden elegir los días de venta (feriados fuera, sábados con venta dentro)
+  let mesDias = '';
+  const pintarDias = async () => {
+    const box = $('#ivdias', m), fi = $('#ivf', m); if (!box || !fi || !fi.value) return;
+    const mes = fi.value.slice(0, 7); mesDias = '';
+    let est = null; try { est = await api('estadoInformeMes', S.sess.token, mes); } catch (e) { est = null; }
+    if (!est || est.existe || !est.base) { box.innerHTML = ''; return; }
+    const [A, M] = mes.split('-').map(Number), ult = new Date(A, M, 0).getDate(), NM = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    let h = ''; for (let d = 1; d <= ult; d++) { const w = new Date(A, M - 1, d).getDay(), iso = mes + '-' + String(d).padStart(2, '0');
+      h += `<label style="display:inline-flex;gap:5px;align-items:center;border:1px solid #ccc;border-radius:8px;padding:5px 9px;margin:0 6px 6px 0;background:${w === 0 || w === 6 ? '#F2F1EF' : '#fff'}"><input type="checkbox" data-dv="${iso}"${w >= 1 && w <= 5 ? ' checked' : ''}><span>${NM[w]} ${d}</span></label>`; }
+    box.innerHTML = `<details class="mas" open><summary>Días de venta de ${esc(INF_MES_TXT[M - 1])} (el informe de este mes aún no existe)</summary>
+      <p class="muted" style="margin:6px 0">Desmarca los feriados y marca los sábados que tuvieron venta. Esto se usa solo al armar el mes por primera vez.</p>${h}</details>`;
+    mesDias = mes;
+  };
+  const fiD = $('#ivf', m); if (fiD) { fiD.onchange = pintarDias; pintarDias(); }
   const bt = $('#ivb', m); if (bt) bt.onclick = async e => {
     const f = $('#ivf', m).value; if (!f) return toast('Elige el día.');
+    let dsel = null;
+    if (mesDias === f.slice(0, 7)) { dsel = [...m.querySelectorAll('[data-dv]:checked')].map(x => x.dataset.dv);
+      if (!dsel.length) return toast('Marca al menos un día de venta.');
+      if (dsel.indexOf(f) < 0) return toast('El día que quieres armar no está entre los días de venta marcados.'); }
     const fin = botonOcupado(e.currentTarget, 'Armando el informe…');
-    try { const r = await api('informeVentaDiario', S.sess.token, f.slice(0, 7), f);
+    try { const r = await api('informeVentaDiario', S.sess.token, f.slice(0, 7), f, dsel);
       const sf = (r.sinFila || []).length ? `<div class="muted" style="margin-top:8px"><b>Productos sin fila en la planilla</b> (no se sumaron al mix): ${r.sinFila.map(x => esc(x.producto) + ' ' + x.kilos + ' kg').join(' · ')}</div>` : '';
       $('#ivr', m).innerHTML = `<a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Abrir informe del ${esc(f.split('-').reverse().join('-'))}</a> <span class="muted">día ${r.dia} del mes</span>${sf}`;
     } catch (er) { toast(er.message || 'No se pudo armar el informe.'); }
