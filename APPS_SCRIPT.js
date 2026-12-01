@@ -3861,8 +3861,11 @@ function informeVentaDiario(token, mes, fecha, diaVenta) {
   const [A, M] = mes.split('-').map(Number), ant = M === 1 ? (A - 1) + '-12' : A + '-' + String(M - 1).padStart(2, '0');
   const ultimo = m => { const [a, mm] = m.split('-').map(Number); return m + '-' + String(new Date(a, mm, 0).getDate()).padStart(2, '0'); };
   const L = infLineas_(), D = infDatos_(mes + '-01', ultimo(mes), L);
-  const plantillaId = PropertiesService.getScriptProperties().getProperty('INFVTA_PLANTILLA');
-  if (plantillaId && fecha) return informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta);   // v243: copia de la planilla base, solo se completa el día
+  if (fecha) {   // v250: la planilla base se busca sola (el informe del mes, el del mes anterior, la fijada a mano o una del Drive por nombre)
+    const plantillaId = infBaseDe_(mes);
+    if (!plantillaId) throw new Error('No encontré la planilla del mes anterior (p. ej. «' + INF_MESES_[(M + 10) % 12] + ' ' + (M === 1 ? A - 1 : A) + '») en el Drive. Compártela con la cuenta que publica la app o pega su enlace en «Planilla base».');
+    return informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta);
+  }   // v243: copia de la planilla base, solo se completa el día
   const P = infDatos_(ant + '-01', ultimo(ant), L);
   const dias = infDias_(mes, D.por), diasAnt = infDias_(ant, P.por);
   const ncol = Math.max(dias.length, diasAnt.length, 21), COL_AD = Math.max(30, 4 + ncol + 1), COL_AF = COL_AD + 2, filas = 177, cols = COL_AF + 1;
@@ -3935,9 +3938,25 @@ function fijarPlantillaInforme(token, ref) {
   PropertiesService.getScriptProperties().setProperty('INFVTA_PLANTILLA', m[1]);
   return { nombre: ss.getName(), url: ss.getUrl() };
 }
+/** v250: id de la planilla desde la que se arma el informe de `mes`: 1) el informe de ese mes si ya existe; 2) el del mes anterior que armó la app
+ *  (hasta 12 meses atrás); 3) la fijada a mano; 4) una Google Sheet del Drive cuyo nombre lleve el mes anterior y el año (la más reciente). */
+function infBaseDe_(mes) {
+  const props = PropertiesService.getScriptProperties(), abre = id => { try { if (id) { SpreadsheetApp.openById(id); return id; } } catch (e) { /* no se puede abrir */ } return ''; };
+  let r = abre(props.getProperty('INFVTA_' + mes)); if (r) return r;
+  let [A, M] = mes.split('-').map(Number);
+  for (let i = 0; i < 12; i++) { M--; if (M < 1) { M = 12; A--; } r = abre(props.getProperty('INFVTA_' + A + '-' + String(M).padStart(2, '0'))); if (r) return r; }
+  r = abre(props.getProperty('INFVTA_PLANTILLA')); if (r) return r;
+  [A, M] = mes.split('-').map(Number); M--; if (M < 1) { M = 12; A--; }
+  try {
+    const it = DriveApp.searchFiles("mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and title contains '" + INF_MESES_[M - 1] + "' and title contains '" + A + "'");
+    let mejor = null; while (it.hasNext()) { const f = it.next(); if (!mejor || f.getLastUpdated() > mejor.getLastUpdated()) mejor = f; }
+    if (mejor) return abre(mejor.getId());
+  } catch (e) { /* sin acceso a la búsqueda */ }
+  return '';
+}
 function plantillaInforme(token) {
   auth_(token, ['RENDICION', 'SUPERVISOR', 'GERENCIA', 'ADMIN']);
-  const id = PropertiesService.getScriptProperties().getProperty('INFVTA_PLANTILLA'); if (!id) return { fijada: false };
+  const id = infBaseDe_(hoy_().slice(0, 7)); if (!id) return { fijada: false };
   try { const ss = SpreadsheetApp.openById(id); return { fijada: true, nombre: ss.getName(), url: ss.getUrl() }; } catch (e) { return { fijada: false, error: 'No se puede abrir la planilla base.' }; }
 }
 /** v247: pasa una copia del informe de un mes al mes siguiente: lo del mes cerrado queda como «mes pasado», se borran los datos diarios
