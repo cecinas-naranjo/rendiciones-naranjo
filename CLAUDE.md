@@ -1052,3 +1052,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v253 — «Cannot read properties of null (reading 'getRange')» al generar el informe (requiere pegar APPS_SCRIPT.js COMPLETO)
 - Causa: la búsqueda en el Drive (v250) tomaba el archivo más reciente con el mes anterior y el año en el nombre, aunque no fuera el informe (sin la hoja BASE DE INGRESO VENDEDORES). Ahora `infBaseDe_` solo acepta una planilla que tenga las hojas del informe (`INF_HOJAS_`), prueba todas las coincidencias (más reciente primero) y busca el mes anterior y luego el mismo mes (p. ej. «NOVIEMBRE 2026» para generar días de noviembre). Si falta la hoja, el error nombra la planilla. Solo sintaxis verificada.
+
+## v254 — El informe de venta diario usa el día elegido arriba (solo frontend: app.js, sw.js)
+- Informes ya no tiene selector de fecha propio: el día del informe es `S.fecha` (la píldora del día de la cabecera), mostrado en texto («viernes, 27 de noviembre»), para no confundir fechas. Para otro día, cambiar el día arriba. Solo sintaxis verificada.
