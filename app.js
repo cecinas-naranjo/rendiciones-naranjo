@@ -1957,8 +1957,13 @@ async function vDespacho(m) {
   const estado = (nS, nR) => !nS ? ['Sin salida', 'x'] : !nR ? ['Salida lista', 'a'] : nR < nS ? [`Retorno ${nR} de ${nS}`, 'b'] : ['Completo ✓', 'ok'];
   const guiaTiene = el => r.guias.some(g => g.lineas[el.dataset.c] !== undefined);
   let sucio = false;
+  // v258: supermercados: se anota la salida, pero el retorno no se pide; solo si hace falta con «Registrar un retorno»
+  const esSup = u => /^(SUPERMERCADOS|DISTRIBUIDOR)$/.test(String(u));
+  S.retSup = S.retSup || {};
+  if (esSup(S.vend) && filas.some(el => R0(el) !== '' || (inp(el, 'retornoUn') || {}).value)) S.retSup[S.fecha + '|' + S.vend] = true;
+  const sinRet = () => esSup(S.vend) && !S.retSup[S.fecha + '|' + S.vend];
 
-  function pintarVend(u, nS, nR) { const e = $('[data-st="' + u + '"]', m); if (!e) return; const [t, c] = estado(nS, nR); e.textContent = t; e.className = 'dvst ' + c; }
+  function pintarVend(u, nS, nR) { const e = $('[data-st="' + u + '"]', m); if (!e) return; const [t, c] = esSup(u) && !nR ? (nS ? ['Salida lista', 'a'] : ['Sin salida', 'x']) : estado(nS, nR); e.textContent = t; e.className = 'dvst ' + c; }
   function aplicarVis() {
     const modo = S.dmod; let vis = 0;
     const q = norm(S.dq || ''), cat = S.dcat || '', filtrando = !!(q || cat);
@@ -1979,6 +1984,13 @@ async function vDespacho(m) {
     if (bloq) { mas.hidden = true; vac.hidden = false; vac.innerHTML = `<b>El retorno de ${esc(nomDe(S.vend))} se anota el ${sig.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' })}.</b><p>Este vendedor rinde con el día siguiente: hoy solo se anota la salida.</p><button type="button" class="btn cu sm" id="airs">Ir a la salida</button>`; } else
     vac.innerHTML = vacio ? `<b>${esc(nomDe(S.vend))} todavía no tiene salida anotada.</b><p>Para registrar un retorno primero hay que anotar lo que se llevó.</p><button type="button" class="btn cu sm" id="airs">Anotar la salida</button>` : '';
     const ai = $('#airs', m); if (ai) ai.onclick = () => poner('salida');
+    if (modo === 'retorno' && sinRet() && !bloq) {
+      mas.hidden = true; vac.hidden = false;
+      vac.innerHTML = `<b>${esc(nomDe(S.vend))}: el retorno no se anota.</b><p>Solo si algo volvió a la bodega, regístralo aquí.</p><button type="button" class="btn cu sm" id="regret">Registrar un retorno</button>`;
+      $('#regret', m).onclick = () => { S.retSup[S.fecha + '|' + S.vend] = true; aplicarVis(); };
+    }
+    const oculta = modo === 'retorno' && sinRet();
+    dt.hidden = oculta; $('#dtool', m).hidden = oculta; $('#dth', m).hidden = oculta; $('.sticky-foot', m).hidden = oculta;
   }
   function poner(modo) {
     S.dmod = modo; dt.className = 'dt dm-' + modo + (dt.classList.contains('todos') ? ' todos' : '');
@@ -2083,7 +2095,7 @@ async function vDespacho(m) {
   const aUn = (el, x) => String(x).replace(',', '.');
   const guardar = async sigue => {
     // v201: en Retorno, un producto con salida y retorno vacío = volvió 0 (el bodeguero no anota los ceros)
-    const ceroRet = S.dmod === 'retorno' && !r.retornoBloqueado;
+    const ceroRet = S.dmod === 'retorno' && !r.retornoBloqueado && !esSup(S.vend);
     const datos = filas.map(el => { const su = inp(el, 'salidaUn'), ru = inp(el, 'retornoUn'), o = { codigo: el.dataset.c, salida: aUn(el, S0(el)), retorno: aUn(el, R0(el)), obs: el.dataset.obs || '' };
       if (su) { o.salidaUn = su.value.replace(',', '.'); o.retornoUn = ru.value.replace(',', '.'); }
       if (ceroRet) {
