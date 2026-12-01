@@ -82,7 +82,7 @@ const CFG = {
 
 const SCHEMA = {
   USUARIOS:    ['usuario','nombre','rol','pin','terminales','activo','rut','correo','clave_hash','sal','cambiar_clave','intentos','bloqueado_hasta','emite_antes','deposita'],
-  PRODUCTOS:   ['codigo','nombre','categoria','unidad','precio','orden','activo','seccion','nombre_inv','orden_inv','inv_oculto'],
+  PRODUCTOS:   ['codigo','nombre','categoria','unidad','precio','orden','activo','seccion','nombre_inv','orden_inv','inv_oculto','nombre_vis'],
   INVENTARIO_MOV: ['key','fecha','codigo','tipo','destino','cantidad','obs','registrado_por','registrado'],
   DESPACHO:    ['id','fecha','vendedor','codigo','producto','unidad','salida','retorno','obs','actualizado_por','actualizado','salida_un','retorno_un'],
   DOCUMENTOS:  ['folio_key','fecha','tipo','folio','rut','cliente','total','condicion_dte','terminal','vendedor','estado','importado'],
@@ -964,7 +964,7 @@ function catalogo(token) {
     // v155: Despacho usa los mismos productos y el mismo orden que la nómina del bodeguero (lo oculto del inventario no sale)
     productos: read_('PRODUCTOS').filter(p => String(p.activo).toUpperCase() !== 'FALSE' && vigente_(p))
       .sort((a, b) => despPos_(a).o - despPos_(b).o)
-      .map(p => ({ codigo: codeKey_(p.codigo), grupo: despPos_(p).g, nombre: nombreVis_(p.nombre), categoria: categoriaDe_(p), unidad: p.unidad, precio: num_(p.precio), inv: p.seccion ? unidadInv_(p) : '', kgUn: kgUnidad_(p), pack: packDe_(p), modo: modoDe_(p) })),
+      .map(p => ({ codigo: codeKey_(p.codigo), grupo: despPos_(p).g, nombre: p.nombre_vis ? String(p.nombre_vis) : nombreVis_(p.nombre), categoria: categoriaDe_(p), unidad: p.unidad, precio: num_(p.precio), inv: p.seccion ? unidadInv_(p) : '', kgUn: kgUnidad_(p), pack: packDe_(p), modo: modoDe_(p) })),
     // v164: todos los productos (también los que ya no salen en la app) solo para ordenar los informes de Mi DTE por categoría
     todosProductos: read_('PRODUCTOS').filter(p => p.seccion !== 'CAMARA').map(p => ({ codigo: codeKey_(p.codigo), nombre: p.nombre, categoria: categoriaDe_(p) })),
     vendedores: vendedores_().map(v => ({ usuario: v.usuario, nombre: v.nombre, terminales: v.terminales, rindeAntes: parseDiasRA_(v.emite_antes).map(i => DIAS_RA_[i]).join(','), deposita: esSi_(v.deposita) || conDeposito[v.usuario] === 1 })),
@@ -2118,7 +2118,7 @@ function productosInv_(conOcultos) {
   const noVig = p => CFG.NO_VIGENTES.some(n => claveInv_(n) === claveInv_(p.nombre_inv || p.nombre));
   return read_('PRODUCTOS').filter(p => p.seccion && String(p.activo).toUpperCase() !== 'FALSE' && (conOcultos || (!invOculto_(p) && !noVig(p))))
     .map(p => { const k = p.seccion + '|' + claveInv_(p.nombre_inv || p.nombre);
-      return { codigo: codeKey_(p.codigo), nombre: nombreVis_(p.nombre_inv || p.nombre), seccion: p.seccion, unidad: unidadInv_(p), unidadVenta: p.unidad, kgUn: kgUnidad_(p), pack: packDe_(p), modo: modoDe_(p), oculto: invOculto_(p),
+      return { codigo: codeKey_(p.codigo), nombre: p.nombre_vis ? String(p.nombre_vis) : nombreVis_(p.nombre_inv || p.nombre), seccion: p.seccion, unidad: unidadInv_(p), unidadVenta: p.unidad, kgUn: kgUnidad_(p), pack: packDe_(p), modo: modoDe_(p), oculto: invOculto_(p),
         orden: p.orden_inv !== '' && p.orden_inv !== undefined && p.orden_inv !== null ? num_(p.orden_inv) : (orden[k] !== undefined ? orden[k] : 5000 + num_(p.orden)) }; })
     .sort((a, b) => a.orden - b.orden);
 }
@@ -2167,7 +2167,10 @@ function guardarConfigInventario(token, cfg) {
       const sec = SECCIONES_INV.some(q => q[0] === x.seccion) ? x.seccion : p.seccion, nom = normTxt_(x.nombre);
       const clave = sec + '|' + claveInv_(nom || p.nombre_inv || p.nombre); if (vistos[clave]) throw new Error('«' + (nom || p.nombre_inv) + '» está repetido en la sección ' + sec + '.'); vistos[clave] = 1;
       const nuevo = { nombre_inv: nom || p.nombre_inv || p.nombre, seccion: sec, inv_oculto: x.oculto ? true : '', orden_inv: (seq[sec] = (seq[sec] || 0) + 1) * 10 };
-      if (p.nombre_inv === nuevo.nombre_inv && p.seccion === sec && invOculto_(p) === !!x.oculto && String(p.orden_inv) === String(nuevo.orden_inv)) return;
+      // v245: si el bodeguero cambió el nombre que ve, queda como nombre visible (Despacho, Inventario); el nombre de venta (Mi DTE) no se toca
+      const actual = p.nombre_vis ? String(p.nombre_vis) : nombreVis_(p.nombre_inv || p.nombre);
+      if (nom && claveInv_(nom) !== claveInv_(actual)) { nuevo.nombre_vis = nom; nuevo.nombre_inv = nom; }
+      if (p.nombre_inv === nuevo.nombre_inv && String(p.nombre_vis || '') === String(nuevo.nombre_vis !== undefined ? nuevo.nombre_vis : (p.nombre_vis || '')) && p.seccion === sec && invOculto_(p) === !!x.oculto && String(p.orden_inv) === String(nuevo.orden_inv)) return;
       updateRow_('PRODUCTOS', p._row, Object.assign(p, nuevo)); });
     const dest = {}; ['TERMINADOS', 'CONGELADOS', 'LAMINADOS'].forEach(sec => { const v = ((cfg.destinos || {})[sec] || invDestinos_()[sec]).map(normTxt_).filter(x => x && x !== 'SUPERMERCADO');
       dest[sec] = v.filter((x, i) => v.indexOf(x) === i); });
