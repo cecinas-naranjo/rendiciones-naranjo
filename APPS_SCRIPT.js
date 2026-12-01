@@ -307,7 +307,7 @@ function setup() {
 const API = {
   listarPrecios, guardarPrecios, getAvance, batch, ping, login, cambiarClaveInicial, cambiarMiClave, listarUsuariosAdmin, guardarUsuario, restablecerClave, logout, catalogo, getDespacho, saveDespacho, importarDTE, asignarVendedor,
   misDocumentos, guardarDetalle, guardarDetalleVarios, guardarVarios, reasignarSinVendedor, getCanal, importarDetalle, listarTerminales, asignarTerminal, descuentosPendientes, resolverDescuento, listarMov, guardarMov,
-  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, marcarNotaEmitida, cargarSuperCreditos, getSuperCreditos, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, fijarPlantillaInforme, plantillaInforme, reabrirRendicion, historial, getKpis, getSugerido,
+  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, marcarNotaEmitida, cargarSuperCreditos, getSuperCreditos, listarBoletasSinCliente, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, fijarPlantillaInforme, plantillaInforme, reabrirRendicion, historial, getKpis, getSugerido,
 };
 
 function doGet() { return json_({ ok: true, app: CFG.APP_NAME }); }
@@ -1358,6 +1358,17 @@ function listarAdelantos(token, fecha, vendedor) {
         nc: lineasDe_(a).filter(x => x.forma === 'NOTA_CREDITO').reduce((t, x) => t + num_(x.monto), 0), cliente: a.cliente || '', anotado: a.registrado, resuelto: a.resuelto, llego: !!d, docCliente: d ? d.cliente : '', docTotal: d ? num_(d.total) : 0, docEstado: d ? d.estado : '' }; })
     .reverse();
 }
+/** v260: boletas genéricas («CLIENTE BOLETA») emitidas desde oficina/bodega, para asignarlas a un distribuidor. Últimos 30 días. */
+function listarBoletasSinCliente(token) {
+  auth_(token, ['RENDICION', 'SUPERVISOR', 'ADMIN', 'GERENCIA']);
+  const desde = sumarDias_(hoy_(), -30);
+  const dv = n => { let s = 0, m = 2; String(n).split('').reverse().forEach(ch => { s += Number(ch) * m; m = m === 7 ? 2 : m + 1; }); const r = 11 - (s % 11); return r === 11 ? '0' : r === 10 ? 'K' : String(r); };
+  const boletas = read_('DOCUMENTOS').filter(d => String(d.fecha) >= desde && /bol/i.test(String(d.tipo)) && !esGuia_(d.tipo) && esOficina_(d) && esBoletaGenerica_(d) && !tipoCliente_(d))
+    .map(d => ({ folio_key: d.folio_key, fecha: d.fecha, folio: String(d.folio), total: Math.round(num_(d.total)), cliente: d.cliente || '', rut: d.rut || '' }))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || Number(b.folio) - Number(a.folio));
+  const distribuidores = Object.keys(CLI_TIPO_).filter(k => CLI_TIPO_[k][0] === 'D').map(k => ({ tarjeta: CLI_TIPO_[k][2] || CLI_TIPO_[k][1], nombre: CLI_TIPO_[k][1], rut: k + '-' + dv(k) }));
+  return { boletas, distribuidores };
+}
 /** v207: indica a qué cliente corresponde una boleta (Mi DTE las trae genéricas: «CLIENTE BOLETA»). Solo boletas; no cambia montos ni pagos.
     El cliente/RUT queda en DOCUMENTOS, así Saldos, Cobranza, Resumen e impresión lo muestran. Día cerrado: no. Vendedor: solo las suyas. */
 function asignarClienteDoc(token, folio_key, cliente, rut) {
@@ -1701,7 +1712,7 @@ function docsDelDia_(fecha, vendedor) {
   // notas de crédito de Mi DTE ya enlazadas a una anulación aprobada: se ocultan (su efecto ya está en el folio anulado)
   const ncOcultas = {}; anuls.filter(a => a.estado === 'APROBADA' && a.nc_folio).forEach(a => ncOcultas[String(a.nc_folio)] = 1);
   return byFecha_('DOCUMENTOS', fecha).map(d => { const vr = vendedorRend_(d); return vr === d.vendedor ? d : Object.assign({}, d, { vendedor: vr }); })
-    .filter(d => !NO_REND_[d.vendedor])                      // v192: los supermercados no se rinden
+    .filter(d => !noRend_(d.vendedor))                       // v192/v260: supermercados y distribuidores no se rinden
     .filter(d => !vendedor || d.vendedor === vendedor)
     .filter(d => !(ncOcultas[String(d.folio).replace(/\D/g, '').replace(/^0+/, '')] && /cr[eé]dito/i.test(String(d.tipo)))).map(d => {
     const p = pagos.filter(x => x.folio_key === d.folio_key);
@@ -2505,7 +2516,8 @@ function saldosClientes_() {
   // v192: lo facturado a un supermercado es crédito desde que se importa (no se rinde ni se detalla). La nota de crédito baja la deuda.
   const superNC = [];
   read_('DOCUMENTOS').forEach(d => {
-    if (esGuia_(d.tipo) || canalDeDoc_(d) !== 'SUPERMERCADOS') return;
+    const cn = canalDeDoc_(d);
+    if (esGuia_(d.tipo) || (cn !== 'SUPERMERCADOS' && cn !== 'DISTRIBUIDORES')) return;     // v260: distribuidores igual que supermercados
     if (/cr[eé]dito/i.test(String(d.tipo))) { superNC.push(d); return; }
     if (!(cred[d.folio_key] > 0)) cred[d.folio_key] = num_(d.total);
   });
@@ -2569,10 +2581,12 @@ function saldosClientes_() {
       ultimoPago: c.ultimoPago || '', facturas: c.facturas.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))) };
   }).sort((a, b) => b.deuda - a.deuda);
   // v192: los supermercados van aparte (crédito de supermercados): no entran en `clientes` ni en el total
-  const esSup = c => { const e = tipoCliente_({ rut: c.rut, cliente: c.cliente }); return !!e && e[0] === 'S'; };
-  const sup = lista.filter(esSup).map(c => Object.assign(c, { supermercado: true })), resto = lista.filter(c => !esSup(c));
+  const tipoC = c => { const e = tipoCliente_({ rut: c.rut, cliente: c.cliente }); return e ? e[0] : ''; };
+  const sup = lista.filter(c => tipoC(c) === 'S').map(c => Object.assign(c, { supermercado: true }));
+  const dist = lista.filter(c => tipoC(c) === 'D').map(c => Object.assign(c, { distribuidor: true })), resto = lista.filter(c => tipoC(c) !== 'S' && tipoC(c) !== 'D');
   return { hoy, clientes: resto, total: resto.reduce((a, c) => a + Math.max(0, c.deuda), 0), sinRut: resto.filter(c => !c.rut && c.deuda > 0).length,
-    supermercados: sup, totalSuper: sup.reduce((a, c) => a + Math.max(0, c.deuda), 0) };
+    supermercados: sup, totalSuper: sup.reduce((a, c) => a + Math.max(0, c.deuda), 0),
+    distribuidores: dist, totalDist: dist.reduce((a, c) => a + Math.max(0, c.deuda), 0) };
 }
 
 /* ============================ CLIENTES (RUT) Y LISTA DE CRÉDITOS ============================ */
@@ -2687,10 +2701,10 @@ function porCobrar(token) {
   const u = auth_(token, ['VENDEDOR','RENDICION','SUPERVISOR']);
   const r = conCache_('saldos', ['DOCUMENTOS', 'PAGOS', 'COBRANZA', 'USUARIOS', 'CREDITOS_CARGA', 'CLIENTES', 'CHEQUES_ESTADO'], () => saldosClientes_());
   const out = [];
-  r.clientes.concat(u.rol === 'VENDEDOR' ? [] : (r.supermercados || [])).forEach(c => {
+  r.clientes.concat(u.rol === 'VENDEDOR' ? [] : (r.supermercados || []).concat(r.distribuidores || [])).forEach(c => {
     const fs = c.facturas.filter(f => f.saldo > 0 && (u.rol !== 'VENDEDOR' || f.vendedor === u.usuario));
     if (!fs.length) return;
-    out.push({ clave: c.clave, cliente: c.cliente, rut: c.rut, condicion: c.condicion, supermercado: !!c.supermercado, deuda: fs.reduce((a, f) => a + f.saldo, 0),
+    out.push({ clave: c.clave, cliente: c.cliente, rut: c.rut, condicion: c.condicion, supermercado: !!c.supermercado, distribuidor: !!c.distribuidor, deuda: fs.reduce((a, f) => a + f.saldo, 0),
       facturas: fs.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).map(f => ({ folio_key: f.folio_key, tipo: f.tipo, folio: f.folio, fecha: f.fecha, saldo: f.saldo, total: f.credito,
         dias: f.dias, vendedor: f.vendedorNombre, cheque: !!f.cheque, venc: f.fecha && c.condicion ? sumarDias_(f.fecha, c.condicion) : '' })) });
   });
@@ -4563,6 +4577,8 @@ function distNombre_(d) {
   return 'DIST:' + ((e && e[2]) || 'OTROS');
 }
 const NO_REND_ = { SUPERMERCADOS: 1, DISTRIBUIDOR: 1 };      // v192: los supermercados no se rinden
+/** v260: tampoco se rinden los distribuidores (DIST:<tarjeta>): todo lo facturado a ellos es crédito y se cobra aparte. */
+const noRend_ = u => !!NO_REND_[u] || String(u || '').indexOf('DIST:') === 0;
 function vendedorRend_(d) {
   const c = canalDeDoc_(d);
   if (c === 'DISTRIBUIDORES') return distNombre_(d);
@@ -4580,8 +4596,7 @@ function nombreRend_(u) {
 function rendidores_(docs) {
   const base = vendedores_().filter(v => !NO_REND_[v.usuario]).map(v => ({ usuario: v.usuario, nombre: v.nombre }));
   const vistos = {}; base.forEach(v => vistos[v.usuario] = 1); Object.keys(NO_REND_).forEach(k => vistos[k] = 1);
-  (CFG.DISTRIBUIDORES || []).map(n => 'DIST:' + n).concat(['DIST:OTROS']).forEach(u => { if (!vistos[u]) { vistos[u] = 1; base.push({ usuario: u, nombre: nombreRend_(u), virtual: true }); } });
-  (docs || []).forEach(d => { if (d.vendedor && !vistos[d.vendedor]) { vistos[d.vendedor] = 1; base.push({ usuario: d.vendedor, nombre: nombreRend_(d.vendedor), virtual: true }); } });
+  (docs || []).forEach(d => { if (d.vendedor && !noRend_(d.vendedor) && !vistos[d.vendedor]) { vistos[d.vendedor] = 1; base.push({ usuario: d.vendedor, nombre: nombreRend_(d.vendedor), virtual: true }); } });
   return base;
 }
 /** Las líneas del Informe de ventas heredan el vendedor del documento (para que los kilos de un distribuidor no queden en SALA). */

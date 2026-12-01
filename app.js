@@ -1947,7 +1947,7 @@ async function vDespacho(m) {
         <div class="pn">${esc(p.nombre)}${notaUn(p)}${pseudo || r.retornoBloqueado ? '' : `<span class="dvq" data-dq="${esc(p.codigo)}"></span>`}</div><div class="rf"></div>
         <div class="cl kgc" data-col="${conPk(p) ? (p.modo === 'CAJA' ? 'Cajas' : 'Packs') : 'Kilos'}">${conPk(p) ? (p.modo === 'CAJA' ? nin('salida', p, f.salida) + nin('retorno', p, f.retorno) : nin('salidaX', p, deriv(p, f.salida)) + nin('retornoX', p, deriv(p, f.retorno))) : p.unidad === 'UN' ? '<span class="na">—</span>' : nin('salida', p, f.salida) + nin('retorno', p, f.retorno)}</div>
         <div class="cl unc" data-col="Unidades">${conPk(p) ? (p.modo === 'CAJA' ? nin('salidaX', p, deriv(p, f.salida)) + nin('retornoX', p, deriv(p, f.retorno)) : nin('salida', p, f.salida) + nin('retorno', p, f.retorno)) : p.unidad === 'UN' ? nin('salida', p, f.salida) + nin('retorno', p, f.retorno) : conUn(p) ? nin('salidaUn', p, f.salidaUn) + nin('retornoUn', p, f.retornoUn) : '<span class="na">—</span>'}</div>
-        <div class="dvx">${pseudo || r.retornoBloqueado ? '' : `<button type="button" class="dvb" data-dc="${esc(p.codigo)}" data-tip="Devolución / merma" aria-label="Devolución o merma">${icon('box')}</button>`}</div>
+        <div class="dvx">${(pseudo && pseudo !== 'dist') || r.retornoBloqueado ? '' : `<button type="button" class="dvb" data-dc="${esc(p.codigo)}" data-tip="Devolución / merma" aria-label="Devolución o merma">${icon('box')}</button>`}</div>
         <div class="st"></div></div>`; }).join('')).join('')}</div>
     <button type="button" class="btn ghost sm" id="mas" hidden></button>
     <div class="sticky-foot"><div class="card dvf"><div class="dvfi"><div class="muted" id="fl"></div><b id="tv"></b></div>
@@ -1958,7 +1958,7 @@ async function vDespacho(m) {
   const guiaTiene = el => r.guias.some(g => g.lineas[el.dataset.c] !== undefined);
   let sucio = false;
   // v258: supermercados: se anota la salida, pero el retorno no se pide; solo si hace falta con «Registrar un retorno»
-  const esSup = u => /^(SUPERMERCADOS|DISTRIBUIDOR)$/.test(String(u));
+  const esSup = u => /^(SUPERMERCADOS|DISTRIBUIDOR)$/.test(String(u)) || String(u).indexOf('DIST:') === 0;     // v260: distribuidores también sin retorno por defecto
   S.retSup = S.retSup || {};
   if (esSup(S.vend) && filas.some(el => R0(el) !== '' || (inp(el, 'retornoUn') || {}).value)) S.retSup[S.fecha + '|' + S.vend] = true;
   const sinRet = () => esSup(S.vend) && !S.retSup[S.fecha + '|' + S.vend];
@@ -1986,7 +1986,7 @@ async function vDespacho(m) {
     const ai = $('#airs', m); if (ai) ai.onclick = () => poner('salida');
     if (modo === 'retorno' && sinRet() && !bloq) {
       mas.hidden = true; vac.hidden = false;
-      vac.innerHTML = `<b>${esc(nomDe(S.vend))}: el retorno no se anota.</b><p>Solo si algo volvió a la bodega, regístralo aquí.</p><button type="button" class="btn cu sm" id="regret">Registrar un retorno</button>`;
+      vac.innerHTML = `<b>${esc(nomDe(S.vend))}: el retorno no se anota.</b><p>${esDist(S.vend) ? 'Los distribuidores no tienen retorno; solo devoluciones o mermas. Para anotar una, abre la lista.' : 'Solo si algo volvió a la bodega, regístralo aquí.'}</p><button type="button" class="btn cu sm" id="regret">${esDist(S.vend) ? 'Registrar una devolución' : 'Registrar un retorno'}</button>`;
       $('#regret', m).onclick = () => { S.retSup[S.fecha + '|' + S.vend] = true; aplicarVis(); };
     }
     const oculta = modo === 'retorno' && sinRet();
@@ -1994,7 +1994,7 @@ async function vDespacho(m) {
   }
   function poner(modo) {
     S.dmod = modo; dt.className = 'dt dm-' + modo + (dt.classList.contains('todos') ? ' todos' : '');
-    { const bd = $('#bdev', m); if (bd) bd.hidden = !(modo === 'retorno' && !pseudo && !r.retornoBloqueado && !!S.vend); }
+    { const bd = $('#bdev', m); if (bd) bd.hidden = !(modo === 'retorno' && (!pseudo || pseudo === 'dist') && !r.retornoBloqueado && !!S.vend); }
     $$('#seg button', m).forEach(b => b.classList.toggle('on', b.dataset.m === modo));
     $('#dvh', m).innerHTML = modo === 'salida' ? `Anota cuánto se lleva <b>${esc(nomDe(S.vend))}</b> hoy. Escribe el número y presiona Enter para pasar al siguiente.` : `Anota lo que <b>${esc(nomDe(S.vend))}</b> devuelve al volver. La columna "Salió" muestra lo que se llevó.`
       + ((r.vuelven || []).length && modo === 'retorno' ? `<br><span class="okt">Folios anulados con producto devuelto: ${r.vuelven.map(x => esc(x.producto) + ' ' + nk(x.cantidad) + (x.unidad === 'UN' ? ' un' : ' kg')).join(' · ')}. Inclúyelos en el retorno si ya llegaron.</span>` : '');
@@ -2113,7 +2113,7 @@ async function vDespacho(m) {
     const prod = S.cat.productos.find(x => String(x.codigo) === bd.dataset.dc); if (!prod) return;
     abrirDevolucionBodega(prod, S.vend, nomDe(S.vend), () => { if (S.devRefrescar) S.devRefrescar(); }); });
   poner(S.dmod);
-  if (S.vend && !pseudo && !r.retornoBloqueado) bloqueDev(m, S.vend, nomDe(S.vend));
+  if (S.vend && (!pseudo || pseudo === 'dist') && !r.retornoBloqueado) bloqueDev(m, S.vend, nomDe(S.vend));
 }
 
 /** Mermas y devoluciones que trajo el vendedor (v139): lista junto al retorno. Se registran con el botón «Devolución / merma» de cada producto. */
@@ -2560,12 +2560,13 @@ async function vSaldos(m) {
   const r = await api('getSaldosClientes', S.sess.token);
   const fc = iso => { const [a, mm, d] = String(iso).split('-'); return d + '-' + mm + '-' + a.slice(2); };
   const edad = d => d > 60 ? 'bad' : d > 30 ? 'warn' : 'ok';
-  const sup = !!S.salSup, base = sup ? (r.supermercados || []) : r.clientes, totalMostrado = sup ? (r.totalSuper || 0) : r.total;
+  const vista = S.salSup === true ? 's' : (S.salSup === 'd' ? 'd' : 'c'), sup = vista !== 'c';     // v260: Clientes / Supermercados / Distribuidores
+  const base = vista === 's' ? (r.supermercados || []) : vista === 'd' ? (r.distribuidores || []) : r.clientes, totalMostrado = vista === 's' ? (r.totalSuper || 0) : vista === 'd' ? (r.totalDist || 0) : r.total;
   const vends = [...new Set(base.flatMap(c => c.vendedores))].sort();
   const conDeuda = base.filter(c => c.deuda > 0);
   render(m, `<h2>Saldos de clientes</h2>
-    <div class="row" style="margin:0 0 12px;flex-wrap:wrap"><button class="btn ${sup ? 'ghost' : 'cu'} sm" data-st="0">Clientes · ${clp(r.total)}</button><button class="btn ${sup ? 'cu' : 'ghost'} sm" data-st="1">Créditos de supermercados · ${clp(r.totalSuper || 0)}</button></div>
-    <p class="lead" style="margin:0 0 12px">${sup ? 'Todo lo facturado a un supermercado es crédito desde que se importa (no se rinde). Se descuenta con los pagos de Cobranza y las notas de crédito.' : 'Facturas a crédito (las de la lista de créditos y las nuevas) menos los pagos anotados en Cobranza. Todo se une por RUT y el nombre es el del DTE.'}</p>
+    <div class="row" style="margin:0 0 12px;flex-wrap:wrap"><button class="btn ${vista === 'c' ? 'cu' : 'ghost'} sm" data-st="0">Clientes · ${clp(r.total)}</button><button class="btn ${vista === 's' ? 'cu' : 'ghost'} sm" data-st="1">Supermercados · ${clp(r.totalSuper || 0)}</button><button class="btn ${vista === 'd' ? 'cu' : 'ghost'} sm" data-st="d">Distribuidores · ${clp(r.totalDist || 0)}</button></div>
+    <p class="lead" style="margin:0 0 12px">${vista === 'd' ? 'Todo lo facturado o con boleta a un distribuidor es crédito desde que se importa (no se rinde). Se descuenta con los pagos de Cobranza, que indican qué factura pagan.' : sup ? 'Todo lo facturado a un supermercado es crédito desde que se importa (no se rinde). Se descuenta con los pagos de Cobranza y las notas de crédito.' : 'Facturas a crédito (las de la lista de créditos y las nuevas) menos los pagos anotados en Cobranza. Todo se une por RUT y el nombre es el del DTE.'}</p>
     <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn cu sm" id="pl">Abrir planilla única de créditos</button>
       ${r.sinRut ? `<button class="btn ghost sm" id="sr">${r.sinRut} cliente${r.sinRut > 1 ? 's' : ''} sin RUT: completar</button>` : ''}<span class="grow"></span><span class="muted" id="plr"></span></div>
     ${tarjetaPolitica()}
@@ -2579,7 +2580,7 @@ async function vSaldos(m) {
     <div id="sl"></div>
     <p class="muted" style="margin-top:14px">Todo pago en Cobranza lleva el folio de la factura que paga: se descuenta de esa factura.</p>`);
   const abiertos = {};
-  m.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { S.salSup = b.dataset.st === '1'; ir('saldos', true); });
+  m.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { S.salSup = b.dataset.st === '1' ? true : b.dataset.st === 'd' ? 'd' : false; ir('saldos', true); });
   $('#pl').onclick = async () => { const b = $('#pl'); b.disabled = true; try { const p = await api('sincronizarPlanillaCreditos', S.sess.token);
       $('#plr').innerHTML = `<a class="chip cu" href="${esc(p.url)}" target="_blank" rel="noopener">Planilla actualizada · ${p.documentos} documentos · ${clp(p.total)}</a>${p.actualizados || p.nuevos ? ` <span class="chip ok">Traje de la planilla: ${p.actualizados} cambiados, ${p.nuevos} nuevos</span>` : ''}`;
       olvidarCache(true); window.open(p.url, '_blank'); } finally { b.disabled = false; } };
@@ -4387,6 +4388,7 @@ async function vCanal(m, canal) {
   const dif = r.kilos.facturados - r.kilos.despachados;
   render(m, `<h2>${nombre}</h2>
     <p class="lead" style="margin:0 0 12px">${esSuper ? 'Ventas a supermercados (terminal SUPERMERCADO).' : 'Ventas a distribuidores que retiran en bodega (terminal BODEGA, clientes de la lista de distribuidores).'} Solo para mirar: aquí no se registra nada.</p>
+    <div id="bsc"></div>
     <div class="seg" id="cp" style="margin-bottom:12px">${Object.keys(PER).map(k => `<button type="button" data-p="${k}" class="${k === st.p ? 'on' : ''}">${PER[k][0]}</button>`).join('')}</div>
     <div class="kpis"><div><span>Venta neta</span><b>${clp(r.venta)}</b><small>${r.docs} documento${r.docs === 1 ? '' : 's'} · ${r.nClientes} cliente${r.nClientes === 1 ? '' : 's'}</small></div>
       <div><span>Debe hoy</span><b>${clp(r.deuda)}</b><small>${r.vencida ? clp(r.vencida) + ' vencido' : 'nada vencido'}</small></div>
@@ -4413,7 +4415,43 @@ async function vCanal(m, canal) {
         <div class="tw" style="margin-top:8px"><table><thead><tr><th>Fecha</th><th>Documento</th><th>Condición</th><th class="r">Total</th><th>Estado</th></tr></thead><tbody>${c.documentos.map(d => `<tr><td>${fcorta(d.fecha)}</td><td>${esc(d.tipo)} ${esc(d.folio)}</td><td>${esc(d.condicion)}</td><td class="r">${clp(d.total)}</td><td>${d.estado === 'DETALLADO' ? 'Detallado' : 'Sin detallar'}</td></tr>`).join('')}</tbody></table></div></details>`).join('')
       : '<div class="empty">No hay ventas en este período.</div>';
   };
+  if (!esSuper) pintarBoletasSinCliente($('#bsc', m));
   lista();
   $('#cq').oninput = e => { st.q = e.target.value; lista(); };
   $('#cp').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; st.p = b.dataset.p; ir(S.tab, true); };
+}
+
+/** v260: «CLIENTE BOLETA» de oficina/bodega: se asigna cada boleta a un distribuidor (queda en su crédito). */
+async function pintarBoletasSinCliente(box) {
+  if (!box || S.sess.rol === 'GERENCIA') return;
+  let r; try { r = await api('listarBoletasSinCliente', S.sess.token); } catch (e) { return; }
+  if (!r || !r.boletas.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="card" style="margin:0 0 12px;border-left:4px solid var(--cu,#C2571A)"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
+    <span class="grow"><b>${r.boletas.length} boleta${r.boletas.length === 1 ? '' : 's'} sin cliente</b><div class="muted">Salen como «CLIENTE BOLETA». Si son de un distribuidor, asígnalas para que queden en su crédito.</div></span>
+    <button class="btn cu sm" id="bscB" type="button">Asignar</button></div></div>`;
+  $('#bscB', box).onclick = () => abrirBoletasSinCliente(r, () => pintarBoletasSinCliente(box));
+}
+function abrirBoletasSinCliente(r, alCerrar) {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Boletas sin cliente"><div class="grip"></div><div class="body">
+    <div style="font-weight:700;font-size:19px">Boletas sin cliente</div>
+    <p class="muted" style="margin:2px 0 8px">Toca la boleta y elige a qué distribuidor corresponde. Las que no son de un distribuidor se dejan como están (venta en bodega).</p>
+    <div id="bsl" style="max-height:56vh;overflow:auto"></div>
+    <div class="row" style="margin-top:10px"><button class="btn ghost" id="bsX" type="button">Cerrar</button></div></div></div>`;
+  document.body.appendChild(ov);
+  const cerrar = () => { cerrarHoja(ov); if (alCerrar) alCerrar(); }; $('#bsX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
+  const lista = $('#bsl', ov);
+  const pintar = () => {
+    lista.innerHTML = r.boletas.length ? r.boletas.map((b, i) => `<div class="row" style="gap:8px;padding:8px 0;border-bottom:1px solid #eee;flex-wrap:wrap;align-items:center">
+      <span class="grow"><b>Boleta ${esc(b.folio)}</b> <span class="muted">${fcorta(b.fecha)}</span></span><b>${clp(b.total)}</b>
+      <select class="in" data-i="${i}" style="width:auto;max-width:190px"><option value="">Asignar a…</option>${r.distribuidores.map((d, j) => `<option value="${j}">${esc(d.tarjeta)}</option>`).join('')}</select></div>`).join('')
+      : '<div class="empty">Listo: no quedan boletas sin cliente.</div>';
+  };
+  lista.onchange = async e => {
+    const sel = e.target.closest('select'); if (!sel || sel.value === '') return;
+    const b = r.boletas[Number(sel.dataset.i)], d = r.distribuidores[Number(sel.value)]; sel.disabled = true;
+    try { await api('asignarClienteDoc', S.sess.token, b.folio_key, d.nombre, d.rut); r.boletas.splice(r.boletas.indexOf(b), 1); olvidarCache(false); purgarListas(); toast('Boleta ' + b.folio + ' → ' + d.tarjeta); pintar(); }
+    catch (x) { sel.disabled = false; sel.value = ''; toast(x.message || 'No se pudo asignar', true); }
+  };
+  pintar();
 }
