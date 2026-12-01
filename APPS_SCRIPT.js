@@ -3940,18 +3940,23 @@ function fijarPlantillaInforme(token, ref) {
 }
 /** v250: id de la planilla desde la que se arma el informe de `mes`: 1) el informe de ese mes si ya existe; 2) el del mes anterior que armó la app
  *  (hasta 12 meses atrás); 3) la fijada a mano; 4) una Google Sheet del Drive cuyo nombre lleve el mes anterior y el año (la más reciente). */
+const INF_HOJAS_ = ['Resumen', 'BASE DE INGRESO VENDEDORES', 'BASE ACUMULADO POR KILOS'];
 function infBaseDe_(mes) {
-  const props = PropertiesService.getScriptProperties(), abre = id => { try { if (id) { SpreadsheetApp.openById(id); return id; } } catch (e) { /* no se puede abrir */ } return ''; };
+  const props = PropertiesService.getScriptProperties(), abre = id => { try { if (id) { const s = SpreadsheetApp.openById(id); if (INF_HOJAS_.every(n => s.getSheetByName(n))) return id; } } catch (e) { /* no se puede abrir */ } return ''; };
   let r = abre(props.getProperty('INFVTA_' + mes)); if (r) return r;
   let [A, M] = mes.split('-').map(Number);
   for (let i = 0; i < 12; i++) { M--; if (M < 1) { M = 12; A--; } r = abre(props.getProperty('INFVTA_' + A + '-' + String(M).padStart(2, '0'))); if (r) return r; }
   r = abre(props.getProperty('INFVTA_PLANTILLA')); if (r) return r;
-  [A, M] = mes.split('-').map(Number); M--; if (M < 1) { M = 12; A--; }
-  try {
-    const it = DriveApp.searchFiles("mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and title contains '" + INF_MESES_[M - 1] + "' and title contains '" + A + "'");
-    let mejor = null; while (it.hasNext()) { const f = it.next(); if (!mejor || f.getLastUpdated() > mejor.getLastUpdated()) mejor = f; }
-    if (mejor) return abre(mejor.getId());
-  } catch (e) { /* sin acceso a la búsqueda */ }
+  [A, M] = mes.split('-').map(Number);
+  const pm = M - 1 < 1 ? 12 : M - 1, pa = M - 1 < 1 ? A - 1 : A;   // v253: busca el mes anterior y, si no, el mismo mes (p. ej. «NOVIEMBRE 2026»); solo vale una planilla con las hojas del informe
+  for (const [mm, aa] of [[pm, pa], [M, A]]) {
+    try {
+      const it = DriveApp.searchFiles("mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and title contains '" + INF_MESES_[mm - 1] + "' and title contains '" + aa + "'");
+      const L = []; while (it.hasNext()) L.push(it.next());
+      L.sort((x, y) => y.getLastUpdated() - x.getLastUpdated());
+      for (const f of L) { r = abre(f.getId()); if (r) return r; }
+    } catch (e) { /* sin acceso a la búsqueda */ }
+  }
   return '';
 }
 function plantillaInforme(token) {
@@ -4024,7 +4029,7 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta) {
   const props = PropertiesService.getScriptProperties(), clave = 'INFVTA_' + mes, [A, M] = mes.split('-').map(Number);
   const nombre = 'Informe de venta diario ' + INF_MESES_[M - 1] + ' ' + A;
   const isoDe = (ss, v) => v instanceof Date ? Utilities.formatDate(v, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd') : '';
-  const fechasDe = ss => ss.getSheetByName('BASE DE INGRESO VENDEDORES').getRange(2, 4, 1, 26).getValues()[0].map(v => isoDe(ss, v));
+  const fechasDe = ss => (ss.getSheetByName('BASE DE INGRESO VENDEDORES') || (() => { throw new Error('La planilla «' + ss.getName() + '» no tiene la hoja BASE DE INGRESO VENDEDORES.'); })()).getRange(2, 4, 1, 26).getValues()[0].map(v => isoDe(ss, v));
   let ss = null; const idPrev = props.getProperty(clave);
   if (idPrev) { try { ss = SpreadsheetApp.openById(idPrev); } catch (e) { ss = null; } }
   if (!ss) {

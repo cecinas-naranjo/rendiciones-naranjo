@@ -1049,3 +1049,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v252 — «Antes de cerrar» va abajo en Rendición (solo frontend: app.js, sw.js)
 - El cuadro de avisos (o «Todo cuadra») pasó de arriba a justo antes de los botones Actualizar borrador / Cerrar, para no confundir con el resumen. El paso 3 «Revisar avisos» sigue llevando a él (`#avisos`).
+
+## v253 — «Cannot read properties of null (reading 'getRange')» al generar el informe (requiere pegar APPS_SCRIPT.js COMPLETO)
+- Causa: la búsqueda en el Drive (v250) tomaba el archivo más reciente con el mes anterior y el año en el nombre, aunque no fuera el informe (sin la hoja BASE DE INGRESO VENDEDORES). Ahora `infBaseDe_` solo acepta una planilla que tenga las hojas del informe (`INF_HOJAS_`), prueba todas las coincidencias (más reciente primero) y busca el mes anterior y luego el mismo mes (p. ej. «NOVIEMBRE 2026» para generar días de noviembre). Si falta la hoja, el error nombra la planilla. Solo sintaxis verificada.
