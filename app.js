@@ -3530,7 +3530,7 @@ async function vInformes(m) {
     <div class="card" id="ivd"><b style="font-size:17px">Informe de venta diario</b>
       ${pl.fijada ? `<p class="muted" style="margin:4px 0 10px">Copia la planilla base «${esc(pl.nombre)}» (mismo formato y hojas) y completa solo el día elegido: venta, kilos, folios, RUT y mix de productos desde Mi DTE. Retorno, crédito y cobranza siguen a mano por ahora.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" type="date" id="ivf" value="${hoy}" max="${hoy}" style="max-width:190px"><button class="btn" id="ivb">Generar informe del día</button></div>`
-      : `<p class="muted" style="margin:4px 0 10px">Falta indicar la planilla base (la del mes con el formato de siempre).${puedeBase ? '' : ' Pídele a la administración que la fije.'}</p>`}
+      : `<p class="muted" style="margin:4px 0 10px">Falta indicar la planilla base (la del último mes terminado, con el formato de siempre; al cambiar de mes la app la copia y la deja lista sola).${puedeBase ? '' : ' Pídele a la administración que la fije.'}</p>`}
       <div id="ivr" style="margin-top:10px"></div>
       ${puedeBase ? `<details class="mas" style="margin-top:12px"${pl.fijada ? '' : ' open'}><summary>Planilla base</summary>
         <p class="muted" style="margin:6px 0">Pega el enlace de la planilla de Google Sheets (debe estar compartida con la cuenta que publica la app).${pl.fijada ? ` Actual: <a href="${esc(pl.url)}" target="_blank" rel="noopener">${esc(pl.nombre)}</a>.` : ''}</p>

@@ -3940,6 +3940,65 @@ function plantillaInforme(token) {
   const id = PropertiesService.getScriptProperties().getProperty('INFVTA_PLANTILLA'); if (!id) return { fijada: false };
   try { const ss = SpreadsheetApp.openById(id); return { fijada: true, nombre: ss.getName(), url: ss.getUrl() }; } catch (e) { return { fijada: false, error: 'No se puede abrir la planilla base.' }; }
 }
+/** v247: pasa una copia del informe de un mes al mes siguiente: lo del mes cerrado queda como «mes pasado», se borran los datos diarios
+ *  y se escriben los días hábiles del mes nuevo (lunes a viernes). No toca fórmulas con referencias ni el formato. */
+function infRodarMes_(ss, mes) {
+  const [A, M] = mes.split('-').map(Number), DS = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
+  const dias = infDias_(mes, {}), n = dias.length, W = 26;
+  const fechas = dias.map(f => new Date(A, M - 1, Number(f.slice(8)))), pad = (a, v) => a.concat(Array(Math.max(0, W - a.length)).fill(v));
+  const cab = [pad(fechas.map(d => DS[d.getDay()]), ''), pad(fechas, ''), pad(fechas.map((d, i) => i + 1), '')];
+  const esConst = f => !/\$?[A-Z]{1,3}\$?\d/.test(f);   // fórmula sin referencias a celdas (p. ej. =925845/1.19): dato digitado
+  const limpiar = (sh, f, c, nf, nc) => {   // borra constantes y fórmulas-constante del rango, deja las demás
+    const r = sh.getRange(f, c, nf, nc), v = r.getValues(), fo = r.getFormulas(), L = [];
+    for (let i = 0; i < nf; i++) for (let j = 0; j < nc; j++) {
+      const fx = fo[i][j]; if ((fx ? esConst(fx) : v[i][j] !== '')) L.push(colL_(c + j) + (f + i));
+    }
+    if (L.length) sh.getRangeList(L).clearContent();
+  };
+  const bv = ss.getSheetByName('BASE DE INGRESO VENDEDORES'), bk = ss.getSheetByName('BASE ACUMULADO POR KILOS'), br = ss.getSheetByName('Base de ingreso Resumen');
+  const bl = k => INF_BLOQUES_.find(b => b[0] === k)[2];
+  // Valores del mes que se cierra (antes de borrar nada)
+  const cur = {};
+  if (bv) [['venta', 'ventaAnt'], ['kilos', 'kilosAnt']].forEach(([a, b]) => {
+    const fa = bl(a), fb = bl(b);
+    cur[a] = { cab: bv.getRange(fa, 4, 3, W).getValues(), datos: bv.getRange(fa + 3, 4, 7, W).getValues(), nc: bv.getRange(fa + 3, 32, 7, 1).getValues(), fb };
+  });
+  let brCur = null;
+  if (br) brCur = { filas: [6, 12, 19, 27, 34].map(r => br.getRange(r, 4, 1, W).getValues()[0]), nc: [6, 12, 27].map(r => br.getRange(r, 32).getValue()) };
+  // 1) BASE DE INGRESO VENDEDORES
+  if (bv) {
+    Object.keys(cur).forEach(a => {
+      const c = cur[a], fb = c.fb;
+      bv.getRange(fb, 4, 3, W).setValues(c.cab); bv.getRange(fb + 3, 4, 7, W).setValues(c.datos); bv.getRange(fb + 3, 32, 7, 1).setValues(c.nc);
+      const fs = []; for (let j = 0; j < W; j++) fs.push('=SUM(' + colL_(4 + j) + (fb + 3) + ':' + colL_(4 + j) + (fb + 9) + ')');
+      bv.getRange(fb + 10, 4, 1, W).setFormulas([fs]);
+    });
+    INF_BLOQUES_.forEach(([k, , fw, nl]) => {
+      if (k === 'ventaAnt' || k === 'kilosAnt') return;
+      if (typeof bv.getRange(fw + 2, 4).getValue() === 'number') bv.getRange(fw, 4, 3, W).setValues(cab);
+      limpiar(bv, fw + 3, 4, nl, W); limpiar(bv, fw + 3, 32, nl, 1);
+    });
+  }
+  // 2) BASE ACUMULADO POR KILOS (si el mes tiene más días que columnas, se agregan antes de la columna de reserva W)
+  if (bk) {
+    const extra = Math.max(0, n - 22);
+    if (extra > 0) { bk.insertColumnsBefore(23, extra); bk.getRange(1, 22, 76, 1).copyTo(bk.getRange(1, 23, 76, extra)); }
+    const ancho = Math.max(22, n), cb = [cab[0].slice(0, n), cab[1].slice(0, n), cab[2].slice(0, n)].map(r => r.concat(Array(ancho - n).fill('')));
+    bk.getRange(1, 2, 3, ancho).setValues(cb);
+    limpiar(bk, 4, 2, 72, ancho); limpiar(bk, 4, 25 + extra, 72, 1);
+  }
+  // 3) Base de ingreso Resumen: mes anterior = lo que era «en curso»; fórmulas del mes nuevo hasta su último día
+  if (br && brCur) {
+    [4, 10, 17, 25, 32].forEach(r => { br.getRange(r - 2, 4, 3, W).setValues(cab); });
+    [5, 11, 18, 26, 33].forEach((r, i) => br.getRange(r, 4, 1, W).setValues([brCur.filas[i]]));
+    [5, 11, 26].forEach((r, i) => br.getRange(r, 32).setValue(brCur.nc[i]));
+    const BV = "'BASE DE INGRESO VENDEDORES'!", linea = (r, fn) => { const fs = []; for (let j = 0; j < W; j++) fs.push(j < n ? fn(colL_(4 + j)) : ''); br.getRange(r, 4, 1, W).setFormulas([fs]); };
+    linea(6, c => '=+' + BV + c + '11'); linea(12, c => '=+' + BV + c + '36'); linea(19, c => '=+' + BV + c + '60');
+    linea(27, c => '=' + c + '6-' + c + '34'); linea(34, c => '=+' + BV + c + '84');
+    [[5, ''], [6, '-AF6'], [11, ''], [12, '-AF12'], [18, ''], [19, ''], [26, ''], [27, '-AF27'], [33, ''], [34, '']].forEach(([r, m]) => br.getRange(r, 30).setFormula('=SUM(D' + r + ':AC' + r + ')' + m));
+  }
+  SpreadsheetApp.flush();
+}
 function informeDesdePlantilla_(mes, fecha, L, D, plantillaId) {
   const x = D.por[fecha];
   if (!x) throw new Error('No hay ventas importadas de Mi DTE para el ' + fecha.split('-').reverse().join('-') + '.');
@@ -3951,10 +4010,12 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId) {
   if (idPrev) { try { ss = SpreadsheetApp.openById(idPrev); } catch (e) { ss = null; } }
   if (!ss) {
     const base = SpreadsheetApp.openById(plantillaId);
-    if (!fechasDe(base).some(f => f.slice(0, 7) === mes)) throw new Error('La planilla base es de otro mes. Para ' + INF_MESES_[M - 1] + ' ' + A + ' hay que fijar como base la planilla de ese mes (con sus fechas).');
+    const mesesBase = fechasDe(base).filter(f => f).map(f => f.slice(0, 7)), mesBase = mesesBase[0] || '';
+    if (!mesBase || mesBase > mes) throw new Error('La planilla base es de un mes posterior o no tiene fechas. Fija como base la planilla de ' + INF_MESES_[M - 1] + ' ' + A + ' o la de un mes anterior.');
     const copia = DriveApp.getFileById(plantillaId).makeCopy(nombre);
     try { copia.moveTo(sub_(carpetaBase_(), 'Informe de venta diario')); } catch (e) { /* queda en Mi unidad */ }
     ss = SpreadsheetApp.openById(copia.getId()); props.setProperty(clave, copia.getId());
+    if (mesBase < mes) infRodarMes_(ss, mes);   // v247: la base es de un mes anterior → se pasa al mes nuevo
   }
   const bv = ss.getSheetByName('BASE DE INGRESO VENDEDORES'), bk = ss.getSheetByName('BASE ACUMULADO POR KILOS'), res = ss.getSheetByName('Resumen');
   const idx = fechasDe(ss).indexOf(fecha);
