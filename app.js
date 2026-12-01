@@ -3461,7 +3461,7 @@ async function vDepositos(m) {
   render(m, `<h2>Depósito</h2>
     ${esV ? '' : `<div class="row" style="margin-bottom:12px"><select class="in" style="width:auto" id="dv">${opcVend(S.vend)}</select></div>`}
     ${esV ? '<p class="muted" style="margin:-4px 2px 10px">Solo si depositaste efectivo antes de rendir. Si no, no necesitas hacer nada aquí.</p>' : ''}
-    <div class="card dsaldo ${esV || q.saldo <= 0 ? 'listo' : ''}"><small>${esV ? 'Depositado ' + (S.fecha === hoyCL() ? 'hoy' : 'este día') : q.saldo < 0 ? 'Depositaron de más' : q.saldo === 0 && q.depositado ? 'Todo depositado' : 'Sin depositar'}</small><b>${clp(esV ? q.depositado : Math.abs(q.saldo))}</b>
+    <div class="card dsaldo ${esV || q.saldo <= 0 ? 'dsok' : ''}"><small>${esV ? 'Depositado ' + (S.fecha === hoyCL() ? 'hoy' : 'este día') : q.saldo < 0 ? 'Depositaron de más' : q.saldo === 0 && q.depositado ? 'Todo depositado' : 'Sin depositar'}</small><b>${clp(esV ? q.depositado : Math.abs(q.saldo))}</b>
       <div class="dl2"><span>Efectivo del día ${clp(q.disponible)}</span>${esV ? '' : `<span>Depositado ${clp(q.depositado)}</span>`}</div></div>
     ${cerrada ? '<div class="alert">La rendición de este día está cerrada. Solo lectura.</div>' : `<div class="card">
       <label class="f">¿En qué banco?</label>

@@ -1031,3 +1031,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v245 — El bodeguero puede editar el nombre de un producto (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
 - PRODUCTOS agrega la columna `nombre_vis` (nombre visible). Al renombrar en «Editar planilla» (`guardarConfigInventario`) se guarda en `nombre_vis` y `nombre_inv`; `catalogo()` (Despacho) y `productosInv_` (Inventario) lo muestran primero. El nombre de venta (`nombre`, el de Mi DTE, alias y cruces) NO cambia. Botón «✎ Editar nombres» en Despacho abre el mismo editor (BODEGA/RENDICION/SUPERVISOR/ADMIN). Vaciar `nombre_vis` en la hoja vuelve al nombre anterior. Solo sintaxis verificada.
+
+## v246 — Tarjeta de Depósito se veía como píldora verde flotante (solo frontend: app.js, style.css, sw.js)
+- La tarjeta `.dsaldo` usaba la clase `.listo` (píldora fija «Guardado ✓», v172) y además `listo()` buscaba `.listo` y podía tomarla. Ahora es `.dsok`. Misma colisión de nombres que v206: SIEMPRE `grep` en style.css Y en app.js antes de nombrar una clase o reutilizar una existente.

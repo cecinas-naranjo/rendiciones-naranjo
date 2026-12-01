@@ -1065,7 +1065,7 @@ details.manual>summary{cursor:pointer;color:var(--cu-2);font-weight:600;text-dec
 .dsaldo{display:flex;flex-direction:column;gap:2px}
 .dsaldo small{color:var(--mut);font-size:13px}
 .dsaldo b{font-size:32px;font-weight:700;color:var(--cu)}
-.dsaldo.listo b{color:#2F6B2F}
+.dsaldo.dsok b{color:#2F6B2F}
 .dsaldo .dl2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--mut)}
 #dbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}
 #dbs button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:14px 0;font-size:15px;color:var(--ink)}
