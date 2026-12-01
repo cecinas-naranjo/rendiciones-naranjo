@@ -1046,3 +1046,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 - Ya no hace falta pegar el enlace. `infBaseDe_(mes)`: 1) el informe de ese mes si existe (`INFVTA_<mes>`); 2) el del mes anterior que armó la app (hasta 12 meses atrás); 3) la planilla fijada a mano (`INFVTA_PLANTILLA`); 4) búsqueda en el Drive de una Google Sheet con el mes anterior y el año en el nombre (la más reciente; p. ej. «NOVIEMBRE 2026»). Debe ser accesible para la cuenta que publica la app. `plantillaInforme` usa lo mismo (mes de hoy). Si no encuentra nada, `informeVentaDiario` da un error claro y la pantalla deja pegar el enlace. Desde el segundo mes todo sale del informe que armó la app. Solo sintaxis verificada.
 
 ## v251 — La casilla «Día de venta» se veía cortada («Día de ven»): ahora más ancha (solo frontend: app.js, sw.js)
+
+## v252 — «Antes de cerrar» va abajo en Rendición (solo frontend: app.js, sw.js)
+- El cuadro de avisos (o «Todo cuadra») pasó de arriba a justo antes de los botones Actualizar borrador / Cerrar, para no confundir con el resumen. El paso 3 «Revisar avisos» sigue llevando a él (`#avisos`).
