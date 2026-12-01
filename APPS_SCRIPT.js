@@ -101,6 +101,7 @@ const SCHEMA = {
   OPERACIONES: ['op','fn','fecha'],
   CHEQUES_ESTADO: ['clave','estado','fecha','registrado_por','registrado','obs'],
   NC_EMITIDAS: ['clave','nc_folio','fecha','registrado_por','registrado'],
+  SUPER_CREDITOS: ['tipo','cliente','rut','folio','fecha','total','nota','pagadas_n','pagadas_monto','dias_prom','cargado','cargado_por','hasta'],
   CAJA_CHICA:  ['id','fecha','tipo','fecha_gasto','vendedor','monto','obs','registrado_por','registrado','b20000','b10000','b5000','b2000','b1000'],
   POZO_MONEDAS: ['id','fecha','tipo','monto','banco','operacion','obs','registrado_por','registrado'],
   HELADOS_MOV: ['id','lote','fecha','tipo','codigo','cantidad','documento','obs','registrado_por','registrado'],
@@ -306,7 +307,7 @@ function setup() {
 const API = {
   listarPrecios, guardarPrecios, getAvance, batch, ping, login, cambiarClaveInicial, cambiarMiClave, listarUsuariosAdmin, guardarUsuario, restablecerClave, logout, catalogo, getDespacho, saveDespacho, importarDTE, asignarVendedor,
   misDocumentos, guardarDetalle, guardarDetalleVarios, guardarVarios, reasignarSinVendedor, getCanal, importarDetalle, listarTerminales, asignarTerminal, descuentosPendientes, resolverDescuento, listarMov, guardarMov,
-  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, marcarNotaEmitida, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, fijarPlantillaInforme, plantillaInforme, reabrirRendicion, historial, getKpis, getSugerido,
+  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, marcarNotaEmitida, cargarSuperCreditos, getSuperCreditos, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, fijarPlantillaInforme, plantillaInforme, reabrirRendicion, historial, getKpis, getSugerido,
 };
 
 function doGet() { return json_({ ok: true, app: CFG.APP_NAME }); }
@@ -2988,6 +2989,56 @@ function marcarCheque(token, claves, estado, fecha, obs) {
  * Las notas de crédito se anotan por monto en el detalle del folio (línea «Nota de crédito») y se emiten en Mi DTE a fin de mes.
  * Esta lista junta todas las líneas NOTA_CREDITO de PAGOS del período, por razón social y folio, para saber cuáles emitir.
  * La clave es estable aunque el folio se vuelva a detallar: folio_key|monto|n° de repetición. */
+/* ============ COBRANZA DE SUPERMERCADOS (v259) ============
+ * La encargada de créditos de supermercados lleva su propia planilla (COBRANZA SUPERMERCADOS.xlsx). Se sube completa desde la app:
+ * el cliente la lee y manda solo las facturas PENDIENTES (tipo FACTURA) y un resumen por cliente de lo pagado (tipo CLIENTE).
+ * Cada carga reemplaza lo anterior. Es solo para mirar cómo van las facturas: no toca saldos ni cobranza de la app. */
+function asegurarSuperCreditos_() {
+  if (MEMO_.__supcr) return;
+  const ss = SpreadsheetApp.getActive();
+  if (!ss.getSheetByName('SUPER_CREDITOS')) {
+    const sh = ss.insertSheet('SUPER_CREDITOS'), head = SCHEMA.SUPER_CREDITOS;
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold'); sh.setFrozenRows(1);
+    MEMO_.SUPER_CREDITOS = null;
+  }
+  MEMO_.__supcr = true;
+}
+function cargarSuperCreditos(token, datos) {
+  const u = auth_(token, ['RENDICION', 'SUPERVISOR']);
+  const fac = (datos && datos.facturas) || [], cli = (datos && datos.clientes) || [];
+  if (!cli.length) throw new Error('El archivo no trae clientes. Revisa que sea la planilla de cobranza de supermercados.');
+  if (fac.length > 3000 || cli.length > 200) throw new Error('El archivo trae demasiados datos.');
+  return withLock_(() => {
+    asegurarSuperCreditos_();
+    const viejas = read_('SUPER_CREDITOS').map(x => x._row);
+    const ahora = now_(), hasta = String(datos.hasta || '').slice(0, 10), por = u.nombre || u.usuario;
+    const filas = [];
+    cli.forEach(c => filas.push({ tipo: 'CLIENTE', cliente: String(c.cliente || '').trim(), rut: String(c.rut || ''), folio: '', fecha: '', total: '', nota: '',
+      pagadas_n: Math.round(num_(c.pagadas_n)), pagadas_monto: Math.round(num_(c.pagadas_monto)), dias_prom: Math.round(num_(c.dias_prom) * 10) / 10, cargado: ahora, cargado_por: por, hasta }));
+    fac.forEach(f => filas.push({ tipo: 'FACTURA', cliente: String(f.cliente || '').trim(), rut: String(f.rut || ''), folio: String(f.folio || ''), fecha: String(f.fecha || '').slice(0, 10),
+      total: Math.round(num_(f.total)), nota: String(f.nota || '').slice(0, 60), pagadas_n: '', pagadas_monto: '', dias_prom: '', cargado: ahora, cargado_por: por, hasta }));
+    if (viejas.length) deleteRows_('SUPER_CREDITOS', viejas);
+    append_('SUPER_CREDITOS', filas);
+    return { clientes: cli.length, facturas: fac.length };
+  });
+}
+function getSuperCreditos(token) {
+  auth_(token, ['RENDICION', 'SUPERVISOR', 'GERENCIA']);
+  asegurarSuperCreditos_();
+  const rows = read_('SUPER_CREDITOS'), hoy = hoy_(), por = {};
+  let cargado = '', hasta = '', cargadoPor = '';
+  const dias = f => { const a = new Date(f + 'T12:00:00'), b = new Date(hoy + 'T12:00:00'); return Math.round((b - a) / 864e5); };
+  rows.forEach(r => { if (!cargado) { cargado = String(r.cargado || ''); hasta = String(r.hasta || ''); cargadoPor = String(r.cargado_por || ''); }
+    const k = String(r.cliente || ''); const o = por[k] = por[k] || { cliente: k, rut: '', pagadas_n: 0, pagadas_monto: 0, dias_prom: 0, pendientes: 0, pendiente: 0, mas60: 0, mas60n: 0, facturas: [] };
+    if (String(r.tipo) === 'CLIENTE') { o.rut = String(r.rut || ''); o.pagadas_n = num_(r.pagadas_n); o.pagadas_monto = num_(r.pagadas_monto); o.dias_prom = num_(r.dias_prom); }
+    else { const f = String(r.fecha || ''), d = f ? dias(f) : 0, t = num_(r.total);
+      o.pendientes++; o.pendiente += t; if (d > 60) { o.mas60 += t; o.mas60n++; }
+      o.facturas.push({ folio: String(r.folio || ''), fecha: f, total: t, dias: d, nota: String(r.nota || '') }); if (!o.rut) o.rut = String(r.rut || ''); } });
+  const clientes = Object.keys(por).map(k => { const o = por[k]; o.facturas.sort((a, b) => a.fecha < b.fecha ? -1 : 1); return o; }).sort((a, b) => b.pendiente - a.pendiente);
+  return { cargado, hasta, cargadoPor, clientes, hoy,
+    total: clientes.reduce((t, c) => t + c.pendiente, 0), mas60: clientes.reduce((t, c) => t + c.mas60, 0), facturas: clientes.reduce((t, c) => t + c.pendientes, 0) };
+}
+
 function asegurarNcEmitidas_() {
   if (MEMO_.__ncem) return;
   const ss = SpreadsheetApp.getActive();

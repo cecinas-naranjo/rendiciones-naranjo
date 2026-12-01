@@ -4311,7 +4311,7 @@ async function abrirEditorPlanilla(alGuardar) {
 /** Supermercados (v257): solo lo facturado del día elegido (para el Reporte de venta) y, plegado y sin énfasis, lo que deben. */
 async function vSuper(m) {
   const f = S.fecha, mes1 = f.slice(0, 8) + '01';
-  const [r, rm] = await Promise.all([api('getCanal', S.sess.token, 'SUPERMERCADOS', f, f), api('getCanal', S.sess.token, 'SUPERMERCADOS', mes1, f)]);
+  const [r, rm, sc] = await Promise.all([api('getCanal', S.sess.token, 'SUPERMERCADOS', f, f), api('getCanal', S.sess.token, 'SUPERMERCADOS', mes1, f), api('getSuperCreditos', S.sess.token).catch(() => null)]);
   const neto = n => Math.round((Number(n) || 0) / 1.19);
   const deben = rm.clientes.filter(c => c.deuda > 0).sort((a, b) => b.deuda - a.deuda);
   render(m, `<h2>Supermercados</h2>
@@ -4321,8 +4321,57 @@ async function vSuper(m) {
       <div class="muted">${clp(neto(r.venta))} sin IVA (el que va al Reporte de venta) · ${r.docs} documento${r.docs === 1 ? '' : 's'}</div>
       ${r.clientes.length ? `<div style="margin-top:10px">${r.clientes.map(c => `<div class="row" style="gap:10px;padding:5px 0;border-top:1px solid #eee"><span class="grow">${esc(c.cliente)}</span><b>${clp(c.venta)}</b></div>`).join('')}</div>` : '<div class="muted" style="margin-top:8px">Nada facturado este día.</div>'}</div>
     <div class="muted" style="margin:10px 2px">En el mes (hasta este día): <b>${clp(rm.venta)}</b> con IVA · ${clp(neto(rm.venta))} sin IVA</div>
-    <details class="mas" style="margin-top:14px"><summary>Lo que deben (${deben.length ? clp(rm.deuda) : 'nada'})</summary>
-      ${deben.length ? `<div class="tw" style="margin-top:8px"><table><thead><tr><th>Cliente</th><th class="r">Debe</th><th class="r">Vencido</th></tr></thead><tbody>${deben.map(c => `<tr><td>${esc(c.cliente)}</td><td class="r">${clp(c.deuda)}</td><td class="r">${c.vencida ? clp(c.vencida) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No hay deuda registrada.</p>'}</details>`);
+    <div id="scr"></div>
+    ${sc && sc.cargado ? '' : `<details class="mas" style="margin-top:14px"><summary>Lo que deben (${deben.length ? clp(rm.deuda) : 'nada'})</summary>`}
+      ${deben.length ? `<div class="tw" style="margin-top:8px"><table><thead><tr><th>Cliente</th><th class="r">Debe</th><th class="r">Vencido</th></tr></thead><tbody>${deben.map(c => `<tr><td>${esc(c.cliente)}</td><td class="r">${clp(c.deuda)}</td><td class="r">${c.vencida ? clp(c.vencida) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No hay deuda registrada.</p>'}${sc && sc.cargado ? '' : '</details>'}`);
+  pintarSuperCred(m, sc);
+}
+/** Cobranza de supermercados (v259): se sube la planilla de la encargada de créditos y aquí se ve cómo van las facturas. */
+function leerCobranzaSuper(wb) {
+  const nombre = wb.SheetNames.find(n => /ventas/i.test(n) && /super/i.test(n)) || wb.SheetNames.find(n => /ventas/i.test(n));
+  if (!nombre) throw new Error('No encontré la hoja «VENTAS SUPERMERCADO» en el archivo.');
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[nombre], { header: 1, raw: true, defval: '' });
+  const hi = rows.findIndex(r => r.some(c => /^estado$/i.test(String(c).trim())) && r.some(c => /^folio$/i.test(String(c).trim())));
+  if (hi < 0) throw new Error('La hoja «' + nombre + '» no tiene las columnas Folio y Estado.');
+  const H = rows[hi].map(c => normTxt(String(c))), col = (...ns) => { for (const n of ns) { const i = H.findIndex(h => h === n || h.indexOf(n) === 0); if (i >= 0) return i; } return -1; };
+  const cF = col('folio'), cD = col('fecha'), cR = col('rut'), cV = col('digito'), cN = col('nombre'), cT = col('total'), cE = col('estado'), cC = col('dias credito'), cO = col('otros');
+  if ([cF, cD, cN, cT, cE].some(i => i < 0)) throw new Error('Faltan columnas en la hoja (Folio, Fecha, Nombre, Total, Estado).');
+  const fec = v => { if (v instanceof Date) return v.getFullYear() + '-' + ('0' + (v.getMonth() + 1)).slice(-2) + '-' + ('0' + v.getDate()).slice(-2);
+    if (typeof v === 'number') return serialAFecha(v); return isoFecha(v); };
+  const cli = {}, facturas = []; let hasta = '';
+  rows.slice(hi + 1).forEach(r => {
+    const nombre = String(r[cN] || '').trim(), est = String(r[cE] || '').trim().toUpperCase(); if (!nombre || !est) return;
+    const f = fec(r[cD]), total = Math.round(Number(r[cT]) || 0); if (f > hasta) hasta = f;
+    const rut = r[cR] ? String(r[cR]).replace(/\D/g, '') + (cV >= 0 && r[cV] !== '' ? '-' + r[cV] : '') : '';
+    const o = cli[nombre] = cli[nombre] || { cliente: nombre, rut, pagadas_n: 0, pagadas_monto: 0, _d: 0, _dn: 0 };
+    if (est === 'PENDIENTE') facturas.push({ cliente: nombre, rut, folio: String(r[cF]), fecha: f, total, nota: cO >= 0 ? String(r[cO] || '').trim() : '' });
+    else if (est === 'PAGADA' || est === 'PAGADO') { o.pagadas_n++; o.pagadas_monto += total; const d = cC >= 0 ? Number(r[cC]) : NaN; if (d > 0) { o._d += d; o._dn++; } }
+  });
+  const clientes = Object.keys(cli).map(k => { const o = cli[k]; return { cliente: o.cliente, rut: o.rut, pagadas_n: o.pagadas_n, pagadas_monto: o.pagadas_monto, dias_prom: o._dn ? o._d / o._dn : 0 }; })
+    .filter(c => c.pagadas_n || facturas.some(f => f.cliente === c.cliente));
+  return { facturas, clientes, hasta };
+}
+function pintarSuperCred(m, sc) {
+  const box = $('#scr', m); if (!box) return;
+  const edita = !/^(GERENCIA)$/.test(S.sess.rol || '');
+  const dias = d => d > 60 ? 'bad' : d > 30 ? 'warn' : 'ok';
+  const cab = `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><h3 style="margin:0" class="grow">Cobranza de supermercados</h3>${edita ? `<button class="btn ${sc && sc.cargado ? 'ghost' : 'cu'} sm" id="scu">${sc && sc.cargado ? 'Subir planilla nueva' : 'Subir planilla de cobranza'}</button><input type="file" id="scf" accept=".xlsx,.xls" hidden>` : ''}</div>`;
+  if (!sc || !sc.cargado) { box.innerHTML = `<div class="card" style="margin-top:14px">${cab}<p class="muted" style="margin:8px 0 0">Aún no se sube la planilla de cobranza. Súbela para ver cuánto debe cada supermercado y desde cuándo.</p></div>`; }
+  else box.innerHTML = `<div class="card" style="margin-top:14px">${cab}
+    <div class="muted" style="margin:4px 0 10px">Planilla cargada ${esc(fcorta(String(sc.cargado).slice(0, 10)))}${sc.cargadoPor ? ' por ' + esc(sc.cargadoPor) : ''}${sc.hasta ? ' · facturas hasta el ' + esc(fcorta(sc.hasta)) : ''}</div>
+    <div class="kpis"><div><span>Pendiente de pago</span><b>${clp(sc.total)}</b><small>${sc.facturas} factura${sc.facturas === 1 ? '' : 's'}</small></div>
+      <div><span>Con más de 60 días</span><b>${clp(sc.mas60)}</b></div></div>
+    <div style="margin-top:10px">${sc.clientes.map(c => `<details class="cfac" style="display:block;margin-bottom:8px"><summary class="row" style="gap:10px;cursor:pointer">
+      <span class="grow"><b>${esc(c.cliente)}</b><div class="muted">${c.pagadas_n ? 'Pagó ' + c.pagadas_n + ' facturas (' + clp(c.pagadas_monto) + ')' + (c.dias_prom ? ' · demora ' + Math.round(c.dias_prom) + ' días en pagar' : '') : 'Sin facturas pagadas en la planilla'}</div></span>
+      ${c.pendiente ? `${c.mas60 ? '<span class="chip bad">' + clp(c.mas60) + ' sobre 60 días</span>' : ''}<b>${clp(c.pendiente)}</b>` : '<span class="chip ok">Al día</span>'}</summary>
+      ${c.facturas.length ? `<div class="tw" style="margin-top:8px"><table><thead><tr><th>Factura</th><th>Emitida</th><th class="r">Total</th><th>Días</th><th>Nota</th></tr></thead><tbody>${c.facturas.map(f => `<tr><td>${esc(f.folio)}</td><td>${fcorta(f.fecha)}</td><td class="r">${clp(f.total)}</td><td><span class="chip ${dias(f.dias)}">${f.dias}</span></td><td>${esc(f.nota)}</td></tr>`).join('')}</tbody></table></div>` : ''}</details>`).join('')}</div></div>`;
+  const b = $('#scu', box), fi = $('#scf', box);
+  if (b) b.onclick = () => fi.click();
+  if (fi) fi.onchange = async () => { const f = fi.files[0]; if (!f) return; b.disabled = true; const t0 = b.textContent; b.textContent = 'Leyendo…';
+    try { await cargarXLSX(); const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true }), d = leerCobranzaSuper(wb);
+      b.textContent = 'Guardando…'; const r = await api('cargarSuperCreditos', S.sess.token, d);
+      toast('Listo: ' + r.facturas + ' facturas pendientes en ' + r.clientes + ' clientes'); ir(S.tab, true);
+    } catch (e) { toast(e.message || 'No se pudo leer el archivo'); b.disabled = false; b.textContent = t0; } fi.value = ''; };
 }
 async function vCanal(m, canal) {
   if (canal === 'SUPERMERCADOS') return vSuper(m);
