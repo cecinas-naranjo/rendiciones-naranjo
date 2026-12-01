@@ -1062,3 +1062,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v256 — «getRange» de null al generar el reporte (requiere pegar APPS_SCRIPT.js COMPLETO)
 - Causa probable: una hoja de la planilla base con nombre algo distinto (mayúsculas, tilde o espacio sobrante) → `getSheetByName` devolvía null. Ahora `hojaDe_`/`hojaReq_` buscan sin mayúsculas, tildes ni espacios sobrantes y, si falta una hoja, el error dice cuál y lista las que tiene la planilla. Solo servidor; sintaxis verificada.
+
+## v257 — Supermercados: pantalla simple (solo frontend: app.js, sw.js)
+- Pedido del dueño: lo facturado a supermercados solo se refleja («se facturó $X» del día), sirve para el Reporte de venta (línea Supermercado, ya sale del terminal SUPERMERCADO). La cobranza de supermercados es un número manual que irá en un futuro «Reporte de recaudación». Los folios se siguen guardando. `vSuper` (desde `vCanal`): tarjeta del día elegido arriba (con IVA y sin IVA, por cliente), total del mes y «Lo que deben» plegado, sin énfasis. Distribuidores sigue con la pantalla completa.
+- PENDIENTE: la encargada de créditos de supermercados subirá cada cierto tiempo SU planilla de créditos (perfil RENDICION); la app mostrará cómo van esas facturas. Falta el archivo de ejemplo para leer su formato. Hoy la deuda sale de todo lo facturado a supermercados (v192) menos la cobranza registrada.

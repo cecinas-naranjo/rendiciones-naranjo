@@ -4296,7 +4296,24 @@ async function abrirEditorPlanilla(alGuardar) {
 
 
 /* ===== SUPERMERCADOS Y DISTRIBUIDORES (v182): una pantalla por canal, solo lectura ===== */
+/** Supermercados (v257): solo lo facturado del día elegido (para el Reporte de venta) y, plegado y sin énfasis, lo que deben. */
+async function vSuper(m) {
+  const f = S.fecha, mes1 = f.slice(0, 8) + '01';
+  const [r, rm] = await Promise.all([api('getCanal', S.sess.token, 'SUPERMERCADOS', f, f), api('getCanal', S.sess.token, 'SUPERMERCADOS', mes1, f)]);
+  const neto = n => Math.round((Number(n) || 0) / 1.19);
+  const deben = rm.clientes.filter(c => c.deuda > 0).sort((a, b) => b.deuda - a.deuda);
+  render(m, `<h2>Supermercados</h2>
+    <p class="lead" style="margin:0 0 12px">Lo que se factura a supermercados queda guardado aquí. Solo para mirar: el día es el que está elegido arriba.</p>
+    <div class="card"><div class="muted">Facturado el ${esc(fechaLarga(f))}</div>
+      <div style="font-size:30px;font-weight:800;margin:2px 0">${clp(r.venta)}</div>
+      <div class="muted">${clp(neto(r.venta))} sin IVA (el que va al Reporte de venta) · ${r.docs} documento${r.docs === 1 ? '' : 's'}</div>
+      ${r.clientes.length ? `<div style="margin-top:10px">${r.clientes.map(c => `<div class="row" style="gap:10px;padding:5px 0;border-top:1px solid #eee"><span class="grow">${esc(c.cliente)}</span><b>${clp(c.venta)}</b></div>`).join('')}</div>` : '<div class="muted" style="margin-top:8px">Nada facturado este día.</div>'}</div>
+    <div class="muted" style="margin:10px 2px">En el mes (hasta este día): <b>${clp(rm.venta)}</b> con IVA · ${clp(neto(rm.venta))} sin IVA</div>
+    <details class="mas" style="margin-top:14px"><summary>Lo que deben (${deben.length ? clp(rm.deuda) : 'nada'})</summary>
+      ${deben.length ? `<div class="tw" style="margin-top:8px"><table><thead><tr><th>Cliente</th><th class="r">Debe</th><th class="r">Vencido</th></tr></thead><tbody>${deben.map(c => `<tr><td>${esc(c.cliente)}</td><td class="r">${clp(c.deuda)}</td><td class="r">${c.vencida ? clp(c.vencida) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No hay deuda registrada.</p>'}</details>`);
+}
 async function vCanal(m, canal) {
+  if (canal === 'SUPERMERCADOS') return vSuper(m);
   const esSuper = canal === 'SUPERMERCADOS', hoy = hoyCL(), mes1 = hoy.slice(0, 8) + '01';
   const sumar = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
   const PER = { 7: ['7 días', () => [sumar(hoy, -6), hoy]], 30: ['30 días', () => [sumar(hoy, -29), hoy]], 90: ['90 días', () => [sumar(hoy, -89), hoy]],
