@@ -4033,9 +4033,21 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diasSel) {
     if (mesBase < mes) infRodarMes_(ss, mes, diasSel);   // v247: la base es de un mes anterior → se pasa al mes nuevo
   }
   const bv = ss.getSheetByName('BASE DE INGRESO VENDEDORES'), bk = ss.getSheetByName('BASE ACUMULADO POR KILOS'), res = ss.getSheetByName('Resumen');
-  const idx = fechasDe(ss).indexOf(fecha);
-  if (idx < 0) throw new Error('El ' + fecha.split('-').reverse().join('-') + ' no tiene columna en la planilla base (¿es feriado o fin de semana?).');
-  const j = idx + 1, cv = 3 + j, ck = 1 + j, fechaD = new Date(Number(fecha.slice(0, 4)), Number(fecha.slice(5, 7)) - 1, Number(fecha.slice(8, 10)));
+  const idx = fechasDe(ss).indexOf(fecha), dv = Math.floor(Number(diaVenta) || 0);
+  if (!dv && idx < 0) throw new Error('El ' + fecha.split('-').reverse().join('-') + ' no tiene columna en la planilla base (¿es feriado o fin de semana?). Escribe el «Día de venta» a mano.');
+  if (dv && (dv < 1 || dv > 26)) throw new Error('El día de venta debe estar entre 1 y 26.');
+  const j = dv || idx + 1, cv = 3 + j, ck = 1 + j, fechaD = new Date(Number(fecha.slice(0, 4)), Number(fecha.slice(5, 7)) - 1, Number(fecha.slice(8, 10)));
+  if (dv) {   // v249: la encargada fija el N.º de día de venta: esa columna toma la fecha elegida en todos los encabezados
+    const sem = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'][fechaD.getDay()], BV = "'BASE DE INGRESO VENDEDORES'!";
+    INF_BLOQUES_.forEach(([k, , fw]) => { if (k === 'ventaAnt' || k === 'kilosAnt') return; if (typeof bv.getRange(fw + 2, 4).getValue() === 'number') { bv.getRange(fw, cv, 3, 1).setValues([[sem], [fechaD], [j]]); } });
+    bk.getRange(1, ck, 3, 1).setValues([[sem], [fechaD], [j]]);
+    const br = ss.getSheetByName('Base de ingreso Resumen');
+    if (br) {
+      [2, 8, 15, 23, 30].forEach(r => br.getRange(r, cv, 3, 1).setValues([[sem], [fechaD], [j]]));
+      const c = colL_(cv); br.getRange(6, cv).setFormula('=+' + BV + c + '11'); br.getRange(12, cv).setFormula('=+' + BV + c + '36'); br.getRange(19, cv).setFormula('=+' + BV + c + '60');
+      br.getRange(27, cv).setFormula('=' + c + '6-' + c + '34'); br.getRange(34, cv).setFormula('=+' + BV + c + '84');
+    }
+  }
   const r2 = n => Math.round(n * 100) / 100;
   // 1) BASE DE INGRESO VENDEDORES: la columna del día
   INF_BLOQUES_.forEach(([k, t, fw, nl]) => {
