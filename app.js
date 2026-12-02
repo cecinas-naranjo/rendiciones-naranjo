@@ -917,7 +917,7 @@ async function iniciar() {
   const ref = t => tabs.find(x => x[0] === t) || [];
   if (grupos) {
     app.innerHTML = `<div class="shell">
-      <aside class="side"><div class="brand"><img src="logo-96.png" alt="" width="44" height="44"><div><b>Naranjo</b><small>${esc(S.sess.nombre)}</small></div></div>
+      <aside class="side"><div class="brand bside"><img src="logo-96.png" alt="" width="72" height="72"><div><b>Cecinas Naranjo</b><small>${esc(S.sess.nombre)}</small></div></div>
         <nav id="side">${grupos.map(g => `<div class="nvg" data-g="${g[0]}"><button class="sgh" data-gh="${g[0]}" type="button"><span>${g[1]}</span><i aria-hidden="true">›</i></button><div class="sgi">${g[2].map(t => `<button data-t="${t}"><span>${ref(t)[1]}</span></button>`).join('')}</div></div>`).join('')}</nav></aside>
       <div class="col">
         <div class="topbar"><div class="brand mini"><img src="logo-96.png" alt="" width="34" height="34"><b>Naranjo</b></div><div class="sp"></div>${dia}${cuenta}</div>

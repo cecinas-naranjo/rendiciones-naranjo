@@ -1165,3 +1165,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v287 — Menú lateral más grande (solo frontend: style.css, sw.js)
 - Pedido del dueño: con los grupos plegados sobraba espacio. Títulos de grupo 18 px y pantallas 16,5 px con más relleno (16,5 / 15,5 px si la pantalla mide ≤760 px de alto). Solo CSS; reemplaza los tamaños compactos de v283 en el menú.
+
+## v288 — Logo más grande y «Cecinas Naranjo» en el menú lateral (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño: aprovechar el espacio. `.brand.bside`: logo de 72 px arriba, «Cecinas Naranjo» (21 px) y el nombre de la persona debajo. En pantallas bajas (≤760 px) pasa a una fila con logo de 56 px.
