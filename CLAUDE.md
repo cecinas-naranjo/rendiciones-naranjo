@@ -1103,3 +1103,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v267 — Menú lateral más limpio (solo CSS + sw.js)
 - Sin línea guía ni bloque naranjo: grupos en gris cálido, pantalla activa con fondo suave y barra cobre a la izquierda, separador bajo el logo.
+
+## v268 — Menú lateral: el grupo de la pantalla actual siempre queda abierto (solo frontend: app.js, sw.js)
+- Tocar el título del grupo activo ya no lo cierra; siempre hay una sección desplegada.

@@ -960,7 +960,7 @@ async function iniciar() {
     const g = grupos.find(x => x[0] === b.dataset.g); ir(S.ultimoDeGrupo[g[0]] || g[2][0]); };
   if ($('#sub')) $('#sub').onclick = e => { const b = e.target.closest('button'); if (b) ir(b.dataset.t); };
   if ($('#side')) $('#side').onclick = e => { const b = e.target.closest('button'); if (!b) return;
-    if (b.classList.contains('sgh')) { const gr = b.parentNode; gr.classList.toggle('abierto'); gr.dataset.man = gr.classList.contains('abierto') ? '1' : '0'; return; }
+    if (b.classList.contains('sgh')) { const gr = b.parentNode; if (gr.classList.contains('act')) { gr.classList.add('abierto'); return; } gr.classList.toggle('abierto'); gr.dataset.man = gr.classList.contains('abierto') ? '1' : '0'; return; }
     ir(b.dataset.t); };
   // si la persona escribe algo, no se le cambia la pantalla por una actualización de fondo
   $('#main').addEventListener('input', () => { S.tocado = true; });
