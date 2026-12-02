@@ -1147,3 +1147,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v281 — Nombres del grupo de menú Cobranza (solo frontend: app.js, sw.js)
 - El grupo `g-cobro` se llama «Créditos»; dentro: «Cobranza» (antes «Cobrar a clientes»), «Política de créditos» (antes «Saldos de clientes», también el título de la pantalla), «Cheques» (antes «Cheques en cartera») y «Notas de crédito». Solo rótulos; los ids de pestaña no cambian.
+
+## v282 — Orden del menú de oficina (solo frontend: app.js, sw.js)
+- Orden de `GRUPOS`: Hoy, Ventas, Créditos, Bodega, Caja, Más.
