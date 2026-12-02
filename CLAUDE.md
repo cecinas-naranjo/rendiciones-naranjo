@@ -1100,3 +1100,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v266 — «hace NaN h · 2026» en Avance de vendedores (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
 - Causa: Sheets convierte la hora `registrado` en fecha y `getAvance` la mandaba como texto de Date («Wed Dec 02 2026…»). `ult` ahora la formatea `yyyy-MM-dd HH:mm:ss`; el cliente muestra «Sin actividad» si la hora no tiene ese formato.
+
+## v267 — Menú lateral más limpio (solo CSS + sw.js)
+- Sin línea guía ni bloque naranjo: grupos en gris cálido, pantalla activa con fondo suave y barra cobre a la izquierda, separador bajo el logo.

@@ -1391,3 +1391,17 @@ details.dpl .dfolio{padding:6px 0}
   .side nav .sgi button:hover{background:#3A2D26;color:#fff}
   .side nav .sgi button.on{background:var(--cu);color:#fff}
 }
+/* v267 — Menú lateral más limpio: sin línea guía, pantalla activa con barra cobre y fondo suave */
+@media (min-width:900px){
+  .side{padding:20px 12px}
+  .side .brand{padding:2px 10px 18px;margin-bottom:6px;border-bottom:1px solid #3A2D26}
+  .nvg{margin:0 0 2px}
+  .sgh{padding:10px 12px;font-size:15px;font-weight:600;color:#BFB0A6;border-radius:8px;letter-spacing:.01em}
+  .sgh:hover{background:rgba(255,255,255,.06);color:#fff}
+  .nvg.act>.sgh{color:#fff;font-weight:700}
+  .sgh i{width:7px;height:7px;opacity:.7}
+  .sgi{margin:2px 0 8px;padding:0;border-left:0;gap:2px}
+  .side nav .sgi button{padding:9px 12px 9px 22px;font-size:15px;font-weight:500;color:#CDBFB5;border-radius:8px}
+  .side nav .sgi button:hover{background:rgba(255,255,255,.06);color:#fff}
+  .side nav .sgi button.on{background:rgba(255,255,255,.1);color:#fff;font-weight:700;box-shadow:inset 3px 0 0 var(--cu)}
+}
