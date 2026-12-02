@@ -1183,3 +1183,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v293 — «Antes de cerrar» desplegable (solo frontend: app.js, style.css, sw.js)
 - En Rendición el cuadro de avisos es un `details.alert.avz#avisos` cerrado por defecto: título «Antes de cerrar» y a la derecha «N avisos»; al tocarlo muestra la lista. Solo sintaxis verificada.
+
+## v294 — Orden del menú: Bodega después de Caja; «Más» pasa a «Informes» (solo frontend: app.js, sw.js)
+- Orden de `GRUPOS`: Hoy, Ventas, Créditos, Caja, Bodega, Informes. Solo rótulos y orden (el id `g-mas` no cambia). Reemplaza el orden de v282.
