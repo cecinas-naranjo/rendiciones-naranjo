@@ -2987,8 +2987,9 @@ async function vImportar(m) {
     <label class="drop" id="drop"><input type="file" id="fi" accept=".xlsx,.xls,.csv" multiple class="sr">
       <b>Elegir archivos de Excel</b><span class="muted">o arrástralos aquí</span></label>
     <div id="pv" class="stack" style="margin-top:14px"></div>
-    <h3>Terminales de Mi DTE</h3>
-    <div id="term">${skeleton(2)}</div>`);
+    <details class="mas" style="margin-top:18px"><summary>Terminales de Mi DTE (solo si cambia un equipo)</summary>
+    <p class="muted" style="margin:8px 0">Cada equipo de Mi DTE se asocia a un vendedor para que sus folios le lleguen a él. Normalmente no hay que tocarlo.</p>
+    <div id="term">${skeleton(2)}</div></details>`);
   const drop = $('#drop');
   ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));

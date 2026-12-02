@@ -1112,3 +1112,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v270 — Rendición sin la fila de 4 pasos (solo frontend: app.js, sw.js)
 - Pedido del dueño: se quitó el stepper «Importar ventas / Vendedores detallan / Revisar avisos / Cerrar el día» de la parte de arriba de Rendición. El resto de la pantalla no cambia (el cálculo `pasos` queda sin uso).
+
+## v271 — Importar: «Terminales de Mi DTE» plegado (solo frontend: app.js, sw.js)
+- Pedido del dueño: la tabla confundía. Ahora va dentro de un `details.mas` cerrado («Terminales de Mi DTE (solo si cambia un equipo)») con una línea de explicación; la tabla y su carga no cambian. El mismo vínculo se edita en Usuarios.
