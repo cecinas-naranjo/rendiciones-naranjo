@@ -3428,6 +3428,7 @@ async function vDepositos(m) {
   if (!esV && !S.vend) S.vend = S.cat.vendedores[0] && S.cat.vendedores[0].usuario;
   const r = await frescoDep(esV);
   const cerrada = r.estadoDia === 'CERRADA';
+  const soloVer = !esV;      // v285: en oficina Depósitos solo se mira lo que registraron los vendedores
   // El depósito no se asocia a folios: se compara en plata. Efectivo del día (ventas + cobranza) contra lo depositado.
   const q = r.resumen || (() => { const ev = r.folios.reduce((t, x) => t + x.efectivo, 0), ec = r.cobranzas.reduce((t, x) => t + x.efectivo, 0), dp = r.depositos.reduce((t, x) => t + x.monto, 0);
     return { efectivoVentas: ev, efectivoCobranza: ec, gastos: 0, disponible: ev + ec, depositado: dp, saldo: ev + ec - dp }; })();
@@ -3437,7 +3438,7 @@ async function vDepositos(m) {
     ${esV ? '<p class="muted" style="margin:-4px 2px 10px">Solo si depositaste efectivo antes de rendir. Si no, no necesitas hacer nada aquí.</p>' : ''}
     <div class="card dsaldo ${esV || q.saldo <= 0 ? 'dsok' : ''}"><small>${esV ? 'Depositado ' + (S.fecha === hoyCL() ? 'hoy' : 'este día') : q.saldo < 0 ? 'Depositaron de más' : q.saldo === 0 && q.depositado ? 'Todo depositado' : 'Sin depositar'}</small><b>${clp(esV ? q.depositado : Math.abs(q.saldo))}</b>
       <div class="dl2"><span>Efectivo del día ${clp(q.disponible)}</span>${esV ? '' : `<span>Depositado ${clp(q.depositado)}</span>`}</div></div>
-    ${cerrada ? '<div class="alert">La rendición de este día está cerrada. Solo lectura.</div>' : `<div class="card">
+    ${soloVer ? '' : cerrada ? '<div class="alert">La rendición de este día está cerrada. Solo lectura.</div>' : `<div class="card">
       <label class="f">¿En qué banco?</label>
       <div class="b3" id="dbs">${S.cat.bancos.map(b => `<button type="button" data-b="${esc(b)}">${esc(b)}</button>`).join('')}</div><input type="hidden" id="db" value="">
       <label class="f" for="dm">Monto depositado</label><input class="in n gmon" id="dm" inputmode="numeric" value="${!esV && q.saldo > 0 ? q.saldo : ''}" placeholder="$ 0">
@@ -3452,13 +3453,13 @@ async function vDepositos(m) {
       <div class="grow"><b>${esc(d.banco)}</b> ${d.referencia ? '· N° ' + esc(d.referencia) : ''}${d.por ? `<div class="muted">Registró ${esc(d.por)}</div>` : ''}
         ${d.folios.length || d.cobranzas.length ? `<div class="muted">Registrado con ${d.folios.length + d.cobranzas.length} folio(s) asociados</div>` : ''}
         <div style="margin-top:6px">${chipsAdj(d.adjuntos, 'DEPOSITOS', d.id, !cerrada || !esV)}</div></div>
-      <div class="big" style="font-size:22px">${clp(d.monto)}</div>${cerrada ? '' : `<button class="x" style="width:42px" data-del="${d.id}" aria-label="Borrar depósito">×</button>`}</div></div>`).join('')
+      <div class="big" style="font-size:22px">${clp(d.monto)}</div>${cerrada || soloVer ? '' : `<button class="x" style="width:42px" data-del="${d.id}" aria-label="Borrar depósito">×</button>`}</div></div>`).join('')
     : `<div class="empty">${sinMov ? 'Hoy no hay efectivo ni depósitos.' : 'Sin depósitos este día.'}</div>`}`);
   if (!esV) $('#dv').onchange = e => { S.vend = e.target.value; ir('depositos'); };
   m.onclick = async e => { const id = e.target.dataset.del; if (!id || !confirm('¿Borrar este depósito?')) return;
     await api('borrarDeposito', S.sess.token, id); toast('Depósito borrado'); ir('depositos'); };
   activarAdjuntarDespues(m, () => ir('depositos'));
-  if (cerrada) return;
+  if (cerrada || soloVer) return;
   const dm = $('#dm');
   $('#dbs').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; $('#db').value = b.dataset.b; $$('#dbs button').forEach(x => x.classList.toggle('on', x === b)); };
   const aviso = () => {

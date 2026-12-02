@@ -1156,3 +1156,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v284 — Gastos en oficina es solo para ver (solo frontend: app.js, sw.js)
 - Pedido del dueño: la pantalla Gastos de oficina no registra, solo muestra lo que anotaron los vendedores. En `vMov('GASTOS')` para roles no VENDEDOR (`soloVer`) se oculta el formulario «Agregar» y el × de borrar; la tabla con quién registró queda igual. El vendedor sigue registrando en `vGastosV`. Solo servidor/permiso sin cambios (el API aún acepta guardarMov de oficina).
+
+## v285 — Depósitos en oficina es solo para ver (solo frontend: app.js, sw.js)
+- Igual que Gastos (v284): `vDepositos` para roles no VENDEDOR (`soloVer`) no muestra el formulario «Registrar depósito» ni el × de borrar; sí el selector de vendedor, el saldo, «Cómo se calcula» y los depósitos registrados. El vendedor sigue registrando. El servidor no cambia.
