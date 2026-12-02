@@ -679,17 +679,17 @@ const TABS = {
   BODEGA: [['despacho', 'Despacho', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Helados', 'stack']],
   RENDICION: [['resumen', 'Resumen del día', 'home'], ['efectivo', 'Conteo de efectivo', 'cash'], ['importar', 'Importar Mi DTE', 'upload'], ['folios', 'Detallar ventas', 'list'],
     ['despacho', 'Despacho y kilos', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'],
-    ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['COBRANZA', 'Cobrar a clientes', 'cash'], ['saldos', 'Saldos de clientes', 'users'], ['cheques', 'Cheques en cartera', 'doc'], ['notascred', 'Notas de crédito', 'undo'],
+    ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['COBRANZA', 'Cobranza', 'cash'], ['saldos', 'Política de créditos', 'users'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'],
     ['depositos', 'Depósitos', 'bank'], ['GASTOS', 'Gastos', 'receipt'], ['cajachica', 'Caja chica', 'cash'], ['pozo', 'Pozo de monedas', 'cash'], ['PROVEEDORES', 'Proveedores', 'store'], ['CONSUMO', 'Consumo', 'box'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']]
 };
 TABS.SUPERVISOR = TABS.RENDICION.slice();
 TABS.ADMIN = TABS.SUPERVISOR.concat([['datos', 'Indicadores de gestión', 'chart'], ['usuarios', 'Usuarios', 'users']]);
 
 TABS.STOCK = [['inventario', 'Stock', 'box']];
-TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Saldos de clientes', 'users'], ['cheques', 'Cheques en cartera', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
+TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Política de créditos', 'users'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
 // En oficina, las pantallas se agrupan por tarea (barra lateral en computador, barra inferior en el celular)
 const GRUPOS = [['g-hoy', 'Hoy', ['resumen', 'efectivo'], 'home'], ['g-ventas', 'Ventas', ['importar', 'folios', 'super', 'distrib'], 'upload'],
-  ['g-bodega', 'Bodega', ['despacho', 'devoluciones', 'inventario', 'helados'], 'box'], ['g-cobro', 'Cobranza', ['COBRANZA', 'saldos', 'cheques', 'notascred'], 'cash'],
+  ['g-bodega', 'Bodega', ['despacho', 'devoluciones', 'inventario', 'helados'], 'box'], ['g-cobro', 'Créditos', ['COBRANZA', 'saldos', 'cheques', 'notascred'], 'cash'],
   ['g-caja', 'Caja', ['depositos', 'GASTOS', 'cajachica', 'pozo', 'PROVEEDORES', 'CONSUMO'], 'bank'], ['g-mas', 'Más', ['datos', 'informes', 'historial', 'usuarios'], 'dots']];
 const grupoDe = t => GRUPOS.find(g => g[2].indexOf(t) >= 0);
 
@@ -2504,7 +2504,7 @@ async function vCheques(m) {
   const FIL = { listos: ['Para cobrar hoy', c => c.estado === 'CARTERA' && !c.aFecha], fecha: ['A fecha', c => c.estado === 'CARTERA' && c.aFecha], todos: ['Toda la cartera', c => c.estado === 'CARTERA'],
     cobrados: ['Cobrados', c => c.estado === 'COBRADO'], protes: ['Protestados', c => c.estado === 'PROTESTADO'] };
   let fil = 'listos', q = '';
-  render(m, `<h2>Cheques en cartera</h2><p class="lead" style="margin:0 0 12px">Márcalos cuando los cobres.</p>
+  render(m, `<h2>Cheques</h2><p class="lead" style="margin:0 0 12px">Márcalos cuando los cobres.</p>
     <div class="kpis"><div><span>En cartera</span><b>${clp(suma(cartera))}</b><small>${cartera.length} cheque${cartera.length === 1 ? '' : 's'}</small></div>
       <div><span>Se pueden cobrar hoy</span><b>${clp(suma(listos))}</b><small>${listos.length} al día</small></div>
       <div><span>A fecha (próximos 7 días)</span><b>${clp(suma(semana))}</b><small>${semana.length} cheque${semana.length === 1 ? '' : 's'}</small></div></div>
@@ -2554,7 +2554,7 @@ async function vSaldos(m) {
   const base = vista === 's' ? (r.supermercados || []) : vista === 'd' ? (r.distribuidores || []) : r.clientes, totalMostrado = vista === 's' ? (r.totalSuper || 0) : vista === 'd' ? (r.totalDist || 0) : r.total;
   const vends = [...new Set(base.flatMap(c => c.vendedores))].sort();
   const conDeuda = base.filter(c => c.deuda > 0);
-  render(m, `<h2>Saldos de clientes</h2>
+  render(m, `<h2>Política de créditos</h2>
     <div class="row" style="margin:0 0 12px;flex-wrap:wrap"><button class="btn ${vista === 'c' ? 'cu' : 'ghost'} sm" data-st="0">Clientes · ${clp(r.total)}</button><button class="btn ${vista === 's' ? 'cu' : 'ghost'} sm" data-st="1">Supermercados · ${clp(r.totalSuper || 0)}</button><button class="btn ${vista === 'd' ? 'cu' : 'ghost'} sm" data-st="d">Distribuidores · ${clp(r.totalDist || 0)}</button></div>
     
     <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn cu sm" id="pl">Abrir planilla única de créditos</button>

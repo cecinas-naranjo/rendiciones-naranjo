@@ -1144,3 +1144,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v280 — Cobranza: título «Cobranza de hoy» y confirmación al borrar (solo frontend: app.js, sw.js)
 - La lista de pagos de oficina lleva el título «Cobranza de hoy» (o «Cobranza del dd-mm-aaaa»). El × de `vMov` (Cobranza, Proveedores, Consumo) abre una hoja propia (`confirmarHoja`) que nombra cliente, folio y monto, con «Cancelar» / «Sí, borrar», en vez del `confirm()` nativo. Solo sintaxis verificada.
+
+## v281 — Nombres del grupo de menú Cobranza (solo frontend: app.js, sw.js)
+- El grupo `g-cobro` se llama «Créditos»; dentro: «Cobranza» (antes «Cobrar a clientes»), «Política de créditos» (antes «Saldos de clientes», también el título de la pantalla), «Cheques» (antes «Cheques en cartera») y «Notas de crédito». Solo rótulos; los ids de pestaña no cambian.
