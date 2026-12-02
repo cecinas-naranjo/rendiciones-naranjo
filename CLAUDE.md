@@ -1141,3 +1141,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v279 — Cobranza (oficina): listado de pagos del día más corto (solo frontend: app.js, style.css, sw.js)
 - Tabla de `vMov('COBRANZA')` para oficina: columnas Cliente | Folio | Monto | Forma de pago (con el banco debajo) | Vendedor (nombre; «Registró X» debajo solo si lo registró otra persona) | Editar/×. Antes eran 7+ columnas con el encabezado «Folio que paga (obligatorio)» y las acciones quedaban fuera de pantalla. Sobre la tabla, una línea con N pagos, total por forma de pago y total (respeta el filtro de vendedor y el buscador). Proveedores/Consumo/Gastos no cambian. Solo sintaxis verificada.
+
+## v280 — Cobranza: título «Cobranza de hoy» y confirmación al borrar (solo frontend: app.js, sw.js)
+- La lista de pagos de oficina lleva el título «Cobranza de hoy» (o «Cobranza del dd-mm-aaaa»). El × de `vMov` (Cobranza, Proveedores, Consumo) abre una hoja propia (`confirmarHoja`) que nombra cliente, folio y monto, con «Cancelar» / «Sí, borrar», en vez del `confirm()` nativo. Solo sintaxis verificada.

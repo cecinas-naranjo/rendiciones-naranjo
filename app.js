@@ -3710,7 +3710,7 @@ async function vMov(m, tabla) {
       const tot = rows.reduce((a, r) => a + r.monto, 0), por = {};
       rows.forEach(r => { por[r.forma] = (por[r.forma] || 0) + r.monto; });
       const formaTxt = r => `${esc(FL[r.forma] || r.forma)}${r.banco ? `<small class="sb">${esc(r.banco)}</small>` : ''}`;
-      $('#ml').innerHTML = rows.length ? `<div class="cobk"><span><b>${rows.length}</b> pago${rows.length === 1 ? '' : 's'}</span><span class="grow"></span>${Object.keys(por).map(k => `<span>${esc(FL[k] || k)} <b>${clp(por[k])}</b></span>`).join('')}<span class="tt">Total <b>${clp(tot)}</b></span></div>
+      $('#ml').innerHTML = rows.length ? `<div class="csec" style="margin:4px 0 8px;font-size:19px">${S.fecha === hoyCL() ? 'Cobranza de hoy' : 'Cobranza del ' + S.fecha.split('-').reverse().join('-')}</div><div class="cobk"><span><b>${rows.length}</b> pago${rows.length === 1 ? '' : 's'}</span><span class="grow"></span>${Object.keys(por).map(k => `<span>${esc(FL[k] || k)} <b>${clp(por[k])}</b></span>`).join('')}<span class="tt">Total <b>${clp(tot)}</b></span></div>
         <div class="tw"><table class="cobt"><thead><tr><th>Cliente</th><th>Folio</th><th class="r">Monto</th><th>Forma de pago</th><th>Vendedor</th><th></th></tr></thead><tbody>
         ${rows.map(r => `<tr><td class="cl">${esc(r.cliente)}</td><td class="fo">${esc(r.folio)}</td><td class="r">${clp(r.monto)}</td><td>${formaTxt(r)}</td>
           <td>${esc(nmv(r.vendedor))}${r.por && normBus(r.por) !== normBus(nmv(r.vendedor)) ? `<small class="sb">Registró ${esc(r.por)}</small>` : ''}</td>
@@ -3753,7 +3753,9 @@ async function vMov(m, tabla) {
   $('#ml').onclick = async e => {
     const ed = e.target.dataset.ed;
     if (ed) { const r = filas.find(x => String(x.id) === String(ed)); if (r) editarCobranza(r, async () => { olvidarCache(true); purgarListas(); lista(await api('listarMov', S.sess.token, tabla, S.fecha)); }); return; }
-    const id = e.target.dataset.id; if (!id || !confirm('¿Borrar este registro?')) return;
+    const id = e.target.dataset.id; if (!id) return;
+    const rg = filas.find(x => String(x.id) === String(id));
+    if (!await confirmarHoja('¿Borrar este registro?', rg ? `<b>${esc(rg.cliente || rg.concepto || rg.proveedor || 'Registro')}</b>${rg.folio ? ' · folio ' + esc(rg.folio) : ''}${rg.monto ? ' · <b>' + clp(rg.monto) + '</b>' : ''}<br>Esta acción no se puede deshacer.` : 'Esta acción no se puede deshacer.', 'Sí, borrar')) return;
     await api('borrarMov', S.sess.token, tabla, id); lista(await api('listarMov', S.sess.token, tabla, S.fecha)); };
   // cobranza con cheque: se piden sus datos y el banco pasa a ser el del cheque
   const mf = $('#m_forma'), mch = $('#mch');
@@ -4152,6 +4154,15 @@ function editarCobranza(r, alGuardar) {
     const b = $('#ecOk', ov), fin = botonOcupado(b, 'Guardando…');
     try { await api('editarCobranza', S.sess.token, r.id, o); cerrar(); toast('Forma de pago cambiada ✓'); await alGuardar(); } catch (e) { fin(); toast(e.message || 'No se pudo cambiar.', true); }
   };
+}
+function confirmarHoja(titulo, detalle, textoOk) {
+  return new Promise(res => {
+    const ov = document.createElement('div'); ov.className = 'ov';
+    ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div><div class="body"><div style="font-weight:700;font-size:19px;margin-bottom:6px">${esc(titulo)}</div><div class="muted" style="margin-bottom:6px">${detalle}</div><div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" id="cfN" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="cfS" type="button">${esc(textoOk)}</button></div></div></div>`;
+    document.body.appendChild(ov);
+    const fin = v => { cerrarHoja(ov); res(v); };
+    $('#cfN', ov).onclick = () => fin(false); $('#cfS', ov).onclick = () => fin(true); ov.onclick = e => { if (e.target === ov) fin(false); };
+  });
 }
 function hojaForm(titulo, detalle, campos, textoOk, alOk) {
   const ov = document.createElement('div'); ov.className = 'ov';
