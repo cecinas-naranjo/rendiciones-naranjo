@@ -1162,3 +1162,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v286 — Menú lateral con grupos que se abren (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño (opción B de las maquetas): «se ve muy cargado». Computador: cada grupo (`.nvg` > `button.sgh` + `.sgi`) se abre/cierra al tocar su título; sin íconos por pantalla; el grupo de la pantalla actual se abre solo (`ir` marca `.act`/`.abierto`) y los abiertos a mano quedan con `data-man`. Fondo café, pantalla activa en cobre. Celular: barra inferior y píldoras, sin cambios. Reemplaza v269 (todo visible) y complementa el CSS compacto de v283. Solo sintaxis verificada.
+
+## v287 — Menú lateral más grande (solo frontend: style.css, sw.js)
+- Pedido del dueño: con los grupos plegados sobraba espacio. Títulos de grupo 18 px y pantallas 16,5 px con más relleno (16,5 / 15,5 px si la pantalla mide ≤760 px de alto). Solo CSS; reemplaza los tamaños compactos de v283 en el menú.

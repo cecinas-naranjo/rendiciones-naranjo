@@ -1412,3 +1412,17 @@ details.dpl .dfolio{padding:6px 0}
   .side .sgi button{padding:6px 10px 6px 22px;font-size:14px;font-weight:500;color:#CBBBB0;width:100%}
   .side .sgi button.on{color:#fff}
 }
+
+/* Menú lateral más grande v287 */
+@media (min-width:900px){
+  .side{padding:18px 12px 18px}
+  .side .brand{padding:2px 8px 14px}
+  .side nav button.sgh{font-size:18px;padding:13px 12px;border-radius:10px}
+  .side nav button.sgh i{font-size:20px}
+  .side .sgi{padding:0 0 6px}
+  .side .sgi button{font-size:16.5px;padding:10px 12px 10px 26px;border-radius:9px}
+}
+@media (min-width:900px) and (max-height:760px){
+  .side nav button.sgh{font-size:16.5px;padding:10px 12px}
+  .side .sgi button{font-size:15.5px;padding:7px 12px 7px 26px}
+}
