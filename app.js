@@ -913,12 +913,12 @@ async function iniciar() {
   // v100: el día se cambia tocando la píldora (abre una hoja con Hoy / Ayer / Anteayer / otra fecha); ya no hay flechas de día en día
   const dia = `<div class="dwrap"><button type="button" class="dpill" id="dpill" aria-label="Cambiar el día que estás viendo">${icon('cal')}<span id="dtxt">${txtDia(S.fecha)}</span><i class="dcar" aria-hidden="true"></i></button><input type="date" id="fecha" value="${S.fecha}" hidden></div>`;
   const diaC = dia;
-  const cuenta = `<button class="icon-btn" id="refr" aria-label="Actualizar la información">${icon('refresh')}<span>Actualizar</span></button><button class="icon-btn" id="mclv" aria-label="Cambiar mi clave">${icon('key')}<span>Clave</span></button><button class="icon-btn" id="letra" aria-label="Tamaño de letra"><b style="font-size:17px;line-height:1">Aa</b><span id="letraT"></span></button><button class="icon-btn" id="out" aria-label="Salir">${icon('out')}<span>Salir</span></button>`;
+  const cuenta = `<button class="icon-btn only" id="refr" aria-label="Actualizar la información">${icon('refresh')}</button><button class="icon-btn only" id="menub" aria-label="Menú" aria-haspopup="true" aria-expanded="false">${icon('dots')}</button><div class="menu" id="menu" hidden><button id="letra"><b style="font-size:17px;width:22px;display:inline-block">Aa</b>Tamaño de letra: <span id="letraT"></span></button><button id="mclv">${icon('key')}Cambiar mi clave</button><button id="out">${icon('out')}Salir</button></div>`;
   const ref = t => tabs.find(x => x[0] === t) || [];
   if (grupos) {
     app.innerHTML = `<div class="shell">
       <aside class="side"><div class="brand"><img src="logo-96.png" alt="" width="44" height="44"><div><b>Naranjo</b><small>${esc(S.sess.nombre)}</small></div></div>
-        <nav id="side">${grupos.map(g => `<div class="sg">${g[1]}</div>${g[2].map(t => `<button data-t="${t}">${icon(ref(t)[2])}<span>${ref(t)[1]}</span></button>`).join('')}`).join('')}</nav></aside>
+        <nav id="side">${grupos.map(g => `<div class="nvg" data-g="${g[0]}"><button type="button" class="sgh" data-g="${g[0]}"><span>${g[1]}</span><i aria-hidden="true"></i></button><div class="sgi">${g[2].map(t => `<button data-t="${t}"><span>${ref(t)[1]}</span></button>`).join('')}</div></div>`).join('')}</nav></aside>
       <div class="col">
         <div class="topbar"><div class="brand mini"><img src="logo-96.png" alt="" width="34" height="34"><b>Naranjo</b></div><div class="sp"></div>${dia}${cuenta}</div>
         <div id="redbar" class="redbar" role="status" hidden></div>
@@ -959,7 +959,9 @@ async function iniciar() {
     if (b.dataset.t) return ir(b.dataset.t);
     const g = grupos.find(x => x[0] === b.dataset.g); ir(S.ultimoDeGrupo[g[0]] || g[2][0]); };
   if ($('#sub')) $('#sub').onclick = e => { const b = e.target.closest('button'); if (b) ir(b.dataset.t); };
-  if ($('#side')) $('#side').onclick = e => { const b = e.target.closest('button'); if (b) ir(b.dataset.t); };
+  if ($('#side')) $('#side').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.classList.contains('sgh')) { const gr = b.parentNode; gr.classList.toggle('abierto'); gr.dataset.man = gr.classList.contains('abierto') ? '1' : '0'; return; }
+    ir(b.dataset.t); };
   // si la persona escribe algo, no se le cambia la pantalla por una actualización de fondo
   $('#main').addEventListener('input', () => { S.tocado = true; });
   ir(S.tab);
@@ -999,7 +1001,8 @@ function ir(t, silencioso) {
     const g = S.grupos.find(x => x[2].indexOf(t) >= 0);
     S.ultimoDeGrupo[g[0]] = t;
     $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.g === g[0]));
-    $$('#side button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    $$('#side button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    $$('#side .nvg').forEach(d => { const act = d.dataset.g === g[0]; d.classList.toggle('act', act); if (act) d.classList.add('abierto'); else if (d.dataset.man !== '1') d.classList.remove('abierto'); });
     const sub = $('#sub');
     sub.hidden = g[2].length < 2;
     sub.innerHTML = g[2].map(x => `<button data-t="${x}" class="${x === t ? 'on' : ''}">${(tabs.find(y => y[0] === x) || [])[1]}</button>`).join('');
@@ -2456,7 +2459,7 @@ function tarjetaPolitica() {
 /* ============ USUARIOS (solo administración) ============ */
 async function vUsuarios(m) {
   const us = await api('listarUsuariosAdmin', S.sess.token);
-  render(m, `<h2>Usuarios</h2><p class="lead" style="margin:0 0 12px">Cada persona entra con su RUT o correo y su propia clave; el rol lo asignas tú aquí. Al crear a alguien o restablecer su clave se genera una clave temporal que debes entregarle en privado: la cambia al entrar.</p>
+  render(m, `<h2>Usuarios</h2><p class="lead" style="margin:0 0 12px">Cada persona entra con su RUT o correo. Al crear o restablecer se da una clave temporal.</p>
     <div class="row" style="margin-bottom:10px"><button class="btn cu sm" id="un">+ Nuevo usuario</button></div>
     <div id="ul">${us.map(u => `<div class="cfac"><div class="row" style="gap:10px"><span class="grow"><b>${esc(u.nombre)}</b> <span class="chip">${ROL[u.rol] || u.rol}</span>
         ${u.activo ? '' : '<span class="chip bad">Desactivado</span>'}${u.bloqueado ? '<span class="chip bad">Bloqueado</span>' : ''}${u.rindeAntes ? '<span class="chip">Rinde con el día anterior: ' + esc(u.rindeAntes) + '</span>' : ''}${!u.tieneClave ? '<span class="chip warn">Sin clave</span>' : u.debeCambiar ? '<span class="chip warn">Clave temporal pendiente</span>' : ''}
@@ -2514,7 +2517,7 @@ async function vCheques(m) {
   const FIL = { listos: ['Para cobrar hoy', c => c.estado === 'CARTERA' && !c.aFecha], fecha: ['A fecha', c => c.estado === 'CARTERA' && c.aFecha], todos: ['Toda la cartera', c => c.estado === 'CARTERA'],
     cobrados: ['Cobrados', c => c.estado === 'COBRADO'], protes: ['Protestados', c => c.estado === 'PROTESTADO'] };
   let fil = 'listos', q = '';
-  render(m, `<h2>Cheques en cartera</h2><p class="lead" style="margin:0 0 12px">Un cheque sigue siendo crédito hasta que se cobra en el banco. Márcalo cuando lo cobres para que salga de la cartera.</p>
+  render(m, `<h2>Cheques en cartera</h2><p class="lead" style="margin:0 0 12px">Márcalos cuando los cobres.</p>
     <div class="kpis"><div><span>En cartera</span><b>${clp(suma(cartera))}</b><small>${cartera.length} cheque${cartera.length === 1 ? '' : 's'}</small></div>
       <div><span>Se pueden cobrar hoy</span><b>${clp(suma(listos))}</b><small>${listos.length} al día</small></div>
       <div><span>A fecha (próximos 7 días)</span><b>${clp(suma(semana))}</b><small>${semana.length} cheque${semana.length === 1 ? '' : 's'}</small></div></div>
@@ -2566,7 +2569,7 @@ async function vSaldos(m) {
   const conDeuda = base.filter(c => c.deuda > 0);
   render(m, `<h2>Saldos de clientes</h2>
     <div class="row" style="margin:0 0 12px;flex-wrap:wrap"><button class="btn ${vista === 'c' ? 'cu' : 'ghost'} sm" data-st="0">Clientes · ${clp(r.total)}</button><button class="btn ${vista === 's' ? 'cu' : 'ghost'} sm" data-st="1">Supermercados · ${clp(r.totalSuper || 0)}</button><button class="btn ${vista === 'd' ? 'cu' : 'ghost'} sm" data-st="d">Distribuidores · ${clp(r.totalDist || 0)}</button></div>
-    <p class="lead" style="margin:0 0 12px">${vista === 'd' ? 'Todo lo facturado o con boleta a un distribuidor es crédito desde que se importa (no se rinde). Se descuenta con los pagos de Cobranza, que indican qué factura pagan.' : sup ? 'Todo lo facturado a un supermercado es crédito desde que se importa (no se rinde). Se descuenta con los pagos de Cobranza y las notas de crédito.' : 'Facturas a crédito (las de la lista de créditos y las nuevas) menos los pagos anotados en Cobranza. Todo se une por RUT y el nombre es el del DTE.'}</p>
+    
     <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn cu sm" id="pl">Abrir planilla única de créditos</button>
       ${r.sinRut ? `<button class="btn ghost sm" id="sr">${r.sinRut} cliente${r.sinRut > 1 ? 's' : ''} sin RUT: completar</button>` : ''}<span class="grow"></span><span class="muted" id="plr"></span></div>
     ${tarjetaPolitica()}
@@ -2979,7 +2982,7 @@ function leerLibro(buf) {
 async function vImportar(m) {
   cargarXLSX().catch(() => {});                 // se empieza a descargar mientras la encargada elige los archivos
   render(m, `<h2>Importar desde Mi DTE</h2>
-    <p class="lead">Sube <b>Ventas Diarias</b> e <b>Informe de ventas</b> del mismo día. Los ordeno yo.</p>
+    <p class="lead">Sube <b>Ventas Diarias</b> e <b>Informe de ventas</b> del mismo día.</p>
     <details class="mas" style="margin:-6px 0 12px"><summary>Más información</summary><ul class="info">
       <li>Los dos informes son obligatorios y deben ser de las mismas fechas.</li>
       <li>Puedes subirlos varias veces en el día: solo se agregan los folios nuevos, lo ya importado o detallado no se toca.</li>
@@ -2987,7 +2990,7 @@ async function vImportar(m) {
     <label class="drop" id="drop"><input type="file" id="fi" accept=".xlsx,.xls,.csv" multiple class="sr">
       <b>Elegir archivos de Excel</b><span class="muted">o arrástralos aquí</span></label>
     <div id="pv" class="stack" style="margin-top:14px"></div>
-    <h3>Terminales de Mi DTE</h3><p class="muted" style="margin-top:-4px">Cada vendedor factura desde un terminal. Así se sabe de quién es cada folio.</p>
+    <h3>Terminales de Mi DTE</h3>
     <div id="term">${skeleton(2)}</div>`);
   const drop = $('#drop');
   ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -3269,7 +3272,7 @@ async function vEfectivo(m) {
   const r = await api('getConteoEfectivo', S.sess.token, S.fecha), cerrada = r.estado === 'CERRADA';
   if (!r.vendedores.length) return render(m, `<h2>Efectivo del día</h2><div class="empty"><b>Sin movimientos este día</b>Parte importando los informes de Mi DTE.</div>`);
   const n = el => soloDigitos(el.value);
-  render(m, `<h2>Efectivo del día</h2><p class="lead">Cuenta el efectivo de cada vendedor: cuánto suma cada tipo de billete y de moneda, por ejemplo $200.000 en billetes de $20.000 (las monedas no se depositan). Abajo queda cuánto hay que depositar.</p>
+  render(m, `<h2>Efectivo del día</h2><p class="lead">Cuenta billetes y monedas de cada vendedor.</p>
     ${r.vendedores.map((v, i) => `<div class="card efv" data-u="${esc(v.usuario)}" data-esp="${v.esperado}" style="margin-bottom:10px">
       <button type="button" class="efh" aria-expanded="false"><span class="grow"><b>${esc(v.nombre)}</b><small>Debe entregar ${clp(v.esperado)}</small></span><span data-hdf></span><i class="dcar" aria-hidden="true"></i></button>
       <div class="efb" hidden>
@@ -3285,7 +3288,7 @@ async function vEfectivo(m) {
         <dt>Diferencia (contado − esperado)</dt><dd id="s_dif"></dd></dl>
       <div class="row" style="margin:10px 0;gap:10px;flex-wrap:wrap;align-items:flex-end"><div style="min-width:180px"><label class="f" for="cc">Caja chica sacada de este día</label><input class="in n" id="cc" inputmode="numeric" value="${r.cajaChica || ''}" placeholder="0" disabled></div>
         ${S.sess.rol === 'GERENCIA' ? '' : '<button class="btn ghost" id="ccSacar" type="button">Sacar caja chica de este día</button>'}</div>
-      <p class="muted" style="margin:0 0 8px">La caja chica se saca de los billetes contados (con el detalle de cada tipo) y se descuenta del depósito. Se anota aquí o en Caja → Caja chica; guarda el conteo antes.</p>
+      
       <table class="t efb2" aria-label="Billetes a depositar"><thead><tr><th>Billete</th><th class="m">Contados</th><th class="m">Caja chica</th><th class="m">A depositar</th></tr></thead><tbody id="s_tb"></tbody></table>
       <div class="dbox" style="margin-top:6px"><span>Efectivo a depositar</span><b id="s_dep"></b><small>Billetes contados − caja chica, por tipo de billete</small></div>
       ${cerrada ? '<p class="muted">El día está cerrado: solo ADMIN puede reabrirlo para cambiar el conteo.</p>' : '<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn cu" id="efg">Guardar conteo</button></div>'}</div>`);
@@ -3360,7 +3363,7 @@ async function vResumen(m) {
     ${r.sinAsignar.length ? `<h3>Documentos sin vendedor</h3><div class="tw"><table><thead><tr><th>Documento</th><th>Cliente</th><th>Terminal</th><th class="r">Total</th><th>Asignar a</th></tr></thead><tbody>
       ${r.sinAsignar.map(d => `<tr><td>${esc(d.tipo.replace(' Electrónica', ''))} ${esc(d.folio)}</td><td>${esc(d.cliente)}</td><td>${esc(d.terminal)}</td><td class="r">${clp(d.total)}</td>
         <td><select class="in" style="min-height:38px" data-fk="${esc(d.folio_key)}"><option value="">Elegir…</option>${opcVend('')}</select></td></tr>`).join('')}</tbody></table></div>
-      <p class="muted">Si todos vienen del mismo terminal, es más rápido asignarlo una vez en Importar Mi DTE → Terminales.</p>` : ''}
+      ` : ''}
     <h3>Otros movimientos</h3><div class="kpis"><div><span>Proveedores</span><b>${clp(t.proveedores)}</b></div><div><span>Consumo (venta en bodega)</span><b>${clp(t.consumo)}</b></div></div>
     ${r.alertas.length ? `<div class="alert" id="avisos"><b>Antes de cerrar</b><ul>${r.alertas.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>`
       : r.porVendedor.length ? '<div class="alert ok">Todo cuadra. Puedes cerrar la rendición.</div>' : ''}
@@ -3378,7 +3381,7 @@ async function vResumen(m) {
       return [(esHoy ? (min < 2 ? 'hace un momento' : min < 60 ? 'hace ' + min + ' min' : 'hace ' + Math.floor(min / 60) + ' h') + ' · ' : '') + hh, esHoy && min > 120 ? 'warn' : 'ok']; };
     const act = av.vendedores.filter(v => v.ultima).length, abierto = (() => { try { return localStorage.getItem('rn_avc') === '1'; } catch (e) { return false; } })();
     box.innerHTML = `<details class="avd" ${abierto ? 'open' : ''}><summary><b>Avance de vendedores</b><span class="muted">${act} de ${av.vendedores.length} con actividad hoy</span></summary>
-      <p class="muted" style="margin:8px 0">Lo que cada vendedor ya envió. Si anotó sin internet, aparece cuando recupere la señal.</p>
+      
       <div class="avs">${av.vendedores.map(v => { const a = v.adelantos, ad = a.esperando + a.aplicado + a.revisar, [t, c] = cuando(v.ultima), p = v.documentos ? Math.round(v.detallados / v.documentos * 100) : 0;
         return `<div class="av" data-av="${esc(v.usuario)}" role="button" tabindex="0"><div class="row"><b class="grow">${esc(v.nombre)}${v.reemplazo ? ` <span class="chip" title="Hoy lo reemplazó">Reemplazo: ${esc(v.reemplazo)}</span>` : ''}</b><span class="chip ${c === 'warn' ? 'warn' : c === 'ok' ? 'ok' : ''}" title="Última vez que el servidor recibió algo de este vendedor">${esc(t)}</span></div>
           <div class="meter" style="margin:8px 0 4px"><div class="bar"><i style="width:${p}%"></i></div><b>${v.documentos ? v.detallados + ' de ' + v.documentos : 'Sin folios'}</b></div>
@@ -3441,7 +3444,7 @@ async function vDescuentos(m) {
       <div class="big" style="font-size:24px">${clp(a.monto)}</div></div>
       <label class="f" style="margin:10px 0 0">N° de la nota de crédito en Mi DTE (opcional, evita contarla dos veces)<input class="in n" data-nc="${esc(a.id)}" inputmode="numeric" autocomplete="off"></label>
       <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost sm" data-ano="${esc(a.id)}">Rechazar</button><button class="btn cu sm" data-asi="${esc(a.id)}">Aprobar</button></div></div>`;
-  render(m, `<h2>Por autorizar</h2><p class="lead">Descuentos y anulaciones o notas de crédito que piden los vendedores.</p>`
+  render(m, `<h2>Por autorizar</h2>`
     + (an.length ? `<h3 style="margin:14px 0 6px">Anulaciones y notas de crédito (${an.length})</h3>` + an.map(cardAn).join('') : '')
     + (ds.length ? `<h3 style="margin:14px 0 6px">Descuentos (${ds.length})</h3>` + ds.map(card).join('') : '')
     + (!ds.length && !an.length ? '<div class="empty"><b>Nada pendiente</b>No hay descuentos ni anulaciones esperando autorización.</div>' : ''));
@@ -3529,7 +3532,7 @@ async function vDepositos(m) {
 /* ============ HISTORIAL ============ */
 async function vHistorial(m) {
   const h = await api('historial', S.sess.token);
-  render(m, `<h2>Rendiciones cerradas</h2><p class="lead">Cada cierre genera una planilla en la carpeta Resumen Rendición.</p>` + (h.length ? `<div class="tw"><table><thead><tr><th>Fecha</th><th>Estado</th><th>Cerrada por</th><th>Archivo</th></tr></thead><tbody>
+  render(m, `<h2>Rendiciones cerradas</h2>` + (h.length ? `<div class="tw"><table><thead><tr><th>Fecha</th><th>Estado</th><th>Cerrada por</th><th>Archivo</th></tr></thead><tbody>
     ${h.map(x => `<tr><td>${esc(x.fecha.split('-').reverse().join('-'))}</td><td>${esc(x.estado)}</td><td>${esc(x.cerrado_por)}</td><td>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Abrir</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`
     : '<div class="empty"><b>Todavía no hay cierres</b>Cuando cierres una rendición, aparecerá aquí.</div>'));
 }
@@ -3538,7 +3541,7 @@ async function vHistorial(m) {
 async function vInformes(m) {
   const hoy = hoyCL(), puedeBase = ['ADMIN', 'SUPERVISOR'].indexOf(S.sess.rol) >= 0;
   let pl = {}; try { pl = await api('plantillaInforme', S.sess.token); } catch (e) { pl = {}; }
-  render(m, `<h2>Informes</h2><p class="lead">Reportes que la app arma sola con lo que ya está importado y rendido.</p>
+  render(m, `<h2>Informes</h2>
     <div class="card" id="ivd"><b style="font-size:17px">REPORTE DE VENTA</b>
       ${pl.fijada ? `<p class="muted" style="margin:4px 0 10px">Copia la planilla base «${esc(pl.nombre)}» (mismo formato y hojas) y completa solo el día elegido: venta, kilos, folios, RUT y mix de productos desde Mi DTE. Retorno, crédito y cobranza siguen a mano por ahora.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><input type="hidden" id="ivf" value="${S.fecha}"><div class="in" style="max-width:260px;display:flex;align-items:center;font-weight:700;background:#f7f5f2" title="Es el día que está elegido arriba">${esc(fechaLarga(S.fecha))}</div><input class="in n" id="ivj" type="number" inputmode="numeric" min="1" max="26" placeholder="Día de venta (N.º)" title="Día de venta" style="max-width:220px;min-width:180px"><button class="btn" id="ivb">Generar informe del día</button></div>
@@ -3683,13 +3686,13 @@ async function cobrarDesdeLista(box, alTerminar) {
 
 /* ============ COBRANZA, PROVEEDORES, CONSUMO, GASTOS ============ */
 const MOV = {
-  COBRANZA: { t: 'Cobranza', d: 'Pagos recibidos de facturas a crédito de días anteriores.',
+  COBRANZA: { t: 'Cobranza', d: 'Pagos de facturas a crédito.',
     f: [['cliente', 'Cliente'], ['folio', 'Folio que paga (obligatorio)'], ['monto', 'Monto', 'n'], ['forma', 'Forma de pago', 'forma'], ['banco', 'Banco', 'banco'], ['vendedor', 'Vendedor', 'vend']] },
-  PROVEEDORES: { t: 'Proveedores', d: 'Pagos y documentos de proveedores del día.',
+  PROVEEDORES: { t: 'Proveedores', d: 'Pagos a proveedores.',
     f: [['proveedor', 'Proveedor'], ['documento', 'Documento'], ['folio', 'Folio'], ['monto', 'Monto', 'n'], ['forma', 'Forma de pago', 'forma'], ['obs', 'Observación']] },
-  CONSUMO: { t: 'Consumo', d: 'Ventas hechas directamente en la bodega.',
+  CONSUMO: { t: 'Consumo', d: 'Ventas en la bodega.',
     f: [['cliente', 'Cliente'], ['folio', 'Folio'], ['monto', 'Monto', 'n'], ['forma', 'Forma de pago', 'forma'], ['obs', 'Observación']] },
-  GASTOS: { t: 'Gastos', d: 'Combustible, peajes, almuerzo y otros gastos del día. El gasto del día se resta de lo que entregas; al otro día se repone desde la caja chica.',
+  GASTOS: { t: 'Gastos', d: 'Gastos del día.',
     f: [['concepto', 'Concepto'], ['monto', 'Monto', 'n'], ['respaldo', 'N° de boleta'], ['responsable', 'Responsable', 'vend'], ['obs', 'Observación']] }
 };
 async function vMov(m, tabla) {
@@ -4051,7 +4054,7 @@ async function vNotasCredito(m) {
   const suma = xs => xs.reduce((a, x) => a + x.monto, 0), norm = t => normBus(t || '');
   const nombreMes = new Date(+mes.slice(0, 4), +mes.slice(5) - 1, 1).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
   const FIL = { pend: ['Por emitir', x => x.estado === 'POR_EMITIR'], emi: ['Ya emitidas', x => x.estado === 'EMITIDA'], todas: ['Todas', () => true] };
-  render(m, `<h2>Notas de crédito</h2><p class="lead" style="margin:0 0 12px">Las notas de crédito se anotan por su monto en el detalle de cada folio (línea «Nota de crédito»). Aquí se juntan por cliente para emitirlas en Mi DTE a fin de mes.</p>
+  render(m, `<h2>Notas de crédito</h2><p class="lead" style="margin:0 0 12px">Se juntan por cliente para emitirlas en Mi DTE a fin de mes.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><label class="muted" style="display:flex;gap:6px;align-items:center">Mes <input type="month" class="in" id="ncm" value="${mes}" max="${mes0}" style="width:auto"></label>
       <button class="btn ghost" id="ncx">Descargar Excel</button></div>
     <div class="kpis"><div><span>Por emitir</span><b>${clp(suma(pend))}</b><small>${pend.length} nota${pend.length === 1 ? '' : 's'} · ${new Set(pend.map(x => x.rut || x.cliente)).size} cliente(s)</small></div>
@@ -4202,7 +4205,7 @@ async function vCajaChica(m) {
   const llamar = async (fn, ...a) => { const x = await api(fn, S.sess.token, ...a); olvidarCache(true); purgarListas(); return x; };
   const quien = x => x.tipo === 'INGRESO' ? 'Sacada del efectivo del día' : x.tipo === 'GASTO' ? 'Gasto de la caja chica' : 'Reposición de gastos';
   render(m, `<h2>Caja chica</h2>
-    <p class="lead" style="margin:0 0 12px">El gasto del día se resta de lo que entrega el vendedor. La caja chica se saca del efectivo recaudado de un día cualquiera (se descuenta de lo que se deposita ese día). Los gastos de los vendedores se reponen desde aquí y la reposición se suma a la rendición del día del gasto. Los gastos que se pagan directo con la caja chica también se anotan aquí.</p>
+    
     <div class="kpis"><div class="cash"><span>Saldo de caja chica</span><b>${clp(r.saldo)}</b>${r.saldo < 0 ? '<small>Falta anotar plata que entró a la caja</small>' : ''}</div>
       <div><span>Ha entrado</span><b>${clp(r.ingresos)}</b></div><div><span>Repuesto a vendedores</span><b>${clp(r.repuesto)}</b></div><div><span>Gastos de la caja</span><b>${clp(r.gastosCaja || 0)}</b></div></div>
     ${puede ? '<div class="row" style="margin:12px 0;gap:8px;flex-wrap:wrap"><button class="btn cu" id="ccIn" type="button">+ Sacar caja chica del efectivo de un día</button><button class="btn ghost" id="ccGa" type="button">+ Anotar un gasto de la caja chica</button></div>' : ''}
@@ -4234,7 +4237,7 @@ async function vPozo(m) {
   const r = await api('getPozoMonedas', S.sess.token), puede = S.sess.rol !== 'GERENCIA';
   const llamar = async (fn, ...a) => { const x = await api(fn, S.sess.token, ...a); olvidarCache(true); purgarListas(); return x; };
   render(m, `<h2>Pozo de monedas</h2>
-    <p class="lead" style="margin:0 0 12px">Las monedas que se cuentan en «Efectivo del día» no se depositan: se van acumulando aquí. Cuando se deposite un monto en monedas, se anota y baja el pozo.</p>
+    <p class="lead" style="margin:0 0 12px">Las monedas contadas se acumulan aquí hasta depositarlas.</p>
     <div class="kpis"><div class="cash"><span>Monedas en el pozo</span><b>${clp(r.saldo)}</b></div><div><span>Han entrado</span><b>${clp(r.entro)}</b></div><div><span>Depositado</span><b>${clp(r.depositado)}</b></div></div>
     ${puede ? '<div class="row" style="margin:12px 0"><button class="btn cu" id="pzDep" type="button">+ Anotar un depósito de monedas</button></div>' : ''}
     <h3>Depósitos de monedas</h3>
@@ -4326,7 +4329,7 @@ async function vSuper(m) {
   const neto = n => Math.round((Number(n) || 0) / 1.19);
   const deben = rm.clientes.filter(c => c.deuda > 0).sort((a, b) => b.deuda - a.deuda);
   render(m, `<h2>Supermercados</h2>
-    <p class="lead" style="margin:0 0 12px">Lo que se factura a supermercados queda guardado aquí. Solo para mirar: el día es el que está elegido arriba.</p>
+    
     <div class="card"><div class="muted">Facturado el ${esc(fechaLarga(f))}</div>
       <div style="font-size:30px;font-weight:800;margin:2px 0">${clp(r.venta)}</div>
       <div class="muted">${clp(neto(r.venta))} sin IVA (el que va al Reporte de venta) · ${r.docs} documento${r.docs === 1 ? '' : 's'}</div>
@@ -4400,7 +4403,7 @@ async function vCanal(m, canal) {
   const pctC = r.venta > 0 ? Math.round(r.formas.credito / Math.max(1, r.formas.efectivo + r.formas.transferencia + r.formas.cheque + r.formas.credito) * 100) : 0;
   const dif = r.kilos.facturados - r.kilos.despachados;
   render(m, `<h2>${nombre}</h2>
-    <p class="lead" style="margin:0 0 12px">${esSuper ? 'Ventas a supermercados (terminal SUPERMERCADO).' : 'Ventas a distribuidores que retiran en bodega (terminal BODEGA, clientes de la lista de distribuidores).'} Solo para mirar: aquí no se registra nada.</p>
+    
     <div id="bsc"></div>
     <div class="seg" id="cp" style="margin-bottom:12px">${Object.keys(PER).map(k => `<button type="button" data-p="${k}" class="${k === st.p ? 'on' : ''}">${PER[k][0]}</button>`).join('')}</div>
     <div class="kpis"><div><span>Venta neta</span><b>${clp(r.venta)}</b><small>${r.docs} documento${r.docs === 1 ? '' : 's'} · ${r.nClientes} cliente${r.nClientes === 1 ? '' : 's'}</small></div>

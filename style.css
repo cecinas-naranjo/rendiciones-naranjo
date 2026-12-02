@@ -1371,3 +1371,23 @@ details.dpl .dfolio{padding:6px 0}
 
 /* v239: el interruptor Ver stock / Contar y anotar se oculta de verdad para solo lectura */
 #invm[hidden],#invf[hidden]{display:none!important}
+
+/* v264 — Menú lateral simple: claro, grupos plegables, sin íconos por pantalla */
+.topbar{position:relative}
+.topbar .menu{top:calc(100% - 2px);right:14px}
+@media (min-width:900px){
+  .side{background:#fff;color:var(--ink);border-right:1px solid var(--line);padding:18px 10px 20px;gap:0}
+  .side .brand{padding:2px 10px 14px}
+  .side .brand small{color:var(--ink-2)}
+  .nvg{margin:0}
+  .sgh{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;color:var(--ink);font-weight:700;font-size:16px;text-align:left;padding:11px 12px;border-radius:10px}
+  .sgh:hover{background:var(--line-2)}
+  .sgh i{width:8px;height:8px;border-right:2px solid #9A8B80;border-bottom:2px solid #9A8B80;transform:rotate(-45deg);margin-right:3px}
+  .nvg.abierto>.sgh i{transform:rotate(45deg)}
+  .nvg.act>.sgh{color:var(--cu)}
+  .sgi{display:none;flex-direction:column;gap:1px;margin:0 0 6px 12px;padding-left:8px;border-left:2px solid var(--line)}
+  .nvg.abierto>.sgi{display:flex}
+  .side nav .sgi button{display:block;background:none;border:0;color:var(--ink-2);text-align:left;font-weight:600;font-size:15px;padding:8px 12px;border-radius:8px}
+  .side nav .sgi button:hover{background:var(--line-2);color:var(--ink)}
+  .side nav .sgi button.on{background:#FBEBDF;color:var(--cu)}
+}
