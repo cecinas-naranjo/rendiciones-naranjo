@@ -1153,3 +1153,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v283 — Menú lateral compacto (solo frontend: style.css, sw.js)
 - Pedido del dueño: «mejoremos esto para que se vea más fácil» (captura del menú lateral, que se cortaba con scroll). Botones y títulos de grupo con menos relleno y letra 14,5 px (14 px si la pantalla mide ≤760 px de alto) para que todas las pantallas quepan a la vista. Solo CSS; los rótulos y el orden no cambian.
+
+## v284 — Gastos en oficina es solo para ver (solo frontend: app.js, sw.js)
+- Pedido del dueño: la pantalla Gastos de oficina no registra, solo muestra lo que anotaron los vendedores. En `vMov('GASTOS')` para roles no VENDEDOR (`soloVer`) se oculta el formulario «Agregar» y el × de borrar; la tabla con quién registró queda igual. El vendedor sigue registrando en `vGastosV`. Solo servidor/permiso sin cambios (el API aún acepta guardarMov de oficina).

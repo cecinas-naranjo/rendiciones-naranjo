@@ -3674,9 +3674,10 @@ async function vMov(m, tabla) {
       clientesLista.sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es')); } catch (e) {}
   }
   const simple = tabla === 'COBRANZA' && esV;
-  render(m, `<h2>${cfg.t}</h2>${simple ? '' : `<p class="lead">${cfg.d}</p>`}
+  const soloVer = tabla === 'GASTOS' && !esV;      // v283: en oficina Gastos solo se mira lo que registraron los vendedores
+  render(m, `<h2>${cfg.t}</h2>${simple ? '' : `<p class="lead">${soloVer ? 'Gastos que registraron los vendedores.' : cfg.d}</p>`}
     ${tabla === 'COBRANZA' ? '<div id="cbx" style="margin-bottom:14px"></div>' + (simple ? '<div id="ml" style="margin-top:6px"></div>' : '') + '<details class="manual"><summary>' + (simple ? 'Registrar un pago sin la lista' : 'Registrar un pago a mano (sin usar la lista)') + '</summary>' : ''}
-    <div class="card">${tabla === 'GASTOS' ? (() => {
+    <div class="card" ${soloVer ? 'hidden style="display:none"' : ''}>${tabla === 'GASTOS' ? (() => {
         const celda = c => `<div><label class="f" for="m_${c[0]}">${c[1]}</label>${inp(c)}</div>`, extra = c => c[0] === 'respaldo' || c[0] === 'obs';
         return `<div id="fm"><div class="grid g2">${campos.filter(c => !extra(c)).map(celda).join('')}</div>
           <details class="mas"><summary>Agregar N° de boleta u observación</summary><div class="grid g2" style="margin-top:8px">${campos.filter(extra).map(celda).join('')}</div></details></div>`; })()
@@ -3723,7 +3724,7 @@ async function vMov(m, tabla) {
       ${rows.map(r => `<tr>${cols.map(k => `<td class="${k === 'monto' ? 'r' : ''}">${k === 'monto' ? clp(r[k]) : k === 'forma' ? (FL[r[k]] || esc(r[k])) : esc(r[k])}</td>`).join('')}
         ${conAdj ? `<td>${chipsAdj(r.adjuntos, tabla, r.id, true)}</td>` : ''}
         <td class="muted">${esc(r.por || '')}</td>
-        <td><span class="accx">${botEd(r)}<button class="x" style="min-height:34px;width:34px" data-id="${r.id}" aria-label="Borrar">×</button></span></td></tr>`).join('')}
+        <td>${soloVer ? '' : `<span class="accx">${botEd(r)}<button class="x" style="min-height:34px;width:34px" data-id="${r.id}" aria-label="Borrar">×</button></span>`}</td></tr>`).join('')}
       </tbody><tfoot><tr>${cols.map(k => `<td class="r">${k === 'monto' ? clp(rows.reduce((a, r) => a + r.monto, 0)) : ''}</td>`).join('')}${conAdj ? '<td></td>' : ''}<td></td><td></td></tr></tfoot></table></div>`
       : '<div class="empty">Sin registros para este día.</div>';
   }
