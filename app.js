@@ -2603,7 +2603,6 @@ async function vSaldos(m) {
         ${c.ultimoPago ? `<div class="muted" style="margin-top:6px">Último pago: ${fc(c.ultimoPago)}</div>` : ''}</div>` : ''}
     </div>`).join('') : `<div class="empty">${base.length ? 'Ningún cliente coincide con el filtro.' : 'Todavía no hay facturas a crédito. Aparecerán cuando se marque CREDITO al detallar un folio.'}</div>`;
   };
-  const normTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
   $('#bq').oninput = pintar; $('#bv').onchange = pintar; $('#bp').onchange = pintar;
   $('#sl').onclick = e => { const c = e.target.closest('.sc'); if (!c) return; abiertos[c.dataset.k] = !abiertos[c.dataset.k]; pintar(); };
   pintar();
@@ -3570,6 +3569,7 @@ async function vInformes(m) {
 }
 
 /* ============ COBRAR A UN CLIENTE (desde la lista de créditos) ============ */
+const normTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
 const normBus = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const fcorta = iso => { const [a, m, d] = String(iso || '').split('-'); return d ? d + '-' + m + '-' + a.slice(2) : ''; };
 /** Panel de la sección Cobranza: buscar al cliente, ver lo que debe y registrar el pago de una o varias facturas. */

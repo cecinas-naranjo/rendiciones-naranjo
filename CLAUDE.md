@@ -1084,3 +1084,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v261 — Cobranza (oficina): filtro por vendedor y buscador de folio/cliente en la tabla de pagos del día (solo frontend: app.js, sw.js)
 - Sobre la tabla de pagos de `vMov('COBRANZA')` (oficina) hay un buscador «Buscar folio o cliente» y un selector «Todos los vendedores» (`#mf`, solo vendedores que tienen pagos ese día). El total del pie suma lo filtrado. El vendedor ve su lista simple sin cambios. Solo sintaxis verificada.
+
+## v262 — «normTxt is not defined» al subir la planilla de supermercados (solo frontend: app.js, sw.js)
+- `normTxt` era local de `vSaldos` y `leerCobranzaSuper` la usaba. Ahora es global (junto a `normBus`).
