@@ -1081,3 +1081,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 - Boletas «CLIENTE BOLETA» de oficina/bodega (últimos 30 días): API `listarBoletasSinCliente` (RENDICION/SUPERVISOR/ADMIN/GERENCIA) devuelve boletas y distribuidores (nombre y RUT con DV calculado desde `CLI_TIPO_`). En Distribuidores aparece la tarjeta «N boletas sin cliente» → «Asignar» (`abrirBoletasSinCliente`) que usa `asignarClienteDoc`; al tener el RUT del distribuidor la boleta pasa a su crédito. Las que no son de distribuidor se dejan como venta en bodega.
 - Despacho: los distribuidores no piden retorno (como los supermercados: «Registrar una devolución» abre la lista) y conservan el botón y la tarjeta de devoluciones/mermas.
 - Pendiente: el efectivo de un pago de distribuidor queda en la Cobranza de quien lo registra (encargada). Solo sintaxis verificada.
+
+## v261 — Cobranza (oficina): filtro por vendedor y buscador de folio/cliente en la tabla de pagos del día (solo frontend: app.js, sw.js)
+- Sobre la tabla de pagos de `vMov('COBRANZA')` (oficina) hay un buscador «Buscar folio o cliente» y un selector «Todos los vendedores» (`#mf`, solo vendedores que tienen pagos ese día). El total del pie suma lo filtrado. El vendedor ve su lista simple sin cambios. Solo sintaxis verificada.

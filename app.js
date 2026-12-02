@@ -3722,11 +3722,21 @@ async function vMov(m, tabla) {
       ${tabla === 'COBRANZA' ? `<div id="mch" hidden style="margin-top:12px"><div class="pregunta" style="margin-top:0">Datos del cheque</div>${camposCheque(null, 'mov')}</div>` : ''}
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn cu" id="ad">Agregar</button></div></div>
     ${tabla === 'COBRANZA' ? '</details>' : ''}
-    ${simple ? '' : '<div id="ml" style="margin-top:16px"></div>'}`);
+    ${simple ? '' : (tabla === 'COBRANZA' ? '<div id="mf" class="row" style="margin-top:16px;gap:8px;flex-wrap:wrap"></div>' : '') + '<div id="ml" style="margin-top:' + (tabla === 'COBRANZA' ? '8' : '16') + 'px"></div>'}`);
   const botEd = r => tabla === 'COBRANZA' && String(r.id).indexOf('pend_') !== 0 ? `<button class="cedb" data-ed="${r.id}" aria-label="Cambiar forma de pago">Editar</button>` : '';
   let filas = [];
+  const fl = { q: '', v: '' };       // v261: filtro de la tabla de Cobranza (oficina)
   function lista(rows) {
     filas = rows;
+    if (tabla === 'COBRANZA' && !simple) {
+      const mf = $('#mf', m), vs = [...new Set(rows.map(r => r.vendedor).filter(Boolean))];
+      if (mf && !mf.dataset.ok) { mf.dataset.ok = '1'; mf.innerHTML = `<input class="in grow" id="mfq" placeholder="Buscar folio o cliente" style="min-width:200px" autocomplete="off"><select class="in" id="mfv" style="width:auto"></select>`;
+        $('#mfq', m).oninput = e => { fl.q = e.target.value; lista(filas); }; $('#mfv', m).onchange = e => { fl.v = e.target.value; lista(filas); }; }
+      const sv = $('#mfv', m); if (sv) { const nm = u => ((S.cat.vendedores || []).find(x => x.usuario === u) || {}).nombre || u;
+        sv.innerHTML = '<option value="">Todos los vendedores</option>' + vs.map(u => `<option value="${esc(u)}" ${u === fl.v ? 'selected' : ''}>${esc(nm(u))}</option>`).join(''); if (fl.v && vs.indexOf(fl.v) < 0) fl.v = ''; }
+      const q = normBus(fl.q), qd = fl.q.replace(/\D/g, '');
+      rows = rows.filter(r => (!fl.v || r.vendedor === fl.v) && (!q || normBus(r.cliente).indexOf(q) >= 0 || (qd && String(r.folio).replace(/\D/g, '').indexOf(qd) >= 0)));
+    }
     if (simple) {
       $('#ml').innerHTML = rows.length ? `<div class="csec" style="margin-top:4px">Cobrado hoy · ${clp(rows.reduce((a, r) => a + r.monto, 0))}</div>` + rows.map(r =>
         `<div class="hrow"><span class="grow">${esc(r.cliente)}<small>Fact. ${esc(r.folio)} · ${FL[r.forma] || esc(r.forma)}${r._pendiente || String(r.id).indexOf('pend_') === 0 ? ' · en el teléfono' : ''}</small></span><b>${clp(r.monto)}</b>
