@@ -1115,3 +1115,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v271 — Importar: «Terminales de Mi DTE» plegado (solo frontend: app.js, sw.js)
 - Pedido del dueño: la tabla confundía. Ahora va dentro de un `details.mas` cerrado («Terminales de Mi DTE (solo si cambia un equipo)») con una línea de explicación; la tabla y su carga no cambian. El mismo vínculo se edita en Usuarios.
+
+## v272 — Cabecera de oficina como antes (solo frontend: app.js, sw.js)
+- Pedido del dueño: le gustaba la cabecera anterior. Vuelven Actualizar, Clave, Aa y Salir como botones a la vista (se quitó el menú ⋯ de oficina). Vendedor y bodeguero mantienen su menú ⋯. Se mantienen los textos de ayuda acortados y Terminales plegado.

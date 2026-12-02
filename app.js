@@ -913,7 +913,7 @@ async function iniciar() {
   // v100: el día se cambia tocando la píldora (abre una hoja con Hoy / Ayer / Anteayer / otra fecha); ya no hay flechas de día en día
   const dia = `<div class="dwrap"><button type="button" class="dpill" id="dpill" aria-label="Cambiar el día que estás viendo">${icon('cal')}<span id="dtxt">${txtDia(S.fecha)}</span><i class="dcar" aria-hidden="true"></i></button><input type="date" id="fecha" value="${S.fecha}" hidden></div>`;
   const diaC = dia;
-  const cuenta = `<button class="icon-btn only" id="refr" aria-label="Actualizar la información">${icon('refresh')}</button><button class="icon-btn only" id="menub" aria-label="Menú" aria-haspopup="true" aria-expanded="false">${icon('dots')}</button><div class="menu" id="menu" hidden><button id="letra"><b style="font-size:17px;width:22px;display:inline-block">Aa</b>Tamaño de letra: <span id="letraT"></span></button><button id="mclv">${icon('key')}Cambiar mi clave</button><button id="out">${icon('out')}Salir</button></div>`;
+  const cuenta = `<button class="icon-btn" id="refr" aria-label="Actualizar la información">${icon('refresh')}<span>Actualizar</span></button><button class="icon-btn" id="mclv" aria-label="Cambiar mi clave">${icon('key')}<span>Clave</span></button><button class="icon-btn" id="letra" aria-label="Tamaño de letra"><b style="font-size:17px;line-height:1">Aa</b><span id="letraT"></span></button><button class="icon-btn" id="out" aria-label="Salir">${icon('out')}<span>Salir</span></button>`;
   const ref = t => tabs.find(x => x[0] === t) || [];
   if (grupos) {
     app.innerHTML = `<div class="shell">
