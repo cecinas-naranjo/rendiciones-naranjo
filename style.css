@@ -1461,3 +1461,8 @@ details.dpl .dfolio{padding:6px 0}
   .side .sbase svg{width:20px;height:20px;flex:none}
 }
 @media (max-width:899px){.side .sbase{display:none}}
+
+/* Clave y Salir solo en la base del menú (computador) v291 */
+@media (min-width:900px){
+  .topbar #mclv,.topbar #out{display:none}
+}

@@ -1174,3 +1174,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v290 — Base del menú lateral: «Cambiar mi clave» y «Salir» (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño: faltaba algo en la base de la barra. `.sbase` fijo al fondo del menú (computador), con línea separadora y los botones `#sbClv` / `#sbOut` (mismas acciones que Clave y Salir de la cabecera, que se mantienen).
+
+## v291 — Clave y Salir salen de la cabecera en computador (solo frontend: style.css, sw.js)
+- Pedido del dueño: ya están en la base del menú lateral. En ≥900 px se ocultan `#mclv` y `#out` de la `.topbar` (quedan Día, Actualizar y Aa); en celular siguen en la cabecera porque ahí no hay menú lateral. Reemplaza la parte de v272 que los dejaba a la vista en computador.
