@@ -1106,3 +1106,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v268 — Menú lateral: el grupo de la pantalla actual siempre queda abierto (solo frontend: app.js, sw.js)
 - Tocar el título del grupo activo ya no lo cierra; siempre hay una sección desplegada.
+
+## v269 — Menú lateral original restaurado (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño: se veía mejor el original. Vuelve la barra lateral con títulos de grupo, íconos y todas las pantallas visibles (sin grupos plegables). Se mantiene la cabecera con Actualizar y ⋯ y los textos de ayuda acortados (v264). Reemplaza v265, v267 y v268.

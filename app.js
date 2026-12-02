@@ -918,7 +918,7 @@ async function iniciar() {
   if (grupos) {
     app.innerHTML = `<div class="shell">
       <aside class="side"><div class="brand"><img src="logo-96.png" alt="" width="44" height="44"><div><b>Naranjo</b><small>${esc(S.sess.nombre)}</small></div></div>
-        <nav id="side">${grupos.map(g => `<div class="nvg" data-g="${g[0]}"><button type="button" class="sgh" data-g="${g[0]}"><span>${g[1]}</span><i aria-hidden="true"></i></button><div class="sgi">${g[2].map(t => `<button data-t="${t}"><span>${ref(t)[1]}</span></button>`).join('')}</div></div>`).join('')}</nav></aside>
+        <nav id="side">${grupos.map(g => `<div class="sg">${g[1]}</div>${g[2].map(t => `<button data-t="${t}">${icon(ref(t)[2])}<span>${ref(t)[1]}</span></button>`).join('')}`).join('')}</nav></aside>
       <div class="col">
         <div class="topbar"><div class="brand mini"><img src="logo-96.png" alt="" width="34" height="34"><b>Naranjo</b></div><div class="sp"></div>${dia}${cuenta}</div>
         <div id="redbar" class="redbar" role="status" hidden></div>
@@ -959,9 +959,7 @@ async function iniciar() {
     if (b.dataset.t) return ir(b.dataset.t);
     const g = grupos.find(x => x[0] === b.dataset.g); ir(S.ultimoDeGrupo[g[0]] || g[2][0]); };
   if ($('#sub')) $('#sub').onclick = e => { const b = e.target.closest('button'); if (b) ir(b.dataset.t); };
-  if ($('#side')) $('#side').onclick = e => { const b = e.target.closest('button'); if (!b) return;
-    if (b.classList.contains('sgh')) { const gr = b.parentNode; if (gr.classList.contains('act')) { gr.classList.add('abierto'); return; } gr.classList.toggle('abierto'); gr.dataset.man = gr.classList.contains('abierto') ? '1' : '0'; return; }
-    ir(b.dataset.t); };
+  if ($('#side')) $('#side').onclick = e => { const b = e.target.closest('button'); if (b) ir(b.dataset.t); };
   // si la persona escribe algo, no se le cambia la pantalla por una actualización de fondo
   $('#main').addEventListener('input', () => { S.tocado = true; });
   ir(S.tab);
@@ -1001,8 +999,7 @@ function ir(t, silencioso) {
     const g = S.grupos.find(x => x[2].indexOf(t) >= 0);
     S.ultimoDeGrupo[g[0]] = t;
     $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.g === g[0]));
-    $$('#side button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-    $$('#side .nvg').forEach(d => { const act = d.dataset.g === g[0]; d.classList.toggle('act', act); if (act) d.classList.add('abierto'); else if (d.dataset.man !== '1') d.classList.remove('abierto'); });
+    $$('#side button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
     const sub = $('#sub');
     sub.hidden = g[2].length < 2;
     sub.innerHTML = g[2].map(x => `<button data-t="${x}" class="${x === t ? 'on' : ''}">${(tabs.find(y => y[0] === x) || [])[1]}</button>`).join('');

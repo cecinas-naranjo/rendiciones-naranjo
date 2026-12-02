@@ -1372,36 +1372,6 @@ details.dpl .dfolio{padding:6px 0}
 /* v239: el interruptor Ver stock / Contar y anotar se oculta de verdad para solo lectura */
 #invm[hidden],#invf[hidden]{display:none!important}
 
-/* v264 — Menú lateral simple: claro, grupos plegables, sin íconos por pantalla */
+/* v269 — Menú lateral original restaurado; la cabecera conserva el menú ⋯ */
 .topbar{position:relative}
 .topbar .menu{top:calc(100% - 2px);right:14px}
-@media (min-width:900px){
-  .side{background:var(--ink);color:#fff;padding:18px 10px 20px;gap:0}
-  .side .brand{padding:2px 10px 14px}
-  .side .brand small{color:#B9A89C}
-  .nvg{margin:0}
-  .sgh{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;color:#F3EAE3;font-weight:700;font-size:16px;text-align:left;padding:11px 12px;border-radius:10px}
-  .sgh:hover{background:#3A2D26}
-  .sgh i{width:8px;height:8px;border-right:2px solid #A8978C;border-bottom:2px solid #A8978C;transform:rotate(-45deg);margin-right:3px}
-  .nvg.abierto>.sgh i{transform:rotate(45deg)}
-  .nvg.act>.sgh{color:#fff}
-  .sgi{display:none;flex-direction:column;gap:1px;margin:0 0 6px 12px;padding-left:8px;border-left:2px solid #4A3B33}
-  .nvg.abierto>.sgi{display:flex}
-  .side nav .sgi button{display:block;background:none;border:0;color:#D8CBC2;text-align:left;font-weight:600;font-size:15px;padding:8px 12px;border-radius:8px}
-  .side nav .sgi button:hover{background:#3A2D26;color:#fff}
-  .side nav .sgi button.on{background:var(--cu);color:#fff}
-}
-/* v267 — Menú lateral más limpio: sin línea guía, pantalla activa con barra cobre y fondo suave */
-@media (min-width:900px){
-  .side{padding:20px 12px}
-  .side .brand{padding:2px 10px 18px;margin-bottom:6px;border-bottom:1px solid #3A2D26}
-  .nvg{margin:0 0 2px}
-  .sgh{padding:10px 12px;font-size:15px;font-weight:600;color:#BFB0A6;border-radius:8px;letter-spacing:.01em}
-  .sgh:hover{background:rgba(255,255,255,.06);color:#fff}
-  .nvg.act>.sgh{color:#fff;font-weight:700}
-  .sgh i{width:7px;height:7px;opacity:.7}
-  .sgi{margin:2px 0 8px;padding:0;border-left:0;gap:2px}
-  .side nav .sgi button{padding:9px 12px 9px 22px;font-size:15px;font-weight:500;color:#CDBFB5;border-radius:8px}
-  .side nav .sgi button:hover{background:rgba(255,255,255,.06);color:#fff}
-  .side nav .sgi button.on{background:rgba(255,255,255,.1);color:#fff;font-weight:700;box-shadow:inset 3px 0 0 var(--cu)}
-}
