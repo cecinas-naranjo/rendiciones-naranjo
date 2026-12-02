@@ -1400,3 +1400,15 @@ details.dpl .dfolio{padding:6px 0}
   .side nav button{padding:4px 10px;font-size:14px}
   .sg{padding:7px 10px 2px}
 }
+
+/* Menú lateral con grupos que se abren v286 */
+@media (min-width:900px){
+  .side .nvg{display:block}
+  .side nav button.sgh{width:100%;justify-content:space-between;font-weight:600;font-size:15px;color:#fff;padding:9px 10px}
+  .side nav button.sgh i{font-style:normal;color:#A8978C;font-size:16px;line-height:1}
+  .side .nvg.abierto>button.sgh i{transform:rotate(90deg)}
+  .side .sgi{display:none}
+  .side .nvg.abierto>.sgi{display:block}
+  .side .sgi button{padding:6px 10px 6px 22px;font-size:14px;font-weight:500;color:#CBBBB0;width:100%}
+  .side .sgi button.on{color:#fff}
+}

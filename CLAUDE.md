@@ -1159,3 +1159,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v285 — Depósitos en oficina es solo para ver (solo frontend: app.js, sw.js)
 - Igual que Gastos (v284): `vDepositos` para roles no VENDEDOR (`soloVer`) no muestra el formulario «Registrar depósito» ni el × de borrar; sí el selector de vendedor, el saldo, «Cómo se calcula» y los depósitos registrados. El vendedor sigue registrando. El servidor no cambia.
+
+## v286 — Menú lateral con grupos que se abren (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño (opción B de las maquetas): «se ve muy cargado». Computador: cada grupo (`.nvg` > `button.sgh` + `.sgi`) se abre/cierra al tocar su título; sin íconos por pantalla; el grupo de la pantalla actual se abre solo (`ir` marca `.act`/`.abierto`) y los abiertos a mano quedan con `data-man`. Fondo café, pantalla activa en cobre. Celular: barra inferior y píldoras, sin cambios. Reemplaza v269 (todo visible) y complementa el CSS compacto de v283. Solo sintaxis verificada.
