@@ -3352,7 +3352,7 @@ async function vResumen(m) {
         <td><select class="in" style="min-height:38px" data-fk="${esc(d.folio_key)}"><option value="">Elegir…</option>${opcVend('')}</select></td></tr>`).join('')}</tbody></table></div>
       ` : ''}
     <h3>Otros movimientos</h3><div class="kpis"><div><span>Proveedores</span><b>${clp(t.proveedores)}</b></div><div><span>Consumo (venta en bodega)</span><b>${clp(t.consumo)}</b></div></div>
-    ${r.alertas.length ? `<div class="alert" id="avisos"><b>Antes de cerrar</b><ul>${r.alertas.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>`
+    ${r.alertas.length ? `<details class="alert avz" id="avisos"><summary><b>Antes de cerrar</b><span class="muted">${r.alertas.length} ${r.alertas.length === 1 ? 'aviso' : 'avisos'}</span></summary><ul>${r.alertas.map(a => `<li>${esc(a)}</li>`).join('')}</ul></details>`
       : r.porVendedor.length ? '<div class="alert ok">Todo cuadra. Puedes cerrar la rendición.</div>' : ''}
     <div class="row" style="margin-top:18px;justify-content:flex-end">
       ${cerrada ? (S.sess.rol === 'ADMIN' ? '<button class="btn ghost" id="re">Reabrir rendición</button>' : '')

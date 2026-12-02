@@ -1474,3 +1474,13 @@ details.dpl .dfolio{padding:6px 0}
   .side nav#side::-webkit-scrollbar{display:none}
   .side .sbase{flex:none}
 }
+
+/* Antes de cerrar desplegable (v293) */
+.alert.avz{padding:4px 14px}
+.alert.avz>summary{display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer;list-style:none;min-height:40px}
+.alert.avz>summary::-webkit-details-marker{display:none}
+.alert.avz>summary b{font-size:15.5px}
+.alert.avz>summary .muted{margin-left:auto;font-size:13.5px}
+.alert.avz>summary::after{content:'▾';color:var(--mut)}
+.alert.avz[open]>summary::after{transform:rotate(180deg)}
+.alert.avz>ul{margin:0 0 10px}

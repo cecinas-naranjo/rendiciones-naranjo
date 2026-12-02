@@ -1180,3 +1180,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v292 — El menú lateral ya no se encoge al abrir un grupo (solo CSS + sw.js)
 - Al abrir un grupo el menú pasaba la altura de la pantalla: aparecía la barra de desplazamiento de `.side` (le quitaba ancho) y la base con Clave/Salir quedaba fuera de vista. Ahora `.side` no se desplaza; solo `nav#side` lo hace por dentro (barra oculta) y logo y base quedan fijos.
+
+## v293 — «Antes de cerrar» desplegable (solo frontend: app.js, style.css, sw.js)
+- En Rendición el cuadro de avisos es un `details.alert.avz#avisos` cerrado por defecto: título «Antes de cerrar» y a la derecha «N avisos»; al tocarlo muestra la lista. Solo sintaxis verificada.
