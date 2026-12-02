@@ -1177,3 +1177,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v291 — Clave y Salir salen de la cabecera en computador (solo frontend: style.css, sw.js)
 - Pedido del dueño: ya están en la base del menú lateral. En ≥900 px se ocultan `#mclv` y `#out` de la `.topbar` (quedan Día, Actualizar y Aa); en celular siguen en la cabecera porque ahí no hay menú lateral. Reemplaza la parte de v272 que los dejaba a la vista en computador.
+
+## v292 — El menú lateral ya no se encoge al abrir un grupo (solo CSS + sw.js)
+- Al abrir un grupo el menú pasaba la altura de la pantalla: aparecía la barra de desplazamiento de `.side` (le quitaba ancho) y la base con Clave/Salir quedaba fuera de vista. Ahora `.side` no se desplaza; solo `nav#side` lo hace por dentro (barra oculta) y logo y base quedan fijos.

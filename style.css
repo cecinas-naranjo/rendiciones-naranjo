@@ -1466,3 +1466,11 @@ details.dpl .dfolio{padding:6px 0}
 @media (min-width:900px){
   .topbar #mclv,.topbar #out{display:none}
 }
+
+/* Menú lateral: el ancho no cambia al abrir grupos (v292) */
+@media (min-width:900px){
+  .side{overflow:hidden}
+  .side nav#side{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none}
+  .side nav#side::-webkit-scrollbar{display:none}
+  .side .sbase{flex:none}
+}
