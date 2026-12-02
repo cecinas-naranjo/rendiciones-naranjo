@@ -1171,3 +1171,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v289 — Menú lateral: logo de 84 px y «Cecinas / Naranjo» en dos líneas grandes (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño: más grande, tipo «Cecinas» arriba y «Naranjo» abajo. Logo a la izquierda (64 px en pantallas ≤760 px de alto), texto de 27 px (22 px) y el nombre de la persona debajo. Reemplaza el apilado vertical de v288.
+
+## v290 — Base del menú lateral: «Cambiar mi clave» y «Salir» (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño: faltaba algo en la base de la barra. `.sbase` fijo al fondo del menú (computador), con línea separadora y los botones `#sbClv` / `#sbOut` (mismas acciones que Clave y Salir de la cabecera, que se mantienen).

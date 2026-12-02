@@ -1451,3 +1451,13 @@ details.dpl .dfolio{padding:6px 0}
   .side .brand.bside img{width:64px;height:64px}
   .side .brand.bside b{font-size:22px}
 }
+
+/* Base del menú lateral v290 */
+@media (min-width:900px){
+  .side nav#side{flex:0 0 auto}
+  .side .sbase{margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.14);display:flex;flex-direction:column;gap:2px}
+  .side .sbase button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;color:#E4D8CF;font-size:15.5px;padding:10px 12px;border-radius:9px;cursor:pointer}
+  .side .sbase button:hover{background:rgba(255,255,255,.08);color:#fff}
+  .side .sbase svg{width:20px;height:20px;flex:none}
+}
+@media (max-width:899px){.side .sbase{display:none}}

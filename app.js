@@ -918,7 +918,8 @@ async function iniciar() {
   if (grupos) {
     app.innerHTML = `<div class="shell">
       <aside class="side"><div class="brand bside"><img src="logo-96.png" alt="" width="84" height="84"><div><b>Cecinas<br>Naranjo</b><small>${esc(S.sess.nombre)}</small></div></div>
-        <nav id="side">${grupos.map(g => `<div class="nvg" data-g="${g[0]}"><button class="sgh" data-gh="${g[0]}" type="button"><span>${g[1]}</span><i aria-hidden="true">›</i></button><div class="sgi">${g[2].map(t => `<button data-t="${t}"><span>${ref(t)[1]}</span></button>`).join('')}</div></div>`).join('')}</nav></aside>
+        <nav id="side">${grupos.map(g => `<div class="nvg" data-g="${g[0]}"><button class="sgh" data-gh="${g[0]}" type="button"><span>${g[1]}</span><i aria-hidden="true">›</i></button><div class="sgi">${g[2].map(t => `<button data-t="${t}"><span>${ref(t)[1]}</span></button>`).join('')}</div></div>`).join('')}</nav>
+        <div class="sbase"><button type="button" id="sbClv">${icon('key')}<span>Cambiar mi clave</span></button><button type="button" id="sbOut">${icon('out')}<span>Salir</span></button></div></aside>
       <div class="col">
         <div class="topbar"><div class="brand mini"><img src="logo-96.png" alt="" width="34" height="34"><b>Naranjo</b></div><div class="sp"></div>${dia}${cuenta}</div>
         <div id="redbar" class="redbar" role="status" hidden></div>
@@ -940,7 +941,7 @@ async function iniciar() {
   }
   $('#refr').onclick = () => actualizarTodo();
   $('#letra').onclick = cambiarLetra; aplicarLetra();
-  $('#out').onclick = () => salir(); $('#mclv').onclick = abrirMiClave; $('#redbar').onclick = () => VENCIDA ? abrirReingreso() : abrirPendientes(); pintarRed();
+  $('#out').onclick = () => salir(); $('#mclv').onclick = abrirMiClave; if ($('#sbOut')) { $('#sbOut').onclick = () => salir(); $('#sbClv').onclick = abrirMiClave; } $('#redbar').onclick = () => VENCIDA ? abrirReingreso() : abrirPendientes(); pintarRed();
   let tFecha = 0;
   const cambiarFecha = f => {       // la fecha y la pantalla cambian juntas: al instante se ve "cargando" y las respuestas del día anterior se descartan
     S.fecha = f; pintarDia();
