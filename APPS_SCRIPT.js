@@ -1333,7 +1333,7 @@ function getAvance(token, fecha) {
   asegurarAdelantos_();
   const vend = vendedores_().filter(v => !CFG.DESTINO_DE_VENDEDOR[v.usuario]), por = {};
   vend.forEach(v => por[v.usuario] = { usuario: v.usuario, nombre: v.nombre, documentos: 0, detallados: 0, pendientes: 0, adelantos: { esperando: 0, aplicado: 0, revisar: 0 }, cobranza: 0, gastos: 0, depositos: 0, ultima: '' });
-  const ult = (o, t) => { if (t && String(t) > o.ultima) o.ultima = String(t); };
+  const ult = (o, t) => { if (!t) return; const x = t instanceof Date ? Utilities.formatDate(t, CFG.TZ, 'yyyy-MM-dd HH:mm:ss') : String(t); if (x > o.ultima) o.ultima = x; };
   byFecha_('DOCUMENTOS', fecha).forEach(d => { const o = por[d.vendedor]; if (!o || /nota de cr/i.test(d.tipo)) return; o.documentos++; if (d.estado === 'DETALLADO') o.detallados++; else o.pendientes++; });
   // solo lo que hizo el propio vendedor cuenta como su actividad (no lo que detalló la oficina por él)
   byFecha_('PAGOS', fecha).forEach(x => { const o = por[x.vendedor]; if (o && x.registrado_por === x.vendedor) ult(o, x.registrado); });

@@ -1097,3 +1097,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v265 — Menú lateral vuelve a café oscuro (solo CSS + sw.js)
 - El blanco de v264 se veía «de hospital»: mismos grupos plegables pero con fondo café, grupo activo en blanco y pantalla activa en cobre.
+
+## v266 — «hace NaN h · 2026» en Avance de vendedores (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
+- Causa: Sheets convierte la hora `registrado` en fecha y `getAvance` la mandaba como texto de Date («Wed Dec 02 2026…»). `ult` ahora la formatea `yyyy-MM-dd HH:mm:ss`; el cliente muestra «Sin actividad» si la hora no tiene ese formato.

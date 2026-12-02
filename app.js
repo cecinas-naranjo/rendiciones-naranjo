@@ -3377,7 +3377,7 @@ async function vResumen(m) {
   api('getAvance', S.sess.token, S.fecha).then(av => {
     const box = $('#avc', m); if (!box || !document.body.contains(m) || !av.vendedores.length) return;
     const ahora = Date.parse(new Date().toLocaleString('sv-SE', { timeZone: 'America/Santiago' }).replace(' ', 'T')), esHoy = S.fecha === hoyCL();
-    const cuando = u => { if (!u) return ['Sin actividad', 'mut']; const min = Math.round((ahora - Date.parse(u.replace(' ', 'T'))) / 60000), hh = u.slice(11, 16);
+    const cuando = u => { if (!u || !/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(String(u))) return ['Sin actividad', 'mut']; const min = Math.round((ahora - Date.parse(u.replace(' ', 'T'))) / 60000), hh = u.slice(11, 16);
       return [(esHoy ? (min < 2 ? 'hace un momento' : min < 60 ? 'hace ' + min + ' min' : 'hace ' + Math.floor(min / 60) + ' h') + ' · ' : '') + hh, esHoy && min > 120 ? 'warn' : 'ok']; };
     const act = av.vendedores.filter(v => v.ultima).length, abierto = (() => { try { return localStorage.getItem('rn_avc') === '1'; } catch (e) { return false; } })();
     box.innerHTML = `<details class="avd" ${abierto ? 'open' : ''}><summary><b>Avance de vendedores</b><span class="muted">${act} de ${av.vendedores.length} con actividad hoy</span></summary>
