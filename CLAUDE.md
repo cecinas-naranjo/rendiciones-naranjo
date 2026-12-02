@@ -1092,5 +1092,8 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 - «Faltan columnas en la hoja (Folio, Fecha, Nombre, Total, Estado)» con el archivo de la encargada (distinto del de ejemplo). `leerCobranzaSuper` ahora normaliza encabezados (sin tildes/puntos) y acepta variantes (N° folio, Razón social/Cliente, Monto total, Fecha emisión, Estado…). Si aún falta algo, el aviso nombra las columnas que faltan y los encabezados encontrados. Con el archivo de ejemplo sigue dando 242 pendientes / $114.047.077.
 
 ## v264 — App más simple para oficina (solo frontend: app.js, style.css, sw.js)
-- Pedido del dueño: «se ve muy pesada». Menú lateral claro (fondo blanco, sin íconos por pantalla) con grupos plegables: `.nvg` > `button.sgh` + `.sgi`; solo el grupo activo parte abierto (`ir` marca `.act`/`.abierto`; lo abierto a mano queda con `data-man`). Cabecera de oficina: solo Actualizar y ⋯ (`#menub`, `#menu` con Tamaño de letra, Cambiar mi clave y Salir).
+- Pedido del dueño: «se ve muy pesada». Menú lateral (v265: vuelve al café oscuro; v264 era blanco y «parecía hospital»; sin íconos por pantalla) con grupos plegables: `.nvg` > `button.sgh` + `.sgi`; solo el grupo activo parte abierto (`ir` marca `.act`/`.abierto`; lo abierto a mano queda con `data-man`). Cabecera de oficina: solo Actualizar y ⋯ (`#menub`, `#menu` con Tamaño de letra, Cambiar mi clave y Salir).
 - Se quitaron o acortaron las frases de ayuda (`lead`/`muted`) de pantallas de oficina: Usuarios, Cheques, Saldos, Efectivo, Por autorizar, Rendiciones cerradas, Informes, Notas de crédito, Caja chica, Pozo, Supermercados, Distribuidores, Importar, Avance de vendedores, Cobranza/Gastos. NO se tocó Inventario, Despacho, Helados, Devoluciones ni nada del vendedor.
+
+## v265 — Menú lateral vuelve a café oscuro (solo CSS + sw.js)
+- El blanco de v264 se veía «de hospital»: mismos grupos plegables pero con fondo café, grupo activo en blanco y pantalla activa en cobre.
