@@ -3705,6 +3705,19 @@ async function vMov(m, tabla) {
         <span class="accx">${botEd(r)}<button class="x" style="min-height:34px;width:34px" data-id="${r.id}" aria-label="Borrar">×</button></span></div>`).join('') : '';
       return;
     }
+    if (tabla === 'COBRANZA') {      // v279: listado de oficina más corto y con totales por forma de pago
+      const nmv = u => ((S.cat.vendedores || []).find(x => x.usuario === u) || {}).nombre || u;
+      const tot = rows.reduce((a, r) => a + r.monto, 0), por = {};
+      rows.forEach(r => { por[r.forma] = (por[r.forma] || 0) + r.monto; });
+      const formaTxt = r => `${esc(FL[r.forma] || r.forma)}${r.banco ? `<small class="sb">${esc(r.banco)}</small>` : ''}`;
+      $('#ml').innerHTML = rows.length ? `<div class="cobk"><span><b>${rows.length}</b> pago${rows.length === 1 ? '' : 's'}</span><span class="grow"></span>${Object.keys(por).map(k => `<span>${esc(FL[k] || k)} <b>${clp(por[k])}</b></span>`).join('')}<span class="tt">Total <b>${clp(tot)}</b></span></div>
+        <div class="tw"><table class="cobt"><thead><tr><th>Cliente</th><th>Folio</th><th class="r">Monto</th><th>Forma de pago</th><th>Vendedor</th><th></th></tr></thead><tbody>
+        ${rows.map(r => `<tr><td class="cl">${esc(r.cliente)}</td><td class="fo">${esc(r.folio)}</td><td class="r">${clp(r.monto)}</td><td>${formaTxt(r)}</td>
+          <td>${esc(nmv(r.vendedor))}${r.por && normBus(r.por) !== normBus(nmv(r.vendedor)) ? `<small class="sb">Registró ${esc(r.por)}</small>` : ''}</td>
+          <td><span class="accx">${botEd(r)}<button class="x" style="min-height:34px;width:34px" data-id="${r.id}" aria-label="Borrar">×</button></span></td></tr>`).join('')}
+        </tbody></table></div>` : '<div class="empty">Sin registros para este día.</div>';
+      return;
+    }
     const cols = campos.map(c => c[0]);
     $('#ml').innerHTML = rows.length ? `<div class="tw"><table><thead><tr>${campos.map(c => `<th class="${c[2] === 'n' ? 'r' : ''}">${c[1]}</th>`).join('')}${conAdj ? '<th>Respaldo</th>' : ''}<th>Registró</th><th></th></tr></thead><tbody>
       ${rows.map(r => `<tr>${cols.map(k => `<td class="${k === 'monto' ? 'r' : ''}">${k === 'monto' ? clp(r[k]) : k === 'forma' ? (FL[r[k]] || esc(r[k])) : esc(r[k])}</td>`).join('')}
