@@ -1087,3 +1087,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v262 — «normTxt is not defined» al subir la planilla de supermercados (solo frontend: app.js, sw.js)
 - `normTxt` era local de `vSaldos` y `leerCobranzaSuper` la usaba. Ahora es global (junto a `normBus`).
+
+## v263 — Planilla de supermercados: lector más tolerante y error que dice qué columnas encontró (solo frontend: app.js, sw.js)
+- «Faltan columnas en la hoja (Folio, Fecha, Nombre, Total, Estado)» con el archivo de la encargada (distinto del de ejemplo). `leerCobranzaSuper` ahora normaliza encabezados (sin tildes/puntos) y acepta variantes (N° folio, Razón social/Cliente, Monto total, Fecha emisión, Estado…). Si aún falta algo, el aviso nombra las columnas que faltan y los encabezados encontrados. Con el archivo de ejemplo sigue dando 242 pendientes / $114.047.077.
