@@ -1150,3 +1150,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v282 — Orden del menú de oficina (solo frontend: app.js, sw.js)
 - Orden de `GRUPOS`: Hoy, Ventas, Créditos, Bodega, Caja, Más.
+
+## v283 — Menú lateral compacto (solo frontend: style.css, sw.js)
+- Pedido del dueño: «mejoremos esto para que se vea más fácil» (captura del menú lateral, que se cortaba con scroll). Botones y títulos de grupo con menos relleno y letra 14,5 px (14 px si la pantalla mide ≤760 px de alto) para que todas las pantallas quepan a la vista. Solo CSS; los rótulos y el orden no cambian.
