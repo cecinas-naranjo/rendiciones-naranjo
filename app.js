@@ -1044,8 +1044,9 @@ function ir(t, silencioso) {
   if (salir && !(window.matchMedia && matchMedia('(min-width:900px)').matches)) { m.classList.add('sale'); setTimeout(arrancar, 60); } else arrancar();
 }
 const progreso = p => { const i = $('#prog'); if (i) i.style.width = Math.round(p * 100) + '%'; };
-const opcVend = (sel, todos) => (todos ? '<option value="">Todos los vendedores</option>' : '') +
-  S.cat.vendedores.concat(String(sel || '').indexOf('DIST:') === 0 && !S.cat.vendedores.some(v => v.usuario === sel) ? [{ usuario: sel, nombre: 'Distribuidor ' + String(sel).slice(5).toLowerCase() }] : [])
+const NO_RUTA = u => /^(SUPERMERCADOS?|SALA|DISTRIBUIDOR|CONSUMO)$/i.test(u) || String(u).indexOf('DIST:') === 0;
+const opcVend = (sel, todos, soloRuta) => (todos ? '<option value="">Todos los vendedores</option>' : '') +
+  S.cat.vendedores.filter(v => !soloRuta || !NO_RUTA(v.usuario)).concat(!soloRuta && String(sel || '').indexOf('DIST:') === 0 && !S.cat.vendedores.some(v => v.usuario === sel) ? [{ usuario: sel, nombre: 'Distribuidor ' + String(sel).slice(5).toLowerCase() }] : [])
     .map(v => `<option value="${esc(v.usuario)}" ${v.usuario === sel ? 'selected' : ''}>${esc(v.nombre)}</option>`).join('');
 
 /* ============ HOY (inicio del vendedor): qué hacer y cómo va el día ============ */
@@ -1404,7 +1405,7 @@ async function vFolios(m) {
   const r = await api('misDocumentos', S.sess.token, S.fecha, S.vend);
   docs = r.docs; estadoDia = r.estadoDia;
   render(m, `<h2>${esV ? 'Mis folios' : 'Detallar ventas'}</h2>${esV ? '' : '<p class="lead">' + fechaLarga(S.fecha) + ' · Puedes detallar los folios de cualquier vendedor; quedará registrado que lo hiciste tú.</p>'}
-    ${esV ? '' : `<div class="row" style="margin-bottom:6px"><select class="in" style="width:auto" id="fv">${opcVend(S.vend, true)}</select></div>`}
+    ${esV ? '' : `<div class="row" style="margin-bottom:6px"><select class="in" style="width:auto" id="fv">${opcVend(S.vend, true, true)}</select></div>`}
     <div class="meter" id="meter"><div class="bar"><i></i></div><b></b></div>
     <div id="adl"></div>
     <div id="acc"></div>
@@ -3470,7 +3471,7 @@ async function vDepositos(m) {
     return { efectivoVentas: ev, efectivoCobranza: ec, gastos: 0, disponible: ev + ec, depositado: dp, saldo: ev + ec - dp }; })();
   const sinMov = !q.efectivoVentas && !q.efectivoCobranza && !q.depositado && !r.depositos.length;
   render(m, `<h2>Depósito</h2>
-    ${esV ? '' : `<div class="row" style="margin-bottom:12px"><select class="in" style="width:auto" id="dv">${opcVend(S.vend)}</select></div>`}
+    ${esV ? '' : `<div class="row" style="margin-bottom:12px"><select class="in" style="width:auto" id="dv">${opcVend(S.vend, false, true)}</select></div>`}
     ${esV ? '<p class="muted" style="margin:-4px 2px 10px">Solo si depositaste efectivo antes de rendir. Si no, no necesitas hacer nada aquí.</p>' : ''}
     <div class="card dsaldo ${esV || q.saldo <= 0 ? 'dsok' : ''}"><small>${esV ? 'Depositado ' + (S.fecha === hoyCL() ? 'hoy' : 'este día') : q.saldo < 0 ? 'Depositaron de más' : q.saldo === 0 && q.depositado ? 'Todo depositado' : 'Sin depositar'}</small><b>${clp(esV ? q.depositado : Math.abs(q.saldo))}</b>
       <div class="dl2"><span>Efectivo del día ${clp(q.disponible)}</span>${esV ? '' : `<span>Depositado ${clp(q.depositado)}</span>`}</div></div>

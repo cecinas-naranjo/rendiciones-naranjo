@@ -1118,3 +1118,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v272 — Cabecera de oficina como antes (solo frontend: app.js, sw.js)
 - Pedido del dueño: le gustaba la cabecera anterior. Vuelven Actualizar, Clave, Aa y Salir como botones a la vista (se quitó el menú ⋯ de oficina). Vendedor y bodeguero mantienen su menú ⋯. Se mantienen los textos de ayuda acortados y Terminales plegado.
+
+## v273 — Detallar ventas y Mis folios: el selector solo lista vendedores de ruta (solo frontend: app.js, sw.js)
+- Pedido del dueño: Supermercados, Distribuidores, Venta en bodega y Consumo no se rinden ni se detallan, así que no salen en el selector «Todos los vendedores» (`opcVend(sel, todos, soloRuta)`, `NO_RUTA`). Otros selectores (Usuarios, cobranza a mano) no cambian.
