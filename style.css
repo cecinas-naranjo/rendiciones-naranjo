@@ -1439,3 +1439,15 @@ details.dpl .dfolio{padding:6px 0}
   .side .brand.bside img{width:56px;height:56px}
   .side .brand.bside b{font-size:18px}
 }
+
+/* Logo del menú lateral, en dos líneas v289 */
+@media (min-width:900px){
+  .side .brand.bside{flex-direction:row;align-items:center;gap:12px;padding:4px 8px 16px}
+  .side .brand.bside img{width:84px;height:84px}
+  .side .brand.bside b{font-size:27px;line-height:1.05;letter-spacing:-.2px}
+  .side .brand.bside small{font-size:14px;margin-top:4px}
+}
+@media (min-width:900px) and (max-height:760px){
+  .side .brand.bside img{width:64px;height:64px}
+  .side .brand.bside b{font-size:22px}
+}

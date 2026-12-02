@@ -1168,3 +1168,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v288 — Logo más grande y «Cecinas Naranjo» en el menú lateral (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño: aprovechar el espacio. `.brand.bside`: logo de 72 px arriba, «Cecinas Naranjo» (21 px) y el nombre de la persona debajo. En pantallas bajas (≤760 px) pasa a una fila con logo de 56 px.
+
+## v289 — Menú lateral: logo de 84 px y «Cecinas / Naranjo» en dos líneas grandes (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño: más grande, tipo «Cecinas» arriba y «Naranjo» abajo. Logo a la izquierda (64 px en pantallas ≤760 px de alto), texto de 27 px (22 px) y el nombre de la persona debajo. Reemplaza el apilado vertical de v288.
