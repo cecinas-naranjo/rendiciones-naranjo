@@ -1121,3 +1121,20 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v273 — Detallar ventas y Mis folios: el selector solo lista vendedores de ruta (solo frontend: app.js, sw.js)
 - Pedido del dueño: Supermercados, Distribuidores, Venta en bodega y Consumo no se rinden ni se detallan, así que no salen en el selector «Todos los vendedores» (`opcVend(sel, todos, soloRuta)`, `NO_RUTA`). Otros selectores (Usuarios, cobranza a mano) no cambian.
+
+## v274 — Créditos de la planilla de control: distribuidores y supermercados van a su módulo (requiere pegar APPS_SCRIPT.js COMPLETO)
+- Pedido del dueño: en la planilla de control de créditos también aparecen distribuidores, y la app debe llevarlos a Distribuidores. Antes `saldosClientes_` solo clasificaba por RUT o razón social exacta; los créditos cargados con el nombre escrito distinto o sin RUT quedaban entre los clientes normales. Ahora `tipoC` además compara por palabras (todas las del nombre de `CLI_TIPO_`, mín. 2, dentro del nombre de la planilla) y por el vendedor de la planilla («DISTRIBUIDOR», «SUPERMERCADO»). Resultado en Saldos clientes (vistas Distribuidores / Supermercados) y en «Cobrar a un cliente». Solo servidor; sintaxis verificada, sin probar en Apps Script real.
+
+## v275 — Inventario: «Cuadratura de stock» (+/−) en Contar y anotar (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
+- Pedido del dueño: el bodeguero necesita sumar o restar para cuadrar el stock (p. ej. las longanizas bajan de peso). Columna nueva «Cuadratura de stock» antes de «Conteo físico» (no en solo-lectura). Acepta negativos (campo de texto, no teclado numérico). Se guarda como INGRESO en INVENTARIO_MOV con `destino = 'CUAD'` y cantidad con signo; `inventarioDia_` devuelve `cuad` y lo suma al «Debería haber»/final; `guardarInventario` acepta `cuad`. «Ver stock» y el Excel lo incluyen en «Entró». Solo sintaxis verificada.
+
+## v276 — Se quitó «Por autorizar» del menú de oficina (solo frontend: app.js, sw.js)
+- Pedido del dueño: los vendedores no hacen descuentos a personas no autorizadas, así que el módulo sobra. Sale de `TABS.SUPERVISOR`/`ADMIN` y del grupo Hoy. `vDescuentos` y las APIs (`resolverDescuento`, `resolverAnulacion`, `descuentosPendientes`) quedan sin tocar, sin acceso desde el menú. Consecuencia: las solicitudes de anulación de folio (v72) ya no tienen pantalla para aprobarse.
+
+## v277 — Se quitó el código de descuentos (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js, CLAUDE.md)
+- Fuera: pantalla `vDescuentos`, formulario «Se aplicó un descuento» del detalle completo, APIs `descuentosPendientes`/`resolverDescuento` y la creación de solicitudes en `guardarDetalle` (el parámetro `descuento` quedó como `_sinUso` para no mover `minimo`). El flujo de descuentos de «Proceso de negocio» (punto 4) ya no existe.
+- Se mantiene la LECTURA de la hoja DESCUENTOS (descuentos aprobados antiguos siguen restando en días pasados) y el tratamiento de anulaciones aprobadas como rebaja (`descAprob`, `nc:true`). Las anulaciones (v72) siguen sin pantalla de aprobación desde v276.
+
+## v278 — Efectivo del día sin caja chica, resumen compacto y aviso de conteo pendiente; Cuadratura visible en Ver stock (solo frontend: app.js, style.css, sw.js)
+- `vEfectivo`: se quitó el campo y el botón de caja chica y la tabla por billete (la caja chica se saca solo desde Caja → Caja chica; si ya hay, una línea chica lo avisa y «A depositar» la descuenta). Resumen en 5 líneas. Aviso ámbar arriba «Falta contar el efectivo de N vendedores» con enlaces que abren a cada uno, y borde ámbar en las tarjetas sin contar.
+- Inventario → «Ver stock»: columna propia «Cuadratura» (antes iba sumada en «Entró»). La columna de v275 en «Contar y anotar» solo la ve quien abre en ese modo (el bodeguero por defecto; oficina debe tocar «Contar y anotar»).

@@ -175,7 +175,7 @@ function enlazarCampoArchivos(id) {
    al instante lo último que se vio y, por detrás, se pide lo nuevo; si cambió, la pantalla se actualiza sola
    (salvo que la persona ya esté escribiendo). Cualquier guardado borra lo guardado para no mostrar datos viejos. */
 const LECTURA = new Set(['getCanal', 'getCajaChica', 'getPozoMonedas', 'listarClientes', 'getAvance', 'listaUsuarios', 'catalogo', 'misDocumentos', 'getDespacho', 'getInventario', 'getSaldosClientes', 'listarTerminales',
-  'getResumen', 'getInspeccion', 'descuentosPendientes', 'efectivoParaDepositar', 'historial', 'listarMov', 'listarDevoluciones', 'getConteoEfectivo', 'porCobrar', 'listarCheques', 'listarUsuariosAdmin', 'getKpis', 'getSugerido', 'listarAdelantos', 'listarAnulaciones', 'anulacionesPendientes']);
+  'getResumen', 'getInspeccion', 'efectivoParaDepositar', 'historial', 'listarMov', 'listarDevoluciones', 'getConteoEfectivo', 'porCobrar', 'listarCheques', 'listarUsuariosAdmin', 'getKpis', 'getSugerido', 'listarAdelantos', 'listarAnulaciones', 'anulacionesPendientes']);
 const MSG = { login: 'Ingresando…', catalogo: 'Preparando la app…', importarDTE: 'Importando ventas de Mi DTE…', importarDetalle: 'Importando detalle de productos…',
   cerrarRendicion: 'Generando el archivo de rendición…', vistaPreviaRendicion: 'Armando el borrador…', informeVentaDiario: 'Armando el reporte de venta diario…', generarPlanillaInventario: 'Armando la planilla de inventario…',
   subirAdjunto: 'Subiendo archivo…', getResumen: 'Calculando la rendición…', getInventario: 'Calculando el inventario…', getSaldosClientes: 'Calculando saldos…',
@@ -642,7 +642,7 @@ function revalidar(fn, args, key) {
 function precargar(tabs) {
   const tok = S.sess && S.sess.token, F = S.fecha, esV = S.sess && S.sess.rol === 'VENDEDOR';
   const q = { folios: ['misDocumentos', [tok, F, S.vend]], inventario: ['getInventario', [tok, F]], resumen: ['getResumen', [tok, F]],
-    saldos: ['getSaldosClientes', [tok]], cheques: ['listarCheques', [tok]], descuentos: ['descuentosPendientes', [tok]], depositos: ['efectivoParaDepositar', [tok, F, esV ? '' : S.vend]],
+    saldos: ['getSaldosClientes', [tok]], cheques: ['listarCheques', [tok]], depositos: ['efectivoParaDepositar', [tok, F, esV ? '' : S.vend]],
     despacho: (S.vend || (S.cat.vendedores[0] || {}).usuario) ? ['getDespacho', [tok, F, S.vend || S.cat.vendedores[0].usuario]] : null,
     devoluciones: ['listarDevoluciones', [tok, F]], efectivo: ['getConteoEfectivo', [tok, F]],
     historial: ['historial', [tok]] };
@@ -682,13 +682,13 @@ const TABS = {
     ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['COBRANZA', 'Cobrar a clientes', 'cash'], ['saldos', 'Saldos de clientes', 'users'], ['cheques', 'Cheques en cartera', 'doc'], ['notascred', 'Notas de crédito', 'undo'],
     ['depositos', 'Depósitos', 'bank'], ['GASTOS', 'Gastos', 'receipt'], ['cajachica', 'Caja chica', 'cash'], ['pozo', 'Pozo de monedas', 'cash'], ['PROVEEDORES', 'Proveedores', 'store'], ['CONSUMO', 'Consumo', 'box'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']]
 };
-TABS.SUPERVISOR = TABS.RENDICION.slice(0, 1).concat([['descuentos', 'Por autorizar', 'percent']], TABS.RENDICION.slice(1));
+TABS.SUPERVISOR = TABS.RENDICION.slice();
 TABS.ADMIN = TABS.SUPERVISOR.concat([['datos', 'Indicadores de gestión', 'chart'], ['usuarios', 'Usuarios', 'users']]);
 
 TABS.STOCK = [['inventario', 'Stock', 'box']];
 TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Saldos de clientes', 'users'], ['cheques', 'Cheques en cartera', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
 // En oficina, las pantallas se agrupan por tarea (barra lateral en computador, barra inferior en el celular)
-const GRUPOS = [['g-hoy', 'Hoy', ['resumen', 'efectivo', 'descuentos'], 'home'], ['g-ventas', 'Ventas', ['importar', 'folios', 'super', 'distrib'], 'upload'],
+const GRUPOS = [['g-hoy', 'Hoy', ['resumen', 'efectivo'], 'home'], ['g-ventas', 'Ventas', ['importar', 'folios', 'super', 'distrib'], 'upload'],
   ['g-bodega', 'Bodega', ['despacho', 'devoluciones', 'inventario', 'helados'], 'box'], ['g-cobro', 'Cobranza', ['COBRANZA', 'saldos', 'cheques', 'notascred'], 'cash'],
   ['g-caja', 'Caja', ['depositos', 'GASTOS', 'cajachica', 'pozo', 'PROVEEDORES', 'CONSUMO'], 'bank'], ['g-mas', 'Más', ['datos', 'informes', 'historial', 'usuarios'], 'dots']];
 const grupoDe = t => GRUPOS.find(g => g[2].indexOf(t) >= 0);
@@ -1020,7 +1020,7 @@ function ir(t, silencioso) {
   let m = main.firstElementChild;          // cada carga tiene su propio contenedor: si llega tarde, no pisa la pantalla nueva
   const nuevo = !silencioso || !m || !m.classList.contains('vm');
   const salir = nuevo && m && m.classList.contains('vm') && m._tab !== t && !m.querySelector('.sk');
-  const v = { hoy: vHoy, folios: vFolios, despacho: vDespacho, resumen: vResumen, importar: vImportar, depositos: vDepositos, inventario: vInventario, saldos: vSaldos, cheques: vCheques, notascred: vNotasCredito, super: m => vCanal(m, 'SUPERMERCADOS'), distrib: m => vCanal(m, 'DISTRIBUIDORES'), cajachica: vCajaChica, pozo: vPozo, usuarios: vUsuarios, datos: vDatos, devoluciones: vDevoluciones, helados: vHelados, efectivo: vEfectivo, historial: vHistorial, informes: vInformes, descuentos: vDescuentos }[t] || vMov;
+  const v = { hoy: vHoy, folios: vFolios, despacho: vDespacho, resumen: vResumen, importar: vImportar, depositos: vDepositos, inventario: vInventario, saldos: vSaldos, cheques: vCheques, notascred: vNotasCredito, super: m => vCanal(m, 'SUPERMERCADOS'), distrib: m => vCanal(m, 'DISTRIBUIDORES'), cajachica: vCajaChica, pozo: vPozo, usuarios: vUsuarios, datos: vDatos, devoluciones: vDevoluciones, helados: vHelados, efectivo: vEfectivo, historial: vHistorial, informes: vInformes }[t] || vMov;
   const arrancar = () => {
     if (id !== S.vistaId) return;           // la persona ya fue a otra parte durante la salida
     if (nuevo) { m = document.createElement('div'); m.className = 'vm'; main.replaceChildren(m); m.innerHTML = skeleton(4); if (!silencioso) window.scrollTo({ top: 0, behavior: 'instant' }); }
@@ -1505,8 +1505,6 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
   const cerrada = estadoDia === 'CERRADA';
   let lineas = d.pagos.length ? d.pagos.map(p => Object.assign({}, p))
     : [{ forma: /cr[ée]dito/i.test(d.condicion_dte) ? 'CREDITO' : 'EFECTIVO', banco: '', monto: d.total }];
-  const dPrev = d.descuentos.find(x => x.estado !== 'RECHAZADO');
-  const desc = { on: !!dPrev, monto: dPrev ? dPrev.monto : '', motivo: dPrev ? dPrev.motivo : '' };
   const conBanco = f => f === 'TRANSFERENCIA' || f === 'DEP_EFECTIVO' || f === 'CHEQUE';
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Folio ${esc(d.folio)}"><div class="grip"></div><div class="body">
@@ -1518,17 +1516,11 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
       <button class="btn ghost sm" data-q="CREDITO">Todo a crédito</button><button class="btn ghost sm" data-q="CHEQUE">Todo cheque</button></div>`}
     <label class="f">Cómo se pagó</label><div id="ls"></div>
     ${cerrada ? '' : '<button class="btn ghost sm" id="add">Agregar otra forma de pago</button>'}
-    <h3>Descuento</h3>
-    <label class="switch"><input type="checkbox" id="don" ${desc.on ? 'checked' : ''} ${cerrada ? 'disabled' : ''}> Se aplicó un descuento</label>
-    <p class="muted" style="margin:4px 0 0">Queda pendiente hasta que lo autorice administración.</p>
-    <div id="dbox" class="grid g2" style="margin-top:10px;${desc.on ? '' : 'display:none'}">
-      <div><label class="f" for="dm">Monto</label><input class="in n" id="dm" inputmode="numeric" value="${desc.monto}"></div>
-      <div><label class="f" for="dmo">Motivo</label><input class="in" id="dmo" value="${esc(desc.motivo)}" placeholder="Ej: producto dañado"></div></div>
     <div id="sal"></div></div>
     <div class="foot"><button class="btn ghost grow" id="cx">${cerrada ? 'Cerrar' : 'Cancelar'}</button>${cerrada ? '' : '<button class="btn cu grow" id="ok">Guardar</button>'}</div></div>`;
   document.body.appendChild(ov); engancharClienteBoleta(ov, d, cerrada);
   const ls = $('#ls', ov);
-  const descMonto = () => desc.on ? soloDigitos(desc.monto) : 0;
+  const descMonto = () => d.descuentos.filter(x => x.estado === 'APROBADO').reduce((a, x) => a + x.monto, 0);   // rebajas ya aprobadas (notas de crédito por anulación)
   function dibujar() {
     ls.innerHTML = lineas.map((l, i) => `<div class="linea" data-i="${i}">
       <select class="in" data-k="forma" aria-label="Forma de pago" ${cerrada ? 'disabled' : ''}>${S.cat.formas.map(f => `<option value="${f}" ${f === l.forma ? 'selected' : ''}>${FL[f]}</option>`).join('')}</select>
@@ -1557,9 +1549,6 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
     lineas = [{ forma: f, banco: '', monto: d.total - descMonto() }]; dibujar(); };
   const add = $('#add', ov); if (add) add.onclick = () => { const dif = saldo();
     lineas.push({ forma: 'TRANSFERENCIA', banco: '', monto: dif > 0 ? dif : 0 }); dibujar(); };
-  $('#don', ov).onchange = e => { desc.on = e.target.checked; $('#dbox', ov).style.display = desc.on ? '' : 'none'; saldo(); };
-  $('#dm', ov).oninput = e => { desc.monto = e.target.value; saldo(); };
-  $('#dmo', ov).oninput = e => { desc.motivo = e.target.value; };
   $('#cx', ov).onclick = () => cerrarHoja(ov);
   ov.onclick = e => { if (e.target === ov) cerrarHoja(ov); };
   const esc_ = e => { if (e.key === 'Escape') { cerrarHoja(ov); document.removeEventListener('keydown', esc_); } };
@@ -1567,14 +1556,13 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
   const ok = $('#ok', ov);
   if (ok) ok.onclick = async () => {
     if (saldo() !== 0) return;
-    if (desc.on && !desc.motivo.trim()) return toast('Escribe el motivo del descuento.', true);
     if (lineas.some(l => (l.forma === 'TRANSFERENCIA' || l.forma === 'DEP_EFECTIVO') && !l.banco)) return toast('Indica a qué banco llegó la transferencia o depósito.', true);
     for (const c of $$('.lch', ls)) { const r = leerCheque(c); if (r.error) return toast(r.error, true); Object.assign(lineas[c.dataset.i], r.datos); }
     ok.disabled = true;
     try {
       const ls = lineas.map(l => Object.assign({ forma: l.forma, banco: l.banco, monto: soloDigitos(l.monto), referencia: l.referencia || '' },
           l.forma === 'CHEQUE' ? { cheque_numero: l.cheque_numero, cheque_fecha: l.cheque_fecha, cheque_titular: l.cheque_titular } : {}));
-      const nuevo = await api('guardarDetalle', S.sess.token, S.fecha, d.folio_key, ls, desc.on ? { monto: soloDigitos(desc.monto), motivo: desc.motivo } : null);
+      const nuevo = await api('guardarDetalle', S.sess.token, S.fecha, d.folio_key, ls, null);
       toast(nuevo._pendiente ? 'Folio ' + d.folio + ' guardado en el teléfono (sin conexión)' : 'Folio ' + d.folio + ' guardado'); cerrarHoja(ov); alGuardar(nuevo._pendiente ? docLocal(d, ls) : nuevo);
     } catch (e) { ok.disabled = false; }
   };
@@ -1636,7 +1624,7 @@ function abrirDetalle(d, estadoDia, alGuardar, siguiente, ovPrevio) {
       <button type="button" class="btn cu" id="chOk" style="width:100%;margin-top:10px">Guardar cheque</button></div>
     <div id="bz" hidden><div class="pregunta" id="bzT">¿A qué banco llegó?</div>
       <div class="bancos">${S.cat.bancos.map(b => `<button type="button" data-b="${esc(b)}" class="${b === ((d.pagos[0] || {}).banco || bancoPref) ? 'sug' : ''}">${esc(b)}</button>`).join('')}</div></div>
-    <button type="button" class="link" id="mix">Pagó de dos formas, abonó una parte, hubo descuento o nota de crédito</button>
+    <button type="button" class="link" id="mix">Pagó de dos formas, abonó una parte o hubo nota de crédito</button>
     </div><div class="foot"><span class="muted grow" id="qd"></span><button class="btn ghost" id="cx">Cerrar</button></div></div>`;
   if (!ovPrevio) document.body.appendChild(ov); engancharClienteBoleta(ov, d, cerrada);
   const quedan = siguiente ? siguiente.cuantos() : 0;
@@ -2273,12 +2261,12 @@ async function vInventario(m) {
   const est = {};
   inv.filas.forEach(f => {
     const desp = {}; Object.keys(f.otras).forEach(k => { const d = (f.otras[k] || 0) - ((f.otrasManual || {})[k] || 0); if (Math.abs(d) > 1e-9) desp[k] = d; });
-    est[f.codigo] = { f, ingreso: f.ingreso || '', ingreso2: f.ingreso2 || '', otras: Object.assign({}, f.otrasManual || {}), desp, conteo: f.conteo === null ? '' : f.conteo,
+    est[f.codigo] = { f, ingreso: f.ingreso || '', ingreso2: f.ingreso2 || '', cuad: f.cuad || '', otras: Object.assign({}, f.otrasManual || {}), desp, conteo: f.conteo === null ? '' : f.conteo,
       inicial: f.inicial, inicialEditable: !f.conHistoria || f.inicialManual, cambio: false };
   });
   const calc = e => {
     const f = e.f, ini = e.inicialEditable ? dec(e.inicial) : f.inicial;
-    const t = ini - sum(f.salVend) - sum(e.desp) - sum(e.otras) + dec(e.ingreso) + dec(e.ingreso2) + sum(f.retVend);
+    const t = ini - sum(f.salVend) - sum(e.desp) - sum(e.otras) + dec(e.ingreso) + dec(e.ingreso2) + dec(e.cuad) + sum(f.retVend);
     const final = e.conteo === '' ? t : dec(e.conteo);
     return { t, final, ajuste: e.conteo === '' ? 0 : final - t };
   };
@@ -2308,7 +2296,7 @@ async function vInventario(m) {
     $('#invh').textContent = contar ? 'Lo de los vendedores llega solo desde Despacho. Aquí anota lo que entra de fábrica, lo que sale a otros lados y lo que cuentas.' : 'Cuánto había al empezar el día, qué se movió y cuánto queda de cada producto.';
     if (LEE_INV()) { $('#invm').hidden = true; S.invM = 'ver'; }
     if (S.sess.rol === 'STOCK') { $('#invf').hidden = true; S.invF = 'todos'; }
-    const conMov = f => { const e = est[f.codigo]; return e.cambio || sum(f.salVend) + sum(f.retVend) + sum(e.desp) + sum(e.otras) > 0 || dec(e.ingreso) > 0 || dec(e.ingreso2) > 0 || e.conteo !== ''; };
+    const conMov = f => { const e = est[f.codigo]; return e.cambio || sum(f.salVend) + sum(f.retVend) + sum(e.desp) + sum(e.otras) > 0 || dec(e.ingreso) > 0 || dec(e.ingreso2) > 0 || dec(e.cuad) !== 0 || e.conteo !== ''; };
     const conDif = f => { const c = calc(est[f.codigo]); return (est[f.codigo].conteo !== '' && Math.abs(c.ajuste) > 0.001) || c.final < -0.001; };
     const todos = S.secInv === 'TODOS';
     const filtrar = sec => inv.filas.filter(f => f.seccion === sec && (!q || String(f.nombre).toLowerCase().indexOf(q) >= 0) && (!mov || conMov(f)) && (!dife || conDif(f)));
@@ -2323,7 +2311,7 @@ async function vInventario(m) {
       const nOtras = Object.keys(e.otras).filter(k => e.otras[k]).length;
       if (!contar) {
         const est2 = c.final < -0.001 ? '<span class="chip difc">negativo</span>' : e.conteo !== '' && Math.abs(c.ajuste) > 0.001 ? `<span class="chip difc">conteo ${c.ajuste > 0 ? '+' : '−'}${fq(Math.abs(c.ajuste))}</span>` : '';
-        return `<tr data-c="${esc(f.codigo)}" class="${c.final < -0.001 ? 'neg' : ''}">${nom}<td data-col="Empezó">${fq(e.inicialEditable ? dec(e.inicial) : f.inicial)}</td><td data-col="Entró">${dec(e.ingreso) + dec(e.ingreso2) ? fq(dec(e.ingreso) + dec(e.ingreso2)) : '—'}</td>
+        return `<tr data-c="${esc(f.codigo)}" class="${c.final < -0.001 ? 'neg' : ''}">${nom}<td data-col="Empezó">${fq(e.inicialEditable ? dec(e.inicial) : f.inicial)}</td><td data-col="Entró">${dec(e.ingreso) + dec(e.ingreso2) ? fq(dec(e.ingreso) + dec(e.ingreso2)) : '—'}</td><td data-col="Cuadratura">${dec(e.cuad) ? (dec(e.cuad) > 0 ? '+' : '−') + fq(Math.abs(dec(e.cuad))) : '—'}</td>
           <td data-col="${cam ? 'Salió' : 'Salió (vendedores)'}">${cam ? fq(otr) : sal ? fq(sal) : '—'}</td>${cam ? '' : `<td data-col="Volvió">${ret ? fq(ret) : '—'}</td><td data-col="Otras salidas">${otr ? fq(otr) : '—'}</td>`}
           <td class="q" data-col="Quedan">${fq(c.final)}</td><td data-col="Estado">${est2}</td></tr>`;
       }
@@ -2334,12 +2322,13 @@ async function vInventario(m) {
         <td data-col="Entrada de fábrica">${ip('ingreso2', '0', e.ingreso2)}</td>
         ${cam ? '' : `<td data-col="Laminados">${ip('o:LAMINADO', '0', e.otras.LAMINADO || '')}</td><td data-col="Reproceso">${ip('o:REPROCESO', '0', e.otras.REPROCESO || '')}</td>`}
         ${cam ? `<td data-col="Sale a fábrica">${ip('o:FABRICA', '0', e.otras.FABRICA || '')}</td><td data-col="Sale a vendedores">${ip('o:VENDEDORES', '0', e.otras.VENDEDORES || '')}</td>` : ''}
+        <td data-col="Cuadratura de stock"><input class="in n" data-k="cuad" inputmode="text" autocomplete="off" placeholder="± 0" value="${e.cuad}"></td>
         <td data-col="Conteo físico">${ip('conteo', '—', e.conteo)}</td><td class="df" data-col="Diferencia">${difH(e, c, fq)}</td>
         ${cam ? '' : `<td class="lk" data-col=""><button type="button" class="ghostlink" data-otras="1">${nOtras ? `Otras salidas ${fq(sum(e.otras))} ›` : 'Otras salidas ›'}</button></td>`}</tr>`;
     };
     const cabF = () => contar
-      ? `<tr><th>Producto</th><th>Empezó</th><th>Debería haber</th><th>${cam ? 'Entra producto' : 'Entra de fábrica'}</th><th>Entrada de fábrica</th>${cam ? '' : '<th>Laminados</th><th>Reproceso</th>'}${cam ? '<th>Sale a fábrica</th><th>Sale a vendedores</th>' : ''}<th>Conteo físico</th><th>Diferencia</th>${cam ? '' : '<th></th>'}</tr>`
-      : `<tr><th>Producto</th><th>Empezó</th><th>Entró</th><th>Salió${cam ? '' : ' (vendedores)'}</th>${cam ? '' : '<th>Volvió</th><th>Otras salidas</th>'}<th>Quedan</th><th>Estado</th></tr>`;
+      ? `<tr><th>Producto</th><th>Empezó</th><th>Debería haber</th><th>${cam ? 'Entra producto' : 'Entra de fábrica'}</th><th>Entrada de fábrica</th>${cam ? '' : '<th>Laminados</th><th>Reproceso</th>'}${cam ? '<th>Sale a fábrica</th><th>Sale a vendedores</th>' : ''}<th>Cuadratura de stock</th><th>Conteo físico</th><th>Diferencia</th>${cam ? '' : '<th></th>'}</tr>`
+      : `<tr><th>Producto</th><th>Empezó</th><th>Entró</th><th>Cuadratura</th><th>Salió${cam ? '' : ' (vendedores)'}</th>${cam ? '' : '<th>Volvió</th><th>Otras salidas</th>'}<th>Quedan</th><th>Estado</th></tr>`;
     const tabla = sec => { cam = sec === 'CAMARA'; const fs = filtrar(sec); return fs.length ? `<div class="invt"><table>${cabF()}${fs.map(fila).join('')}</table></div>` : ''; };
     const secs = todos ? inv.secciones.map(x => x.id) : [S.secInv];
     const html = secs.map(sec => { const h = tabla(sec); if (!h) return ''; return (todos ? `<h3 class="invsec">${esc(nombreSec(sec))} <span class="muted">· ${filtrar(sec).length} productos</span></h3>` : '') + h; }).join('');
@@ -2401,7 +2390,7 @@ async function vInventario(m) {
     try {
       const nuevo = await api('guardarInventario', S.sess.token, S.fecha, cambiados.map(e => {
         const o = {}; Object.keys(e.otras).forEach(k => { if (e.otras[k] !== '' && dec(e.otras[k])) o[k] = dec(e.otras[k]); });
-        const r = { codigo: e.f.codigo, ingreso: e.ingreso === '' ? '' : dec(e.ingreso), ingreso2: e.ingreso2 === '' ? '' : dec(e.ingreso2), otras: o, conteo: e.conteo === '' ? '' : dec(e.conteo) };
+        const r = { codigo: e.f.codigo, ingreso: e.ingreso === '' ? '' : dec(e.ingreso), ingreso2: e.ingreso2 === '' ? '' : dec(e.ingreso2), cuad: e.cuad === '' ? '' : dec(e.cuad), otras: o, conteo: e.conteo === '' ? '' : dec(e.conteo) };
         if (e.inicialEditable && String(e.inicial) !== String(e.f.inicial)) r.inicial = dec(e.inicial);
         return r; }));
       toast('Inventario guardado');
@@ -3272,6 +3261,7 @@ async function vEfectivo(m) {
   if (!r.vendedores.length) return render(m, `<h2>Efectivo del día</h2><div class="empty"><b>Sin movimientos este día</b>Parte importando los informes de Mi DTE.</div>`);
   const n = el => soloDigitos(el.value);
   render(m, `<h2>Efectivo del día</h2><p class="lead">Cuenta billetes y monedas de cada vendedor.</p>
+    <div id="efpend" class="efpend" hidden></div>
     ${r.vendedores.map((v, i) => `<div class="card efv" data-u="${esc(v.usuario)}" data-esp="${v.esperado}" style="margin-bottom:10px">
       <button type="button" class="efh" aria-expanded="false"><span class="grow"><b>${esc(v.nombre)}</b><small>Debe entregar ${clp(v.esperado)}</small></span><span data-hdf></span><i class="dcar" aria-hidden="true"></i></button>
       <div class="efb" hidden>
@@ -3280,17 +3270,14 @@ async function vEfectivo(m) {
         ${v.monedasOtras ? `<label><span>Monedas (conteo anterior)</span><b class="sub2" data-mo="${v.monedasOtras}">${clp(v.monedasOtras)}</b></label>` : ''}</div>
       <div class="row efr"><span class="muted">Billetes <b data-bt></b> · contado <b data-ct></b></span><span class="grow"></span><span data-df></span></div>
       </div></div>`).join('')}
-    <div class="card" id="efs" style="border:1.5px solid var(--ink)">
-      <dl class="efd"><dt>Efectivo que debían entregar</dt><dd id="s_esp"></dd>
+    <div class="card" id="efs" style="border:1.5px solid var(--ink);padding:10px 14px">
+      <dl class="efd"><dt>Debían entregar</dt><dd id="s_esp"></dd>
         <dt>Billetes contados</dt><dd id="s_bil"></dd>
-        <dt>Monedas (van al pozo de monedas)</dt><dd id="s_mon"></dd>
-        <dt>Diferencia (contado − esperado)</dt><dd id="s_dif"></dd></dl>
-      <div class="row" style="margin:10px 0;gap:10px;flex-wrap:wrap;align-items:flex-end"><div style="min-width:180px"><label class="f" for="cc">Caja chica sacada de este día</label><input class="in n" id="cc" inputmode="numeric" value="${r.cajaChica || ''}" placeholder="0" disabled></div>
-        ${S.sess.rol === 'GERENCIA' ? '' : '<button class="btn ghost" id="ccSacar" type="button">Sacar caja chica de este día</button>'}</div>
-      
-      <table class="t efb2" aria-label="Billetes a depositar"><thead><tr><th>Billete</th><th class="m">Contados</th><th class="m">Caja chica</th><th class="m">A depositar</th></tr></thead><tbody id="s_tb"></tbody></table>
-      <div class="dbox" style="margin-top:6px"><span>Efectivo a depositar</span><b id="s_dep"></b><small>Billetes contados − caja chica, por tipo de billete</small></div>
-      ${cerrada ? '<p class="muted">El día está cerrado: solo ADMIN puede reabrirlo para cambiar el conteo.</p>' : '<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn cu" id="efg">Guardar conteo</button></div>'}</div>`);
+        <dt>Monedas (al pozo de monedas)</dt><dd id="s_mon"></dd>
+        <dt>Diferencia</dt><dd id="s_dif"></dd>
+        <dt><b>Efectivo a depositar</b></dt><dd id="s_dep"></dd></dl>
+      <small class="muted" id="s_ccn"></small>
+      ${cerrada ? '<p class="muted">El día está cerrado: solo ADMIN puede reabrirlo para cambiar el conteo.</p>' : '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn cu" id="efg">Guardar conteo</button></div>'}</div>`);
   const filas = $$('.efv', m);
   function calc() {
     let esp = 0, bil = 0, mon = 0; const por = {}; BILLETES.forEach(b => por[b] = 0);
@@ -3301,14 +3288,15 @@ async function vEfectivo(m) {
       $('[data-bt]', f).textContent = clp(b); $('[data-ct]', f).textContent = clp(b + mo);
       $('[data-hdf]', f).innerHTML = b + mo === 0 ? '<span class="chip">Por contar</span>' : dif === 0 ? '<span class="chip ok">Cuadra</span>' : `<span class="chip ${dif < 0 ? 'bad' : 'warn'}">${dif < 0 ? 'Falta ' : 'Sobra '}${clp(Math.abs(dif))}</span>`;
       $('[data-df]', f).innerHTML = b + mo === 0 ? '' : dif === 0 ? '<span class="chip ok">Cuadra</span>' : `<span class="chip ${dif < 0 ? 'bad' : 'warn'}">${dif < 0 ? 'Falta ' : 'Sobra '}${clp(Math.abs(dif))}</span>`;
+      f.classList.toggle('cont', b + mo > 0); f.classList.toggle('por', b + mo === 0 && e > 0);
       esp += e; bil += b; mon += mo;
     });
-    const cc = n($('#cc')), dif = bil + mon - esp;
+    const cc = r.cajaChica || 0, dif = bil + mon - esp;
     $('#s_esp').textContent = clp(esp); $('#s_bil').textContent = clp(bil); $('#s_mon').textContent = clp(mon);
-    const ccb = r.cajaChicaBil || {}, ccSin = Math.max(0, (r.cajaChica || 0) - BILLETES.reduce((a, b) => a + (ccb[b] || 0) * b, 0));
-    $('#s_tb').innerHTML = BILLETES.map(b => { const c = Math.round(por[b] / b), k = ccb[b] || 0, d = c - k;
-        return `<tr><td>${clp(b)}</td><td class="m">${c} <span class="muted">(${clp(por[b])})</span></td><td class="m">${k ? '− ' + k + ' <span class="muted">(' + clp(k * b) + ')</span>' : '—'}</td><td class="m"><b>${d} <span class="muted">(${clp(d * b)})</span></b>${d < 0 ? ' <span class="chip bad">sobran en caja chica</span>' : ''}</td></tr>`; }).join('')
-      + (ccSin ? `<tr><td colspan="3">Caja chica anotada sin detalle de billetes</td><td class="m">− ${clp(ccSin)}</td></tr>` : '');
+    $('#s_ccn').textContent = cc ? 'Ya se descontó ' + clp(cc) + ' de caja chica (se saca desde Caja → Caja chica).' : '';
+    const faltan = filas.filter(f => !f.classList.contains('cont'));
+    const pb = $('#efpend');
+    if (pb) { pb.hidden = !faltan.length; pb.innerHTML = faltan.length ? '<b>Falta contar el efectivo de ' + faltan.length + ' ' + (faltan.length === 1 ? 'vendedor' : 'vendedores') + ':</b> ' + faltan.map(f => `<button type="button" class="ghostlink" data-ir="${esc(f.dataset.u)}">${esc($('b', f).textContent)}</button>`).join(' · ') : ''; }
     $('#s_dif').innerHTML = bil + mon === 0 ? '—' : dif === 0 ? '<span class="chip ok">Cuadra</span>' : `<span class="chip ${dif < 0 ? 'bad' : 'warn'}">${dif < 0 ? 'Faltan ' : 'Sobran '}${clp(Math.abs(dif))}</span>`;
     $('#s_dep').textContent = clp(bil - cc);
     return { esp, bil, mon, cc };
@@ -3320,10 +3308,10 @@ async function vEfectivo(m) {
     if (f) { f.scrollIntoView({ block: 'nearest' }); const i = $('[data-b]', f); if (i && !cerrada && !i.value) setTimeout(() => i.focus({ preventScroll: true }), 50); }
   };
   m.addEventListener('click', e => {
+    const ir0 = e.target.closest('[data-ir]'); if (ir0) { const f = filas.find(x => x.dataset.u === ir0.dataset.ir); if (f) abrirEf(f); return; }
     const h = e.target.closest('.efh'); if (h) { const f = h.closest('.efv'); abrirEf(f.classList.contains('abierto') ? null : f); }
   });
   calc();
-  if ($('#ccSacar')) $('#ccSacar').onclick = () => { if (S.tocado) return toast('Primero guarda el conteo: la caja chica se saca de los billetes guardados.', true); sacarCajaChica(S.fecha, async () => { olvidarCache(true); purgarListas(); S.tocado = false; ir('efectivo', true); }); };
   if ($('#efg')) $('#efg').onclick = async () => {
     const mal = $$('[data-b],[data-m]', m).find(i => n(i) % Number(i.dataset.b || i.dataset.m));
     if (mal) { toast('Revisa los montos: cada uno debe ser múltiplo de su billete o moneda'); mal.focus(); return; }
@@ -3424,32 +3412,6 @@ async function vResumen(m) {
         <span class="grow">Rendición cerrada y guardada en Resumen Rendición.</span><a class="btn cu sm" href="${esc(res.url)}" target="_blank" rel="noopener">Abrir archivo</a></div>`; })();
     } catch (e) { cl.disabled = false; }
   };
-}
-
-/* ============ DESCUENTOS ============ */
-async function vDescuentos(m) {
-  const ds = await api('descuentosPendientes', S.sess.token);
-  let an = []; try { an = await api('anulacionesPendientes', S.sess.token); } catch (e) {}
-  const card = d => `<div class="card" style="margin-bottom:10px"><div class="row">
-      <div class="grow"><b>${esc(d.cliente)}</b><div class="muted">${esc(d.folio_key)} · ${esc(d.vendedor)} · ${esc(d.fecha)}</div><div style="margin-top:4px">${esc(d.motivo)}</div></div>
-      <div class="big" style="font-size:24px">${clp(d.monto)}</div></div>
-      <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost sm" data-no="${d.id}">Rechazar</button><button class="btn cu sm" data-si="${d.id}">Autorizar</button></div></div>`;
-  const cardAn = a => `<div class="card" style="margin-bottom:10px"><div class="row">
-      <div class="grow"><b>${esc(a.tipo)} ${esc(a.folio)}</b> · ${a.modo === 'COMPLETO' ? 'anulación completa' : 'por partes'}<div class="muted">${esc(a.cliente || 'Aún no llega de Mi DTE')} · ${esc(a.vendedorNombre || a.vendedor)} · ${esc(a.fecha)}${a.existe ? ' · folio de ' + clp(a.totalDoc) : ''}</div>
-        ${a.lineas.length ? `<div style="margin-top:4px">${a.lineas.map(l => `${esc(l.producto)}: ${nk(l.cantidad)} ${l.unidad === 'UN' ? 'un' : 'kg'} · ${clp(l.monto)}`).join('<br>')}</div>` : ''}
-        <div style="margin-top:4px">${esc(a.motivo)}${a.reemplazo ? ' · lo reemplaza el folio ' + esc(a.reemplazo) : ''} · <b>${a.vuelve ? 'el producto volvió a la bodega' : 'el producto no volvió'}</b></div></div>
-      <div class="big" style="font-size:24px">${clp(a.monto)}</div></div>
-      <label class="f" style="margin:10px 0 0">N° de la nota de crédito en Mi DTE (opcional, evita contarla dos veces)<input class="in n" data-nc="${esc(a.id)}" inputmode="numeric" autocomplete="off"></label>
-      <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost sm" data-ano="${esc(a.id)}">Rechazar</button><button class="btn cu sm" data-asi="${esc(a.id)}">Aprobar</button></div></div>`;
-  render(m, `<h2>Por autorizar</h2>`
-    + (an.length ? `<h3 style="margin:14px 0 6px">Anulaciones y notas de crédito (${an.length})</h3>` + an.map(cardAn).join('') : '')
-    + (ds.length ? `<h3 style="margin:14px 0 6px">Descuentos (${ds.length})</h3>` + ds.map(card).join('') : '')
-    + (!ds.length && !an.length ? '<div class="empty"><b>Nada pendiente</b>No hay descuentos ni anulaciones esperando autorización.</div>' : ''));
-  m.onclick = async e => { const si = e.target.dataset.si, no = e.target.dataset.no, asi = e.target.dataset.asi, ano = e.target.dataset.ano;
-    if (asi || ano) { const id = asi || ano, nc = $('[data-nc="' + id + '"]', m); e.target.disabled = true;
-      try { await api('resolverAnulacion', S.sess.token, id, !!asi, nc ? nc.value : '', ''); toast(asi ? 'Anulación aprobada' : 'Anulación rechazada'); olvidarCache(false); ir('descuentos'); } finally { e.target.disabled = false; } return; }
-    if (!si && !no) return;
-    await api('resolverDescuento', S.sess.token, si || no, !!si); toast(si ? 'Descuento autorizado' : 'Descuento rechazado'); ir('descuentos'); };
 }
 
 /* ============ DEPÓSITOS DE EFECTIVO ============ */

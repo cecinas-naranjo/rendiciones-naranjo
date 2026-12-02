@@ -306,7 +306,7 @@ function setup() {
 // Funciones que la app puede llamar. Cualquier otra se rechaza.
 const API = {
   listarPrecios, guardarPrecios, getAvance, batch, ping, login, cambiarClaveInicial, cambiarMiClave, listarUsuariosAdmin, guardarUsuario, restablecerClave, logout, catalogo, getDespacho, saveDespacho, importarDTE, asignarVendedor,
-  misDocumentos, guardarDetalle, guardarDetalleVarios, guardarVarios, reasignarSinVendedor, getCanal, importarDetalle, listarTerminales, asignarTerminal, descuentosPendientes, resolverDescuento, listarMov, guardarMov,
+  misDocumentos, guardarDetalle, guardarDetalleVarios, guardarVarios, reasignarSinVendedor, getCanal, importarDetalle, listarTerminales, asignarTerminal, listarMov, guardarMov,
   aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, marcarNotaEmitida, cargarSuperCreditos, getSuperCreditos, listarBoletasSinCliente, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, fijarPlantillaInforme, plantillaInforme, reabrirRendicion, historial, getKpis, getSugerido,
 };
 
@@ -347,7 +347,7 @@ function registrarOp_(op, fn) {
 function ping() { return true; }
 
 // Consultas que no modifican datos: se pueden pedir juntas (batch) y usan la caché por día.
-const LECTURAS_ = { ping: 1, getCanal: 1, getCajaChica: 1, getPozoMonedas: 1, listarClientes: 1, getAvance: 1, listarAdelantos: 1, listarAnulaciones: 1, anulacionesPendientes: 1, catalogo: 1, getDespacho: 1, misDocumentos: 1, listarTerminales: 1, descuentosPendientes: 1, listarMov: 1, listarDevoluciones: 1, listarCheques: 1, getConteoEfectivo: 1, porCobrar: 1, getInventario: 1,
+const LECTURAS_ = { ping: 1, getCanal: 1, getCajaChica: 1, getPozoMonedas: 1, listarClientes: 1, getAvance: 1, listarAdelantos: 1, listarAnulaciones: 1, anulacionesPendientes: 1, catalogo: 1, getDespacho: 1, misDocumentos: 1, listarTerminales: 1, listarMov: 1, listarDevoluciones: 1, listarCheques: 1, getConteoEfectivo: 1, porCobrar: 1, getInventario: 1,
   getSaldosClientes: 1, efectivoParaDepositar: 1, getResumen: 1, getInspeccion: 1, historial: 1, getKpis: 1, getSugerido: 1, batch: 1 };
 
 /** Varias consultas en una sola petición: [[fn, args], …] → [{ok, data} | {ok:false, error}, …]. Comparten las lecturas de la planilla. */
@@ -1748,7 +1748,7 @@ function misDocumentos(token, fecha, vendedor) {
 }
 
 /** pagos: [{forma, banco, monto, referencia}] — reemplaza el detalle anterior del folio */
-function guardarDetalle(token, fecha, folio_key, pagos, descuento, minimo) {
+function guardarDetalle(token, fecha, folio_key, pagos, _sinUso, minimo) {
   const u = auth_(token);
   assertAbierta_(fecha);
   return withLock_(() => {
@@ -1761,11 +1761,10 @@ function guardarDetalle(token, fecha, folio_key, pagos, descuento, minimo) {
       return p.forma === 'CHEQUE' ? Object.assign({}, p, datosCheque_(p)) : p;
     });
     const suma = limpios.reduce((a, p) => a + num_(p.monto), 0);
-    const descMonto = descuento ? num_(descuento.monto) : 0;
     const prevDesc = read_('DESCUENTOS').filter(x => x.folio_key === folio_key);
     const aprobado = prevDesc.find(x => x.estado === 'APROBADO');
     const ncAprob = ncAprobDe_(d.fecha)[folio_key] || 0;      // anulaciones aprobadas (nota de crédito parcial o completa)
-    const descVigente = (descMonto || (aprobado ? num_(aprobado.monto) : 0)) + ncAprob;
+    const descVigente = (aprobado ? num_(aprobado.monto) : 0) + ncAprob;     // rebajas ya aprobadas (descuentos antiguos y anulaciones)
     if (Math.round(suma + descVigente) !== Math.round(num_(d.total)))
       throw new Error('La suma (' + (suma + descVigente) + ') no cuadra con el total del documento (' + num_(d.total) + ').');
 
@@ -1774,12 +1773,6 @@ function guardarDetalle(token, fecha, folio_key, pagos, descuento, minimo) {
       banco: p.banco || '', monto: num_(p.monto), referencia: p.referencia || '', registrado_por: u.usuario, registrado: now_(),
       cheque_numero: p.cheque_numero || '', cheque_fecha: p.cheque_fecha || '', cheque_titular: p.cheque_titular || '' })));
 
-    // Descuentos: se reemplaza la solicitud pendiente; uno ya autorizado por el mismo monto se mantiene
-    deleteRows_('DESCUENTOS', read_('DESCUENTOS').filter(x => x.folio_key === folio_key && x.estado === 'PENDIENTE').map(x => x._row));
-    if (descMonto > 0 && !(aprobado && num_(aprobado.monto) === descMonto)) {
-      append_('DESCUENTOS', [{ id: uid_(), folio_key, fecha: d.fecha, vendedor: d.vendedor, cliente: d.cliente,
-        monto: descMonto, motivo: descuento.motivo || '', estado: 'PENDIENTE', solicitado_por: u.usuario, autorizado_por: '', resuelto: '' }]);
-    }
     d.estado = 'DETALLADO'; updateRow_('DOCUMENTOS', d._row, d);
     if (minimo) return { folio_key, estado: 'DETALLADO' };      // el detalle rápido ya muestra el resultado: no se vuelve a leer todo el día
     return docsDelDia_(d.fecha, d.vendedor).find(x => x.folio_key === folio_key);
@@ -1869,31 +1862,6 @@ function guardarVarios(token, fecha, items) {
       rng.setValues(vals); limpiarCache_('DOCUMENTOS');
     }
     return { guardados: ok.length, saltados: saltados.length, docs: docsDelDia_(fecha, u.rol === 'VENDEDOR' ? u.usuario : '') };
-  });
-}
-
-/* ============================ DESCUENTOS (AUTORIZACIÓN) ============================ */
-
-function descuentosPendientes(token) {
-  auth_(token, ROLES_AUTORIZAN);
-  return read_('DESCUENTOS').filter(x => x.estado === 'PENDIENTE').map(x => {
-    delete x._row; x.monto = num_(x.monto); return x;
-  });
-}
-
-function resolverDescuento(token, id, aprobar) {
-  const u = auth_(token, ROLES_AUTORIZAN);
-  return withLock_(() => {
-    const x = read_('DESCUENTOS').find(r => r.id === id);
-    if (!x) throw new Error('Descuento no encontrado');
-    assertAbierta_(x.fecha);
-    x.estado = aprobar ? 'APROBADO' : 'RECHAZADO'; x.autorizado_por = u.usuario; x.resuelto = now_();
-    updateRow_('DESCUENTOS', x._row, x);
-    if (!aprobar) { // el folio vuelve a quedar pendiente para que el vendedor corrija
-      const d = read_('DOCUMENTOS').find(r => r.folio_key === x.folio_key);
-      if (d) { d.estado = 'PENDIENTE'; updateRow_('DOCUMENTOS', d._row, d); }
-    }
-    return true;
   });
 }
 
@@ -2208,11 +2176,11 @@ function inventarioDia_(fecha) {
   const desp = read_('DESPACHO').filter(d => d.fecha <= fecha);
   // por producto → por fecha
   const dia = {};
-  const D = (c, f) => { const k = c + '|' + f; return dia[k] = dia[k] || { saldo: null, ingreso: 0, ingreso2: 0, salVend: {}, retVend: {}, otras: {}, otrasMan: {}, conteo: null }; };
+  const D = (c, f) => { const k = c + '|' + f; return dia[k] = dia[k] || { saldo: null, ingreso: 0, ingreso2: 0, cuad: 0, salVend: {}, retVend: {}, otras: {}, otrasMan: {}, conteo: null }; };
   const fechas = {};
   movs.forEach(m => { const c = codeKey_(m.codigo), x = D(c, m.fecha), q = num_(m.cantidad); fechas[m.fecha] = 1;
     if (m.tipo === 'SALDO_INICIAL') x.saldo = q;
-    else if (m.tipo === 'INGRESO') { if (String(m.destino) === 'FAB2') x.ingreso2 += q; else x.ingreso += q; }
+    else if (m.tipo === 'INGRESO') { if (String(m.destino) === 'FAB2') x.ingreso2 += q; else if (String(m.destino) === 'CUAD') x.cuad += q; else x.ingreso += q; }
     else if (m.tipo === 'SALIDA') { x.otras[m.destino] = (x.otras[m.destino] || 0) + q; x.otrasMan[m.destino] = (x.otrasMan[m.destino] || 0) + q; }
     else if (m.tipo === 'CONTEO') x.conteo = q; });
   const pm = {}; prods.forEach(p => pm[p.codigo] = p);
@@ -2228,7 +2196,7 @@ function inventarioDia_(fecha) {
   const orden = Object.keys(fechas).filter(f => f < fecha).sort();
   const sum = o => Object.keys(o).reduce((a, k) => a + o[k], 0);
   const cierre = x => { // devuelve [teórico, final] de un día dado su inicial
-    return ini => { const t = ini - sum(x.salVend) - sum(x.otras) + x.ingreso + x.ingreso2 + sum(x.retVend); return [t, x.conteo !== null ? x.conteo : t]; };
+    return ini => { const t = ini - sum(x.salVend) - sum(x.otras) + x.ingreso + x.ingreso2 + x.cuad + sum(x.retVend); return [t, x.conteo !== null ? x.conteo : t]; };
   };
   const filas = prods.map(p => {
     let stock = 0, conHistoria = false;
@@ -2240,7 +2208,7 @@ function inventarioDia_(fecha) {
     const inicial = x.saldo !== null ? x.saldo : stock;
     const [teorico, final] = cierre(x)(inicial);
     return Object.assign({}, p, { inicial: r3_(inicial), inicialManual: x.saldo !== null, conHistoria: conHistoria || x.saldo !== null,
-      salVend: x.salVend, retVend: x.retVend, otras: x.otras, otrasManual: x.otrasMan, ingreso: r3_(x.ingreso), ingreso2: r3_(x.ingreso2), conteo: x.conteo,
+      salVend: x.salVend, retVend: x.retVend, otras: x.otras, otrasManual: x.otrasMan, ingreso: r3_(x.ingreso), ingreso2: r3_(x.ingreso2), cuad: r3_(x.cuad), conteo: x.conteo,
       teorico: r3_(teorico), final: r3_(final), ajuste: x.conteo !== null ? r3_(x.conteo - teorico) : 0 });
   });
   return { fecha, vendedores: colVend.map(u => ({ usuario: u, nombre: (vend.find(v => v.usuario === u) || {}).nombre || u })),
@@ -2281,6 +2249,7 @@ function guardarInventario(token, fecha, filas) {
       }
       add(c, 'INGRESO', '', f.ingreso);
       add(c, 'INGRESO', 'FAB2', f.ingreso2);
+      add(c, 'INGRESO', 'CUAD', f.cuad);       // v275: cuadratura de stock (+/−)
       Object.keys(f.otras || {}).forEach(d => add(c, 'SALIDA', normTxt_(d), f.otras[d]));
       add(c, 'CONTEO', '', f.conteo);
     });
@@ -2411,7 +2380,7 @@ function escribirHojaInventario_(sh, inv, enlaces) {
       const n = g.length + 1;
       const row = [f.nombre, f.inicialManual ? f.inicial : (refInicial_(enlaces, sec, f.nombre) || f.inicial)]
         .concat(vend.map(v => v0(f.salVend[v.usuario])), destinos.map(dd => v0(f.otras[dd])),
-          ['=SUM(' + L(Ly.cSal0) + n + ':' + L(Ly.cSal1) + n + ')', '=B' + n + '-' + L(Ly.cTot) + n, v0(r3_(f.ingreso + (f.ingreso2 || 0)))],
+          ['=SUM(' + L(Ly.cSal0) + n + ':' + L(Ly.cSal1) + n + ')', '=B' + n + '-' + L(Ly.cTot) + n, v0(r3_(f.ingreso + (f.ingreso2 || 0) + (f.cuad || 0)))],
           vend.map(v => v0(f.retVend[v.usuario])), ['=SUM(' + L(Ly.cRet0) + n + ':' + L(Ly.cRet1) + n + ')'],
           hayAjuste ? [f.conteo !== null && f.conteo !== undefined ? f.ajuste : ''] : [],
           ['=' + L(Ly.cDif) + n + '+' + L(Ly.cIng) + n + '+' + L(Ly.cTotR) + n + (hayAjuste ? '+' + L(Ly.cAj) + n : '')]);
@@ -2434,7 +2403,7 @@ function escribirHojaInventario_(sh, inv, enlaces) {
   const hc = fila(camH); ops.push([hc, 1, 1, camH.length, x => x.setFontWeight('bold').setHorizontalAlignment('center').setWrap(true)]);
   inv.filas.filter(f => f.seccion === 'CAMARA').forEach(f => {
     const n = g.length + 1, sf = f.otras.FABRICA || 0, sv = f.otras.VENDEDORES || 0;
-    fila([f.nombre, f.inicialManual ? f.inicial : (refInicial_(enlaces, 'CAMARA', f.nombre) || f.inicial), v0(sf), v0(sv), v0(r3_(f.ingreso + (f.ingreso2 || 0)))].concat(hayAjuste ? [f.conteo !== null && f.conteo !== undefined ? f.ajuste : ''] : [],
+    fila([f.nombre, f.inicialManual ? f.inicial : (refInicial_(enlaces, 'CAMARA', f.nombre) || f.inicial), v0(sf), v0(sv), v0(r3_(f.ingreso + (f.ingreso2 || 0) + (f.cuad || 0)))].concat(hayAjuste ? [f.conteo !== null && f.conteo !== undefined ? f.ajuste : ''] : [],
       ['=B' + n + '-C' + n + '-D' + n + '+E' + n + (hayAjuste ? '+F' + n : '')]));
     ops.push([n, 2, 1, 1, x => x.setFontWeight('bold').setFontColor(rojo)]);
     ops.push([n, camH.length, 1, 1, x => x.setFontWeight('bold').setFontColor(rojo)]);
@@ -2581,7 +2550,18 @@ function saldosClientes_() {
       ultimoPago: c.ultimoPago || '', facturas: c.facturas.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))) };
   }).sort((a, b) => b.deuda - a.deuda);
   // v192: los supermercados van aparte (crédito de supermercados): no entran en `clientes` ni en el total
-  const tipoC = c => { const e = tipoCliente_({ rut: c.rut, cliente: c.cliente }); return e ? e[0] : ''; };
+  // v274: los créditos de la planilla de control traen el nombre como lo escribe la encargada y a veces sin RUT, así que además del RUT y la
+  // razón social exacta se compara por palabras (todas las del nombre de la lista dentro del de la planilla, mín. 2) y por el vendedor que
+  // trae la planilla («DISTRIBUIDOR», «SUPERMERCADO»).
+  const listaTok = Object.keys(CLI_TIPO_).map(k => ({ t: CLI_TIPO_[k][0], w: normTxt_(CLI_TIPO_[k][1]).split(' ').filter(x => x.length > 2) })).filter(x => x.w.length >= 2);
+  const tipoC = c => {
+    const e = tipoCliente_({ rut: c.rut, cliente: c.cliente }); if (e) return e[0];
+    const ws = normTxt_(c.cliente).split(' ').filter(Boolean);
+    const f = listaTok.find(x => x.w.every(w => ws.indexOf(w) >= 0) || (ws.length >= 2 && ws.every(w => x.w.indexOf(w) >= 0)));
+    if (f) return f.t;
+    const vs = (c.vendedores || []).map(normTxt_).join(' ');
+    return /\bSUPERMERCADOS?\b/.test(vs) ? 'S' : /\bDISTRIBUIDOR(ES|A)?\b/.test(vs) ? 'D' : '';
+  };
   const sup = lista.filter(c => tipoC(c) === 'S').map(c => Object.assign(c, { supermercado: true }));
   const dist = lista.filter(c => tipoC(c) === 'D').map(c => Object.assign(c, { distribuidor: true })), resto = lista.filter(c => tipoC(c) !== 'S' && tipoC(c) !== 'D');
   return { hoy, clientes: resto, total: resto.reduce((a, c) => a + Math.max(0, c.deuda), 0), sinRut: resto.filter(c => !c.rut && c.deuda > 0).length,

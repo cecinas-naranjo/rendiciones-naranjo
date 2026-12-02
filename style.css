@@ -1375,3 +1375,8 @@ details.dpl .dfolio{padding:6px 0}
 /* v269 — Menú lateral original restaurado; la cabecera conserva el menú ⋯ */
 .topbar{position:relative}
 .topbar .menu{top:calc(100% - 2px);right:14px}
+
+/* Efectivo del día v278 */
+.efpend{background:#fff4e0;border:1.5px solid #e0a030;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:16px}
+.efpend .ghostlink{font-size:16px;font-weight:700;text-decoration:underline}
+.efv.por{border-color:#e0a030;border-left:5px solid #e0a030}
