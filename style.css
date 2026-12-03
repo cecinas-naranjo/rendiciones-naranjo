@@ -1484,3 +1484,11 @@ details.dpl .dfolio{padding:6px 0}
 .alert.avz>summary::after{content:'▾';color:var(--mut)}
 .alert.avz[open]>summary::after{transform:rotate(180deg)}
 .alert.avz>ul{margin:0 0 10px}
+
+/* Íconos de los grupos del menú lateral (v295) */
+@media (min-width:900px){
+  .side nav button.sgh{justify-content:flex-start;gap:12px}
+  .side nav button.sgh .gic{display:inline-flex;font-style:normal;flex:none}
+  .side nav button.sgh .gic svg{width:21px;height:21px;opacity:.9}
+  .side nav button.sgh span{flex:1;text-align:left}
+}

@@ -1186,3 +1186,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v294 — Orden del menú: Bodega después de Caja; «Más» pasa a «Informes» (solo frontend: app.js, sw.js)
 - Orden de `GRUPOS`: Hoy, Ventas, Créditos, Caja, Bodega, Informes. Solo rótulos y orden (el id `g-mas` no cambia). Reemplaza el orden de v282.
+
+## v295 — Íconos en los grupos del menú lateral (solo frontend: app.js, style.css, sw.js)
+- Cada título de grupo lleva su ícono (`ICO_GRUPO`: Hoy casa, Ventas boleta, Créditos billete, Caja banco, Bodega caja, Informes gráfico). Las pantallas de dentro siguen sin ícono. Solo sintaxis verificada.
