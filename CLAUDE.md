@@ -1211,3 +1211,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v302 — Folios anotados de la víspera se ven el día de rendir (requiere pegar APPS_SCRIPT.js COMPLETO; sw.js sube de versión)
 - Caso: un vendedor que rinde con el día anterior anotó folios el martes y el miércoles no los veía (`listarAdelantos` y `getAvance` filtraban por la fecha exacta). `enDiaAdel_(a, fecha)` suma los de la víspera cuando `ventanaRA_(fecha).trae` incluye al vendedor. El martes siguen viéndose. Solo sintaxis verificada.
+
+## v303 — Corregir o quitar un folio anotado que ya se aplicó (requiere pegar APPS_SCRIPT.js COMPLETO; sw.js sube de versión)
+- Caso: se corrigió el N° de un folio anotado que ya estaba APLICADO y salía «Ese folio ya quedó detallado». `deshacerAdelanto_(a)`: borra los PAGOS que creó el adelanto (mismo folio y `registrado_por` = vendedor) y deja el documento PENDIENTE (si el día está cerrado, error); no toca nada si el folio ya estaba detallado antes (nota «ya estaba detallado»). `editarAdelanto` y `borrarAdelanto` lo llaman en vez de rechazar; luego editar recruza. Solo sintaxis verificada.

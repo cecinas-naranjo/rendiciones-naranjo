@@ -1394,6 +1394,15 @@ function asignarClienteDoc(token, folio_key, cliente, rut) {
   });
 }
 /** v222: corrige un folio anotado (tipo, N°, monto o pagos) mientras no esté APLICADO. Conserva id, fecha y vendedor; vuelve a cruzar con Mi DTE. */
+/** v303: deshace un adelanto APLICADO (borra los pagos que creó y deja el folio por detallar) para poder corregirlo o quitarlo. */
+function deshacerAdelanto_(a) {
+  if (a.estado !== 'APLICADO' || /ya estaba detallado/i.test(String(a.nota || ''))) return;
+  const { docs, porFolio } = indiceDocs_(); const d = docDeAdelanto_(a, docs, porFolio);
+  if (!d) return;
+  assertAbierta_(d.fecha);
+  deleteRows_('PAGOS', read_('PAGOS').filter(x => x.folio_key === d.folio_key && x.registrado_por === a.vendedor).map(x => x._row));
+  d.estado = 'PENDIENTE'; escribirCols_('DOCUMENTOS', [d], ['estado']);
+}
 function editarAdelanto(token, id, tipo, folio, monto, pagos, cliente, rut) {
   const u = auth_(token);
   return withLock_(() => {
@@ -1401,7 +1410,7 @@ function editarAdelanto(token, id, tipo, folio, monto, pagos, cliente, rut) {
     const a = read_('ADELANTOS').find(x => x.id === String(id));
     if (!a) throw new Error('No se encontró el folio anotado.');
     if (u.rol === 'VENDEDOR' && a.vendedor !== u.usuario) throw new Error('Este folio no es tuyo.');
-    if (a.estado === 'APLICADO') throw new Error('Ese folio ya quedó detallado; corrígelo desde Mis folios.');
+    deshacerAdelanto_(a);
     const p = validarAdelanto_(u, a.fecha, tipo, folio, monto, pagos, a.vendedor, cliente, rut);
     if (read_('ADELANTOS').some(x => x.id !== a.id && x.folio_key === p.key)) throw new Error('Ese folio ya está anotado.');
     const reg = Object.assign({}, a, { tipo: p.t, folio: p.f, folio_key: p.key, monto: p.m, forma: formaAdel_(p.ls).forma, banco: formaAdel_(p.ls).banco,
@@ -1419,7 +1428,7 @@ function borrarAdelanto(token, id) {
     const a = read_('ADELANTOS').find(x => x.id === String(id));
     if (!a) return true;
     if (u.rol === 'VENDEDOR' && a.vendedor !== u.usuario) throw new Error('Este folio no es tuyo.');
-    if (a.estado === 'APLICADO') throw new Error('Ese folio ya quedó detallado; corrígelo desde Mis folios.');
+    deshacerAdelanto_(a);
     deleteRows_('ADELANTOS', [a._row]); return true;
   });
 }
