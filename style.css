@@ -1492,3 +1492,16 @@ details.dpl .dfolio{padding:6px 0}
   .side nav button.sgh .gic svg{width:21px;height:21px;opacity:.9}
   .side nav button.sgh span{flex:1;text-align:left}
 }
+
+/* Logo y nombre más grandes en el menú lateral (v296) */
+@media (min-width:900px){
+  .side .brand.bside{gap:14px;padding:6px 8px 20px}
+  .side .brand.bside img{width:112px;height:112px}
+  .side .brand.bside b{font-size:36px;line-height:1.02}
+  .side .brand.bside small{font-size:16px;margin-top:6px}
+}
+@media (min-width:900px) and (max-height:760px){
+  .side .brand.bside img{width:84px;height:84px}
+  .side .brand.bside b{font-size:28px}
+  .side .brand.bside small{font-size:14px}
+}

@@ -1189,3 +1189,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v295 — Íconos en los grupos del menú lateral (solo frontend: app.js, style.css, sw.js)
 - Cada título de grupo lleva su ícono (`ICO_GRUPO`: Hoy casa, Ventas boleta, Créditos billete, Caja banco, Bodega caja, Informes gráfico). Las pantallas de dentro siguen sin ícono. Solo sintaxis verificada.
+
+## v296 — Logo y nombre más grandes en el menú lateral (solo CSS + sw.js)
+- Pedido del dueño: «eso más grande». Computador: logo 112 px y «Cecinas / Naranjo» a 36 px; en pantallas bajas (≤760 px) 84 px y 28 px. Reemplaza los tamaños de v289.
