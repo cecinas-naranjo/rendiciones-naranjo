@@ -1217,3 +1217,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v304 — Folio anotado: máximo 5 números (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
 - Los folios tienen hasta 5 dígitos; un dígito de más impedía vincular con Mi DTE. El campo «N° de folio» de Anotar un folio tiene `maxlength=5` y `validarAdelanto_` rechaza más de 5 («El folio tiene como máximo 5 números…»). Aplica a anotar y editar. Solo sintaxis verificada.
+
+## v305 — Folios anotados: los pasos ①②③ quedan plegados (solo frontend: app.js, sw.js)
+- Pedido del dueño: la línea chica «① Anotado · ② Llegó/Aún no llega · ③ Detallado/Pendiente» confundía. En `abrirAnotados` va dentro de un `details` cerrado con el enlace «Ver pasos»; el estado y la nota de cada folio siguen a la vista. Solo sintaxis verificada.
