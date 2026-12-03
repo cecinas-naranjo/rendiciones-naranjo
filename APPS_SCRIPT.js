@@ -3602,6 +3602,16 @@ function efectivoCobDist_(fecha) {
     const e = tipoCliente_({ rut: c.rut || rutFolio[String(c.folio || '').replace(/\D/g, '')] || '', cliente: c.cliente });
     return a + (e && e[0] === 'D' ? Math.round(num_(c.monto)) : 0); }, 0);
 }
+/** v310: alerta si el efectivo cobrado a distribuidores no está contado con billetes (o no cuadra). */
+function alertaConteoDist_(fecha) {
+  const esp = efectivoCobDist_(fecha); if (esp <= 0) return [];
+  const x = byFecha_('CONTEO_EFECTIVO', fecha).filter(c => c.vendedor === DIST_COB)[0];
+  const money = n => '$' + Math.abs(n).toLocaleString('es-CL');
+  if (!x) return [DIST_COB_NOMBRE + ': falta detallar el conteo de billetes (' + money(esp) + ')'];
+  let tot = Math.round(num_(x.monedas)); BILLETES.forEach(b => tot += b * Math.round(num_(x['b' + b])));
+  const d = tot - esp;
+  return d ? [DIST_COB_NOMBRE + ': efectivo ' + (d < 0 ? 'FALTA' : 'SOBRA') + ' ' + money(d)] : [];
+}
 function getConteoEfectivo(token, fecha) {
   auth_(token, ['RENDICION','SUPERVISOR']);
   const r = resumen_(fecha);
@@ -3728,6 +3738,7 @@ function resumen_(fecha) {
       .concat(porVendedor.filter(t => t.depositoExceso).map(t => t.vendedor + ': depositó $' + t.depositoExceso.toLocaleString('es-CL') + ' más que el efectivo del día'))
       .concat(porVendedor.filter(t => t.efectivoContado !== null && t.efectivoDif).map(t => t.vendedor + ': efectivo ' + (t.efectivoDif < 0 ? 'FALTA' : 'SOBRA') + ' $' + Math.abs(t.efectivoDif).toLocaleString('es-CL')))
       .concat(porVendedor.filter(t => t.efectivoContado === null && !t.pendientes && t.efectivoEntregar > 0).map(t => t.vendedor + ': falta contar el efectivo'))
+      .concat(fecha ? alertaConteoDist_(fecha) : [])
       .concat(porVendedor.filter(t => t.devSinCliente).map(t => t.vendedor + ': ' + t.devSinCliente + ' devolución(es) sin cliente asignado'))
       .concat(porVendedor.filter(t => t.sinRetorno).map(t => t.vendedor + ': falta registrar retorno de ' + t.sinRetorno + ' producto(s)'))
       .concat(porVendedor.filter(t => t.kilos.alerta).map(t => t.vendedor + ': ' + Math.abs(t.kilos.diferencia).toFixed(2).replace('.', ',') + ' kg ($' + Math.abs(t.kilos.diferenciaPesos).toLocaleString('es-CL') + ') ' +
