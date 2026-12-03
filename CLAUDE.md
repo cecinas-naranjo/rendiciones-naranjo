@@ -1223,3 +1223,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v306 — Folios anotados: separación clara hacia Cobranza/Gastos/Depósitos (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño: el salto de los folios a la cobranza era brusco. Ahora, bajo los folios, un separador «Además registró hoy» (línea y rótulo chico) y cada sección (`.anxs`, título `.anxh`) va en su propia caja de fondo suave. Solo sintaxis verificada.
+
+## v307 — Chuleta duplicada en kilos (de verdad) (requiere pegar APPS_SCRIPT.js COMPLETO; sw.js sube de versión)
+- v298 no alcanzó: el alias v147 buscaba el producto «CHULETA AHUMADA» solo por `nombre`, pero en PRODUCTOS se llama «CHULETA VETADA» y «CHULETA AHUMADA» está solo en `nombre_inv`; el alias nunca calzaba y salían dos filas (salida $0 y facturado −$85.166). `aliasProductos_` ahora indexa por `nombre` y `nombre_inv` (manda el que tiene sección de inventario). Solo sintaxis verificada.
