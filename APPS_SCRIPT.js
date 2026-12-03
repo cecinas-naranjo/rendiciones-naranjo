@@ -554,7 +554,8 @@ let ALIAS_ = null;
 /** nombre en Mi DTE (normalizado) -> {codigo, nombre} del producto de la app (CFG.ALIAS_PRODUCTOS). Una vez por petición. */
 function aliasProductos_() {
   if (ALIAS_) return ALIAS_;
-  ALIAS_ = {}; const pp = {}; read_('PRODUCTOS').forEach(p => { if (!pp[claveInv_(p.nombre)] || String(p.codigo).charAt(0) !== '?' ) pp[claveInv_(p.nombre)] = p; });
+  ALIAS_ = {}; const pp = {}; const pesoAl = p => (p.seccion && p.seccion !== 'CAMARA' ? 2 : 0) + (String(p.codigo).charAt(0) !== '?' ? 1 : 0);   // v298: manda el producto que usa Despacho/inventario (tiene sección), luego el de código real
+  read_('PRODUCTOS').forEach(p => { const k = claveInv_(p.nombre); if (!pp[k] || pesoAl(p) > pesoAl(pp[k])) pp[k] = p; });
   (CFG.ALIAS_PRODUCTOS || []).forEach(([dte, app]) => { const p = pp[claveInv_(app)]; if (p) ALIAS_[claveInv_(dte)] = { codigo: codeKey_(p.codigo), nombre: p.nombre }; });
   return ALIAS_;
 }

@@ -1195,3 +1195,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v297 — Menú lateral con transiciones (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño: animación fluida al pasar por las categorías. Los grupos se abren con alto animado (`.sgi` grid 0fr→1fr con `.sgw` interior, 260 ms) y fundido de las pantallas; hover suave de color en títulos y pantallas, ícono del grupo en cobre claro al pasar/abrir, barra cobre que aparece con fundido en la pantalla activa. Solo color/opacidad/alto (regla v83); `prefers-reduced-motion` sin transición de alto.
+
+## v298 — Chuleta aparecía dos veces en la diferencia de kilos (requiere pegar APPS_SCRIPT.js COMPLETO; sw.js sube de versión)
+- Caso (captura de kilos de un vendedor): «CHULETA AHUMADA» salía una vez con salida y $0 y otra con lo facturado y sin salida (−$47.895). El alias v147 (`aliasProductos_`) elegía entre productos de igual nombre el de código real aunque no fuera el que usa Despacho. Ahora prefiere el que tiene sección de inventario (no cámara) y luego el de código real.
+- Pendiente de confirmar con el dueño: «LONGANIZA LARGA» sale facturada 44,98 kg sin salida anotada (−$280.707) mientras LONGANIZA cuadra; ver si la bodega anota la larga bajo «Longaniza» o si el Informe de ventas trae las líneas duplicadas. Solo sintaxis verificada.
