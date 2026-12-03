@@ -1262,6 +1262,7 @@ function validarAdelanto_(u, fecha, tipo, folio, monto, pagos, vendedor, vend2, 
   assertAbierta_(fecha);
   const t = /bol/i.test(String(tipo)) ? 'Boleta Electrónica' : 'Factura Electrónica', f = String(folio || '').replace(/\D/g, '').replace(/^0+/, '');
   if (!f) throw new Error('Escribe el número de folio.');
+  if (f.length > 5) throw new Error('El folio tiene como máximo 5 números. Revisa que no sobre un dígito.');
   const m = Number(String(monto == null ? '' : monto).replace(/\D/g, '')) || 0; if (!(m > 0)) throw new Error('Escribe el monto del folio.');
   const ls = (pagos || []).map(p => {
     if (FORMAS_ADELANTO_.indexOf(p.forma) < 0) throw new Error('Forma de pago no válida: ' + p.forma);

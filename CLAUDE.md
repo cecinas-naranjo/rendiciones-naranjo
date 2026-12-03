@@ -1214,3 +1214,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v303 — Corregir o quitar un folio anotado que ya se aplicó (requiere pegar APPS_SCRIPT.js COMPLETO; sw.js sube de versión)
 - Caso: se corrigió el N° de un folio anotado que ya estaba APLICADO y salía «Ese folio ya quedó detallado». `deshacerAdelanto_(a)`: borra los PAGOS que creó el adelanto (mismo folio y `registrado_por` = vendedor) y deja el documento PENDIENTE (si el día está cerrado, error); no toca nada si el folio ya estaba detallado antes (nota «ya estaba detallado»). `editarAdelanto` y `borrarAdelanto` lo llaman en vez de rechazar; luego editar recruza. Solo sintaxis verificada.
+
+## v304 — Folio anotado: máximo 5 números (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
+- Los folios tienen hasta 5 dígitos; un dígito de más impedía vincular con Mi DTE. El campo «N° de folio» de Anotar un folio tiene `maxlength=5` y `validarAdelanto_` rechaza más de 5 («El folio tiene como máximo 5 números…»). Aplica a anotar y editar. Solo sintaxis verificada.

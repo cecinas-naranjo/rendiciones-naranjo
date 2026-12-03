@@ -1150,7 +1150,7 @@ function abrirAdelanto(vend, alCerrar, edit) {
     <div class="adp" id="adp1"><div class="adh"><i>1</i>¿Qué documento emitiste?</div>
       <div class="adt" id="adT"><button type="button" data-t="Boleta">${ICO_AD.Boleta}<span>Boleta</span></button><button type="button" data-t="Factura">${ICO_AD.Factura}<span>Factura</span></button></div></div>
     <div class="adp" id="adp2"><div class="adh"><i>2</i>Número y monto</div>
-      <div class="grid g2"><label class="f" style="margin:0">N° de folio<input class="in n" id="adF" inputmode="numeric" autocomplete="off" placeholder="Ej: 57443"></label>
+      <div class="grid g2"><label class="f" style="margin:0">N° de folio<input class="in n" id="adF" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="Ej: 57443"></label>
         <label class="f" style="margin:0">Monto total $<input class="in n" id="adM" inputmode="numeric" autocomplete="off" placeholder="Total del documento"></label></div>
       <div id="adCl" hidden style="margin-top:8px"><button type="button" class="adnc" id="adClB">+ Indicar a quién corresponde la boleta</button><div id="adClN" class="muted" style="margin-top:4px"></div></div>
       <button type="button" class="adnc" id="adNcB">+ Lleva nota de crédito</button>
