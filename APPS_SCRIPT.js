@@ -1792,7 +1792,7 @@ function guardarDetalle(token, fecha, folio_key, pagos, _sinUso, minimo) {
 
     d.estado = 'DETALLADO'; updateRow_('DOCUMENTOS', d._row, d);
     if (minimo) return { folio_key, estado: 'DETALLADO' };      // el detalle rápido ya muestra el resultado: no se vuelve a leer todo el día
-    return docsDelDia_(d.fecha, d.vendedor).find(x => x.folio_key === folio_key);
+    return docsDelDia_(d.fecha, d.vendedor).find(x => x.folio_key === folio_key) || { folio_key, estado: 'DETALLADO' };   // v311: si el documento no sale en la lista del día (p. ej. cliente que no se rinde) igual se confirma el guardado
   });
 }
 

@@ -1235,3 +1235,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v310 — Alerta de conteo de efectivo de distribuidores (requiere pegar APPS_SCRIPT.js COMPLETO; sw.js sube de versión)
 - Pedido del dueño: alerta si falta detallar el conteo de efectivo. `alertaConteoDist_(fecha)` (en `resumen_`, sale en «Antes de cerrar»): si hay cobranza en efectivo de distribuidores (v309) y no hay conteo de billetes → «falta detallar el conteo de billetes ($X)»; si hay conteo y no cuadra → FALTA/SOBRA. La alerta de vendedores («falta contar el efectivo») ya existía. Solo sintaxis verificada.
+
+## v311 — «"undefined" is not valid JSON» al guardar un folio (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js, CLAUDE.md)
+- Caso: factura de DON CHITO SPA (nota de crédito + crédito) en «Detallar ventas». `guardarDetalle` devolvía `docsDelDia_(...).find(...)`, que da `undefined` si el documento no aparece en la lista del día (p. ej. cliente que no se rinde: distribuidor/supermercado, `noRend_`); el cliente hacía `copia(undefined)` → JSON.parse(undefined). El pago SÍ se guardaba. Ahora el servidor devuelve `{folio_key, estado:'DETALLADO'}` en ese caso y `copia` tolera `undefined`. Pendiente: confirmar por qué ese folio no sale en la lista del día (posible clasificación de Don Chito). Solo sintaxis verificada.

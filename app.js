@@ -274,7 +274,7 @@ function pedir(fn, args, key, extra) {                    // si ya se está pidi
     .finally(() => EN_CURSO.delete(key));
   EN_CURSO.set(key, p); return p;
 }
-const copia = d => JSON.parse(JSON.stringify(d));
+const copia = d => d === undefined ? d : JSON.parse(JSON.stringify(d));   // v311: undefined no es JSON
 /** Pide varias consultas en UNA sola llamada al servidor y deja cada respuesta en la caché. Devuelve cuántas se guardaron. */
 async function pedirLote(items) {
   items = items.filter(x => LECTURA.has(x[0]));
