@@ -1199,3 +1199,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 ## v298 — Chuleta aparecía dos veces en la diferencia de kilos (requiere pegar APPS_SCRIPT.js COMPLETO; sw.js sube de versión)
 - Caso (captura de kilos de un vendedor): «CHULETA AHUMADA» salía una vez con salida y $0 y otra con lo facturado y sin salida (−$47.895). El alias v147 (`aliasProductos_`) elegía entre productos de igual nombre el de código real aunque no fuera el que usa Despacho. Ahora prefiere el que tiene sección de inventario (no cámara) y luego el de código real.
 - Pendiente de confirmar con el dueño: «LONGANIZA LARGA» sale facturada 44,98 kg sin salida anotada (−$280.707) mientras LONGANIZA cuadra; ver si la bodega anota la larga bajo «Longaniza» o si el Informe de ventas trae las líneas duplicadas. Solo sintaxis verificada.
+
+## v299 — «Longaniza» se muestra como «Longaniza corta» (requiere pegar APPS_SCRIPT.js COMPLETO y subir sw.js, CLAUDE.md)
+- `CFG.RENOMBRAR` suma `'LONGANIZA': 'LONGANIZA CORTA'` (Despacho, Inventario, editor) y `kilosDe_` muestra `nombreVis_(producto)` en la diferencia de kilos. Nombres internos sin cambio. LONGANIZA LARGA no se afecta (compara clave exacta). Solo sintaxis verificada.

@@ -45,7 +45,7 @@ const CFG = {
     ['Congelados y verduras', ['CHOCLO M.V', 'ARVEJA M.V', 'PRIMAVERA M.V', 'POROTO VERDE M.V', 'SOFRITO M.V', 'CHOCLO TROZITO', 'EMPANADA QUESO 16X600', 'EMPANADA PINO 16X600', 'EMPANADA QUESO CAMARON', 'SOPAIPILLA 20X12', 'SOPAIPILLA 20X48', 'PASTA CHOCLO 15X1', 'EMPANADA QUESO 3X3']],
     ['Quesos y otros', ['PAPAS FRITAS', 'GAUDA LAM. RIG. 24X500G HUILCO', 'QUESO CREMA TONADITA CHEDDAR 200GR', 'MANTEQUILLA TONADITA 125GR 24X1', 'UNTABLE TONADITA', 'QUESO CREMA TONADITA 100GR 20X1', 'MANTEQUILLA TONADITA 250GR 12X1']]
   ],
-  RENOMBRAR: { 'CHULETA AHUMADA': 'CHULETA' },
+  RENOMBRAR: { 'CHULETA AHUMADA': 'CHULETA', 'LONGANIZA': 'LONGANIZA CORTA' },
   // v167: cortes de carne que deben salir en «Cárnicos» (en la hoja PRODUCTOS algunos quedaron en Productos propios o Congelados). Nombre del inventario.
   CARNICOS: ['TRUTRO ENTERO POLLO', 'TAPABARRIGA', 'CHULETA AHUMADA', 'CAZUELA', 'COSTILLAR', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', 'FILETILLO DE POLLO', 'PECHUGA DE POLLO', 'CARNE MOLIDA 10', 'CARNE MOLIDA 5', 'MECHADA CAMPESTRE', 'MECHADA CERDO BBQ'],
   UNIDADES: {
@@ -3531,7 +3531,7 @@ function kilosDe_(v, desp, detV, unidad, precios, anul) {
   (anul || []).filter(x => x.vendedor === v).forEach(x => { it(x.codigo, x.producto).facturado -= x.kg; });     // kilos de folios anulados (aprobados): no se vendieron
   const r2 = n => Math.round(n * 100) / 100, L = Object.keys(m).map(c => m[c]);
   const detalle = L.map(o => { const dif = o.salida - o.retorno - o.facturado, pr = precios[v + '|' + o.codigo] || precios[o.codigo] || 0;
-    return { codigo: o.codigo, producto: o.producto, salida: r2(o.salida), retorno: r2(o.retorno), facturado: r2(o.facturado), diferencia: r2(dif), precio: Math.round(pr), monto: Math.round(dif * pr) }; });
+    return { codigo: o.codigo, producto: nombreVis_(o.producto), salida: r2(o.salida), retorno: r2(o.retorno), facturado: r2(o.facturado), diferencia: r2(dif), precio: Math.round(pr), monto: Math.round(dif * pr) }; });
   const salida = L.reduce((a, o) => a + o.salida, 0), retorno = L.reduce((a, o) => a + o.retorno, 0), fact = L.reduce((a, o) => a + o.facturado, 0);
   return { salida: r2(salida), retorno: r2(retorno), vendido: r2(salida - retorno), facturado: r2(fact), diferencia: r2(salida - retorno - fact),
     diferenciaPesos: detalle.reduce((a, d) => a + d.monto, 0), detalle: detalle.filter(d => Math.abs(d.diferencia) >= 0.005) };
