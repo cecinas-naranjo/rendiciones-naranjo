@@ -1192,3 +1192,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v296 — Logo y nombre más grandes en el menú lateral (solo CSS + sw.js)
 - Pedido del dueño: «eso más grande». Computador: logo 112 px y «Cecinas / Naranjo» a 36 px; en pantallas bajas (≤760 px) 84 px y 28 px. Reemplaza los tamaños de v289.
+
+## v297 — Menú lateral con transiciones (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño: animación fluida al pasar por las categorías. Los grupos se abren con alto animado (`.sgi` grid 0fr→1fr con `.sgw` interior, 260 ms) y fundido de las pantallas; hover suave de color en títulos y pantallas, ícono del grupo en cobre claro al pasar/abrir, barra cobre que aparece con fundido en la pantalla activa. Solo color/opacidad/alto (regla v83); `prefers-reduced-motion` sin transición de alto.

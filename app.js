@@ -919,7 +919,7 @@ async function iniciar() {
   if (grupos) {
     app.innerHTML = `<div class="shell">
       <aside class="side"><div class="brand bside"><img src="logo-96.png" alt="" width="84" height="84"><div><b>Cecinas<br>Naranjo</b><small>${esc(S.sess.nombre)}</small></div></div>
-        <nav id="side">${grupos.map(g => `<div class="nvg" data-g="${g[0]}"><button class="sgh" data-gh="${g[0]}" type="button"><em class="gic">${icon(ICO_GRUPO[g[0]] || g[3])}</em><span>${g[1]}</span><i aria-hidden="true">›</i></button><div class="sgi">${g[2].map(t => `<button data-t="${t}"><span>${ref(t)[1]}</span></button>`).join('')}</div></div>`).join('')}</nav>
+        <nav id="side">${grupos.map(g => `<div class="nvg" data-g="${g[0]}"><button class="sgh" data-gh="${g[0]}" type="button"><em class="gic">${icon(ICO_GRUPO[g[0]] || g[3])}</em><span>${g[1]}</span><i aria-hidden="true">›</i></button><div class="sgi"><div class="sgw">${g[2].map(t => `<button data-t="${t}"><span>${ref(t)[1]}</span></button>`).join('')}</div></div></div>`).join('')}</nav>
         <div class="sbase"><button type="button" id="sbClv">${icon('key')}<span>Cambiar mi clave</span></button><button type="button" id="sbOut">${icon('out')}<span>Salir</span></button></div></aside>
       <div class="col">
         <div class="topbar"><div class="brand mini"><img src="logo-96.png" alt="" width="34" height="34"><b>Naranjo</b></div><div class="sp"></div>${dia}${cuenta}</div>
