@@ -3594,15 +3594,24 @@ function asegurarColsConteo_() {
   if (hecho) { MEMO_.CONTEO_EFECTIVO = null; SLICE_ = {}; }
 }
 
+/** v309: cobranza en EFECTIVO del día pagada por distribuidores (no se rinden como vendedor): se cuenta aparte con billetes. */
+const DIST_COB = 'DIST_COBRANZA', DIST_COB_NOMBRE = 'Cobranza de distribuidores (efectivo)';
+function efectivoCobDist_(fecha) {
+  const rutFolio = {}; byFecha_('DOCUMENTOS', fecha).forEach(d => { if (d.rut) rutFolio[String(d.folio).replace(/\D/g, '')] = d.rut; });
+  return byFecha_('COBRANZA', fecha).filter(c => c.forma === 'EFECTIVO').reduce((a, c) => {
+    const e = tipoCliente_({ rut: c.rut || rutFolio[String(c.folio || '').replace(/\D/g, '')] || '', cliente: c.cliente });
+    return a + (e && e[0] === 'D' ? Math.round(num_(c.monto)) : 0); }, 0);
+}
 function getConteoEfectivo(token, fecha) {
   auth_(token, ['RENDICION','SUPERVISOR']);
   const r = resumen_(fecha);
   const nombres = {}; read_('USUARIOS').forEach(u => nombres[u.usuario] = u.nombre);
   const guardado = {}; byFecha_('CONTEO_EFECTIVO', fecha).forEach(x => guardado[x.vendedor] = x);
   const fila = x => { const o = {}; BILLETES.forEach(b => o['b' + b] = Math.round(num_((x || {})['b' + b]))); o.monedas = Math.round(num_((x || {}).monedas)); let cm = 0; MONEDAS.forEach(m => { o['m' + m] = Math.round(num_((x || {})['m' + m])); cm += o['m' + m] * m; }); o.monedasOtras = Math.max(0, o.monedas - cm); return o; };
-  const g = guardado.GENERAL || {};
+  const g = guardado.GENERAL || {}, efDist = efectivoCobDist_(fecha);
   return { fecha, estado: r.estado,
-    vendedores: r.porVendedor.map(t => Object.assign({ usuario: t.vendedor, nombre: t.nombre || nombres[t.vendedor] || t.vendedor, esperado: t.efectivoEntregar, guardado: !!guardado[t.vendedor] }, fila(guardado[t.vendedor]))),
+    vendedores: r.porVendedor.map(t => Object.assign({ usuario: t.vendedor, nombre: t.nombre || nombres[t.vendedor] || t.vendedor, esperado: t.efectivoEntregar, guardado: !!guardado[t.vendedor] }, fila(guardado[t.vendedor])))
+      .concat(efDist > 0 || guardado[DIST_COB] ? [Object.assign({ usuario: DIST_COB, nombre: DIST_COB_NOMBRE, esperado: efDist, guardado: !!guardado[DIST_COB] }, fila(guardado[DIST_COB]))] : []),
     cajaChicaConteo: Math.round(num_(g.caja_chica)), cajaChicaBil: ccBilletesDia_(fecha), cajaChicaDia: ccDia_(fecha), cajaChica: Math.round(num_(g.caja_chica)) + ccDia_(fecha), efectivoRecaudado: r.porVendedor.reduce((a, t) => a + Math.max(0, Math.round(num_(t.efectivoEntregar))), 0), obs: g.obs || '' };
 }
 
@@ -4469,7 +4478,7 @@ function generarArchivo_(fecha, r, borrador) {
   }
   const cef = byFecha_('CONTEO_EFECTIVO', fecha);
   if (cef.length) {
-    const nom = u => (usuarios[u] || {}).nombre || u, esp = {}; r.porVendedor.forEach(t => esp[t.vendedor] = t.efectivoEntregar);
+    const nom = u => u === DIST_COB ? DIST_COB_NOMBRE : (usuarios[u] || {}).nombre || u, esp = {}; r.porVendedor.forEach(t => esp[t.vendedor] = t.efectivoEntregar); esp[DIST_COB] = efectivoCobDist_(fecha);
     const vs = cef.filter(x => x.vendedor !== 'GENERAL'), gen = cef.find(x => x.vendedor === 'GENERAL') || {};
     const bil = x => BILLETES.reduce((a, b) => a + b * num_(x['b' + b]), 0);
     const totBil = vs.reduce((a, x) => a + bil(x), 0), cc = num_(gen.caja_chica) + ccDia_(fecha);
