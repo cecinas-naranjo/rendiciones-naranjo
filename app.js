@@ -1304,12 +1304,12 @@ function abrirAnotados(vend, alCerrar) {
   (async () => {
     let r; try { r = await api('getInspeccion', S.sess.token, S.fecha, vend); } catch (e) { return; }
     const v = r && r.vendedores && r.vendedores[0]; if (!v) return;
-    const sec = (tit, ls, linea) => ls && ls.length ? `<div style="margin-top:14px"><div class="row" style="font-weight:700"><span class="grow">${tit} (${ls.length})</span><span>${clp(ls.reduce((a, x) => a + (x.monto || 0), 0))}</span></div>`
+    const sec = (tit, ls, linea) => ls && ls.length ? `<div class="anxs"><div class="anxh"><span class="grow">${tit} · ${ls.length}</span><span>${clp(ls.reduce((a, x) => a + (x.monto || 0), 0))}</span></div>`
       + ls.map(x => `<div class="dfila" style="align-items:center"><span class="grow">${linea(x)}</span><b>${clp(x.monto)}</b></div>`).join('') + '</div>' : '';
     const h = sec('Cobranza', v.cobranza, x => `<b>${esc(x.cliente)}</b>${x.rut ? `<span class="rutl">RUT ${esc(x.rut)}</span>` : ''}<div class="muted" style="font-size:.85em">${esc((x.folio ? 'Folio ' + x.folio + ' · ' : '') + textoPago(x))}</div>`)
       + sec('Gastos', v.gastos, x => `<b>${esc(x.concepto)}</b>${x.respaldo ? `<div class="muted" style="font-size:.85em">Boleta ${esc(x.respaldo)}</div>` : ''}`)
       + sec('Depósitos de efectivo', v.depositos, x => `<b>${esc(x.banco)}</b>${x.referencia ? `<div class="muted" style="font-size:.85em">Op. ${esc(x.referencia)}</div>` : ''}`);
-    if (h) $('#anA', ov).innerHTML = h;
+    if (h) $('#anA', ov).innerHTML = '<div class="anxsep">Además registró hoy</div>' + h;
   })();
   cargar();
 }

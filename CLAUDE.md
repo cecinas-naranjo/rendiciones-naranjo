@@ -1220,3 +1220,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v305 — Folios anotados: los pasos ①②③ quedan plegados (solo frontend: app.js, sw.js)
 - Pedido del dueño: la línea chica «① Anotado · ② Llegó/Aún no llega · ③ Detallado/Pendiente» confundía. En `abrirAnotados` va dentro de un `details` cerrado con el enlace «Ver pasos»; el estado y la nota de cada folio siguen a la vista. Solo sintaxis verificada.
+
+## v306 — Folios anotados: separación clara hacia Cobranza/Gastos/Depósitos (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño: el salto de los folios a la cobranza era brusco. Ahora, bajo los folios, un separador «Además registró hoy» (línea y rótulo chico) y cada sección (`.anxs`, título `.anxh`) va en su propia caja de fondo suave. Solo sintaxis verificada.
