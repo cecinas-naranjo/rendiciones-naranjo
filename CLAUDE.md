@@ -1205,3 +1205,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v300 — «Importar Mi DTE» pasa al grupo Hoy (solo frontend: app.js, sw.js)
 - Pedido del dueño: Importar Mi DTE debe estar a la vista, no dentro de Ventas. `GRUPOS`: Hoy = Importar Mi DTE, Resumen, Efectivo; Ventas = Detallar ventas, Supermercados, Distribuidores. Solo sintaxis verificada.
+
+## v301 — Importar: resultado más corto (solo frontend: app.js, sw.js)
+- Pedido del dueño ("demasiada info"): al terminar la importación queda un solo mensaje corto («Listo. N documentos nuevos · N líneas de kilos»), sin el aviso verde duplicado ni textos de «ya estaban». Los Excel ordenados van en un `details.mas` cerrado («Excel ordenados (N) · guardados en Drive ✓»); los errores siguen visibles. Solo sintaxis verificada.

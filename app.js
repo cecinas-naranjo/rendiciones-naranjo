@@ -3189,7 +3189,7 @@ async function vImportar(m) {
         $('#impt', pp).textContent = conErr ? 'Terminó con errores' : 'Importación terminada';
         pp.insertAdjacentHTML('beforeend', conErr
           ? '<div class="implisto mal"><b>Terminó, pero hubo errores.</b> Revisa el detalle de abajo antes de seguir.</div>'
-          : '<div class="implisto"><span class="okdot">✓</span><div><b>Listo: ya puedes cambiar de pantalla y seguir trabajando.</b><div class="muted">Los datos ya están guardados. Los Excel ordenados se siguen subiendo al Drive aquí abajo; no es necesario esperarlos.</div></div></div>');
+          : '');
         toast(conErr ? 'La importación terminó con errores' : 'Importación lista. Ya puedes seguir trabajando.', conErr); }
       const f = [...new Set(fechas)];
       { const d = resumen.filter(x => x.t === 'dte'), k = resumen.filter(x => x.t === 'det'), sum = (a, c) => a.reduce((z, x) => z + x[c], 0);
@@ -3199,9 +3199,9 @@ async function vImportar(m) {
         caja.className = 'alert ' + (errores.length ? '' : 'ok'); caja.style.marginTop = '12px';
         caja.innerHTML = errores.length
           ? `<b>La importación no terminó bien.</b> ${esc(errores.join(' · '))}<br>Lo que sí se guardó queda; puedes volver a subir los archivos y solo se agrega lo que falta.`
-          : nuevo || cor ? `<b>Listo, se cargó.</b> ${sum(d, 'n')} documentos nuevos y ${sum(k, 'n')} líneas de kilos${rep ? `. ${rep} documentos ya estaban y no se tocaron` : ''}${cor ? `. ${cor} documentos ya cargados cambiaron de día` : ''}. Ya puedes verlos en cada día.`
-          : `<b>No había nada nuevo.</b> Todo lo de estos archivos ya estaba cargado${rep ? ' (' + rep + ' documentos)' : ''}; no cambié nada.`;
-        if (!errores.length && (ad || adr)) caja.innerHTML += `<br>${ad ? `<b>${ad}</b> folio${ad > 1 ? 's' : ''} ya quedó${ad > 1 ? 'aron' : ''} detallado${ad > 1 ? 's' : ''} con lo que anotaron los vendedores. ` : ''}${adr ? `<b>${adr}</b> no calzó${adr > 1 ? 'aron' : ''} (no aparece el folio, tipo, monto o vendedor distinto): el vendedor ve el motivo de cada uno en Anotar folio.` : ''}`;
+          : nuevo || cor ? `<b>Listo.</b> ${sum(d, 'n')} documentos nuevos · ${sum(k, 'n')} líneas de kilos${cor ? ` · ${cor} cambiaron de día` : ''}`
+          : `<b>No había nada nuevo.</b> Todo ya estaba cargado.`;
+        if (!errores.length && (ad || adr)) caja.innerHTML += `<br>${ad ? `${ad} folio${ad > 1 ? 's' : ''} detallado${ad > 1 ? 's' : ''} con lo anotado por vendedores` : ''}${ad && adr ? ' · ' : ''}${adr ? `${adr} sin calzar (el vendedor ve el motivo en Anotar folio)` : ''}`;
         pp.insertAdjacentElement('afterend', caja); }
       if (f.length === 1 && f[0] !== S.fecha) { S.fecha = f[0]; pintarDia(); toast('Mostrando el ' + fechaLarga(S.fecha)); }
       if (sinT.size) toast('Hay terminales sin vendedor: ' + [...sinT].join(', ') + '. Asígnalos abajo.', true);
@@ -3212,7 +3212,7 @@ async function vImportar(m) {
   }
   /** Genera los Excel ordenados y los sube al Drive; si no se puede, quedan para descargar. */
   async function guardarOrdenados(leidos, pp) {
-    const box = document.createElement('div'); box.className = 'card ordc'; pp.insertAdjacentElement('afterend', box);
+    const box = document.createElement('details'); box.className = 'mas'; pp.insertAdjacentElement('afterend', box);
     let libros = [];
     try { await cargarXLSX(); leidos.filter(l => !l.error && (l.tipo === 'dte' || l.tipo === 'detalle')).forEach(l => libros = libros.concat(libroOrdenado(l))); }
     catch (e) { box.innerHTML = `<div class="alert" style="margin:0">No pude armar los archivos ordenados: ${esc(e.message)}</div>`; return; }
@@ -3220,8 +3220,8 @@ async function vImportar(m) {
     libros.forEach(x => x.b64 = XLSX.write(x.libro, { bookType: 'xlsx', type: 'base64' }));
     const bajar = x => { const bin = atob(x.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = x.nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-    const pinta = () => { box.innerHTML = `<b>Archivos ordenados</b><ul class="ordl">${libros.map((x, i) => `<li><span class="grow">${esc(x.nombre)}</span>
-      ${x.url ? `<a class="chip ok" href="${esc(x.url)}" target="_blank" rel="noopener">Guardado en Drive${x.reemplazado ? ' (reemplazó el anterior)' : ''}</a>` : x.error ? `<span class="chip bad">No se guardó</span>` : '<span class="spin"></span>'}
+    const pinta = () => { box.innerHTML = `<summary>Excel ordenados (${libros.length})${libros.every(x => x.url) ? ' · guardados en Drive ✓' : libros.some(x => x.error) ? ' · con problema' : ' · guardando…'}</summary><ul class="ordl">${libros.map((x, i) => `<li><span class="grow">${esc(x.nombre)}</span>
+      ${x.url ? `<a class="chip ok" href="${esc(x.url)}" target="_blank" rel="noopener">En Drive</a>` : x.error ? `<span class="chip bad">No se guardó</span>` : '<span class="spin"></span>'}
       <button class="btn ghost sm" data-b="${i}">Descargar</button></li>${x.error ? `<li class="warn">${esc(x.error)}</li>` : ''}`).join('')}</ul>
       ${libros.some(x => x.error) ? '<button class="btn sm" id="reint">Reintentar guardado en Drive</button>' : ''}`;
       $$('[data-b]', box).forEach(bt => bt.onclick = () => bajar(libros[bt.dataset.b]));
