@@ -1341,19 +1341,25 @@ function getAvance(token, fecha) {
   byFecha_('COBRANZA', fecha).forEach(x => { const o = por[x.vendedor]; if (!o) return; o.cobranza++; if (x.registrado_por === x.vendedor) ult(o, x.registrado); });
   byFecha_('GASTOS', fecha).forEach(x => { const o = por[x.responsable]; if (!o) return; o.gastos++; if (x.registrado_por === x.responsable) ult(o, x.registrado); });
   byFecha_('DEPOSITOS', fecha).forEach(x => { const o = por[x.vendedor]; if (!o) return; o.depositos++; if (x.registrado_por === x.vendedor) ult(o, x.registrado); });
-  read_('ADELANTOS').filter(a => a.fecha === fecha).forEach(a => { const o = por[a.vendedor]; if (!o) return;
+  read_('ADELANTOS').filter(a => enDiaAdel_(a, fecha)).forEach(a => { const o = por[a.vendedor]; if (!o) return;
     const k = a.estado === 'APLICADO' ? 'aplicado' : a.estado === 'REVISAR' ? 'revisar' : 'esperando'; o.adelantos[k]++; ult(o, a.registrado); });
   const reemp = reemplazosDe_(fecha); Object.keys(por).forEach(k => { por[k].reemplazo = (reemp[k] || []).join(', '); });
   return { fecha, vendedores: Object.keys(por).map(k => por[k]).sort((a, b) => a.nombre.localeCompare(b.nombre)) };
 }
 
+/** v302: los folios anotados la víspera de un vendedor que rinde con el día anterior se ven también el día de rendir. */
+function enDiaAdel_(a, fecha) {
+  if (a.fecha === fecha) return true;
+  const w = ventanaRA_(fecha);
+  return !!w.trae[a.vendedor] && a.fecha === sumarDias_(fecha, -1);
+}
 function listarAdelantos(token, fecha, vendedor) {
   const u = auth_(token);
   fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(fecha || '')) ? String(fecha) : hoy_();
   asegurarAdelantos_();
   const v = u.rol === 'VENDEDOR' ? u.usuario : String(vendedor || '');
   const ix = indiceDocs_();
-  return read_('ADELANTOS').filter(a => a.fecha === fecha && (!v || a.vendedor === v))
+  return read_('ADELANTOS').filter(a => enDiaAdel_(a, fecha) && (!v || a.vendedor === v))
     .map(a => { const d = docDeAdelanto_(a, ix.docs, ix.porFolio);
       return { id: a.id, pagos: lineasDe_(a), rut: a.rut || '', tipo: /bol/i.test(a.tipo) ? 'Boleta' : 'Factura', folio: a.folio, monto: num_(a.monto), forma: a.forma, banco: a.banco, estado: a.estado, nota: a.nota, vendedor: a.vendedor,
         nc: lineasDe_(a).filter(x => x.forma === 'NOTA_CREDITO').reduce((t, x) => t + num_(x.monto), 0), cliente: a.cliente || '', anotado: a.registrado, resuelto: a.resuelto, llego: !!d, docCliente: d ? d.cliente : '', docTotal: d ? num_(d.total) : 0, docEstado: d ? d.estado : '' }; })

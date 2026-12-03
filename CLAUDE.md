@@ -1208,3 +1208,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v301 — Importar: resultado más corto (solo frontend: app.js, sw.js)
 - Pedido del dueño ("demasiada info"): al terminar la importación queda un solo mensaje corto («Listo. N documentos nuevos · N líneas de kilos»), sin el aviso verde duplicado ni textos de «ya estaban». Los Excel ordenados van en un `details.mas` cerrado («Excel ordenados (N) · guardados en Drive ✓»); los errores siguen visibles. Solo sintaxis verificada.
+
+## v302 — Folios anotados de la víspera se ven el día de rendir (requiere pegar APPS_SCRIPT.js COMPLETO; sw.js sube de versión)
+- Caso: un vendedor que rinde con el día anterior anotó folios el martes y el miércoles no los veía (`listarAdelantos` y `getAvance` filtraban por la fecha exacta). `enDiaAdel_(a, fecha)` suma los de la víspera cuando `ventanaRA_(fecha).trae` incluye al vendedor. El martes siguen viéndose. Solo sintaxis verificada.
