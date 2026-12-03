@@ -3678,7 +3678,7 @@ async function vMov(m, tabla) {
       clientesLista.sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es')); } catch (e) {}
   }
   const simple = tabla === 'COBRANZA' && esV;
-  const soloVer = tabla === 'GASTOS' && !esV;      // v283: en oficina Gastos solo se mira lo que registraron los vendedores
+  const soloVer = false;      // v308: se revirtió v284: la oficina vuelve a registrar y borrar Gastos
   render(m, `<h2>${cfg.t}</h2>${simple ? '' : `<p class="lead">${soloVer ? 'Gastos que registraron los vendedores.' : cfg.d}</p>`}
     ${tabla === 'COBRANZA' ? '<div id="cbx" style="margin-bottom:14px"></div>' + (simple ? '<div id="ml" style="margin-top:6px"></div>' : '') + '<details class="manual"><summary>' + (simple ? 'Registrar un pago sin la lista' : 'Registrar un pago a mano (sin usar la lista)') + '</summary>' : ''}
     <div class="card" ${soloVer ? 'hidden style="display:none"' : ''}>${tabla === 'GASTOS' ? (() => {

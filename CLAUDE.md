@@ -1226,3 +1226,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v307 — Chuleta duplicada en kilos (de verdad) (requiere pegar APPS_SCRIPT.js COMPLETO; sw.js sube de versión)
 - v298 no alcanzó: el alias v147 buscaba el producto «CHULETA AHUMADA» solo por `nombre`, pero en PRODUCTOS se llama «CHULETA VETADA» y «CHULETA AHUMADA» está solo en `nombre_inv`; el alias nunca calzaba y salían dos filas (salida $0 y facturado −$85.166). `aliasProductos_` ahora indexa por `nombre` y `nombre_inv` (manda el que tiene sección de inventario). Solo sintaxis verificada.
+
+## v308 — Gastos en oficina vuelve a registrar y borrar (solo frontend: app.js, sw.js)
+- Pedido del dueño ("vuelve atrás, estaba bien como estaba"; la encargada no veía cómo registrar gastos): se revierte v284. `vMov('GASTOS')` en oficina muestra otra vez el formulario «Agregar» y el × de borrar. Depósitos (v285) sigue solo para ver. Solo sintaxis verificada.
