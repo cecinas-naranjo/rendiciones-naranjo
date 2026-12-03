@@ -688,7 +688,7 @@ TABS.ADMIN = TABS.SUPERVISOR.concat([['datos', 'Indicadores de gestión', 'chart
 TABS.STOCK = [['inventario', 'Stock', 'box']];
 TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Política de créditos', 'users'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
 // En oficina, las pantallas se agrupan por tarea (barra lateral en computador, barra inferior en el celular)
-const GRUPOS = [['g-hoy', 'Hoy', ['resumen', 'efectivo'], 'home'], ['g-ventas', 'Ventas', ['importar', 'folios', 'super', 'distrib'], 'upload'],
+const GRUPOS = [['g-hoy', 'Hoy', ['importar', 'resumen', 'efectivo'], 'home'], ['g-ventas', 'Ventas', ['folios', 'super', 'distrib'], 'upload'],
   ['g-cobro', 'Créditos', ['COBRANZA', 'saldos', 'cheques', 'notascred'], 'cash'],
   ['g-caja', 'Caja', ['depositos', 'GASTOS', 'cajachica', 'pozo', 'PROVEEDORES', 'CONSUMO'], 'bank'], ['g-bodega', 'Bodega', ['despacho', 'devoluciones', 'inventario', 'helados'], 'box'], ['g-mas', 'Informes', ['datos', 'informes', 'historial', 'usuarios'], 'dots']];
 const ICO_GRUPO = { 'g-hoy': 'home', 'g-ventas': 'receipt', 'g-cobro': 'cash', 'g-caja': 'bank', 'g-bodega': 'box', 'g-mas': 'chart' };

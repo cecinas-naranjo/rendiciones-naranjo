@@ -1202,3 +1202,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v299 — «Longaniza» se muestra como «Longaniza corta» (requiere pegar APPS_SCRIPT.js COMPLETO y subir sw.js, CLAUDE.md)
 - `CFG.RENOMBRAR` suma `'LONGANIZA': 'LONGANIZA CORTA'` (Despacho, Inventario, editor) y `kilosDe_` muestra `nombreVis_(producto)` en la diferencia de kilos. Nombres internos sin cambio. LONGANIZA LARGA no se afecta (compara clave exacta). Solo sintaxis verificada.
+
+## v300 — «Importar Mi DTE» pasa al grupo Hoy (solo frontend: app.js, sw.js)
+- Pedido del dueño: Importar Mi DTE debe estar a la vista, no dentro de Ventas. `GRUPOS`: Hoy = Importar Mi DTE, Resumen, Efectivo; Ventas = Detallar ventas, Supermercados, Distribuidores. Solo sintaxis verificada.
