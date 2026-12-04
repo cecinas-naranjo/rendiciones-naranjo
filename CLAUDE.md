@@ -1262,3 +1262,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v318 — Función `diagnostico()` para el editor de Apps Script (requiere pegar APPS_SCRIPT.js COMPLETO)
 - Caso: la app no abre ni carga («horriblemente lento») tras las v313–v316 y no se pudo reproducir desde fuera. `diagnostico()` (solo editor, no está en `API`, no escribe): registra cuánto tarda abrir la planilla, leer USUARIOS/PRODUCTOS/SESIONES/DOCUMENTOS/PAGOS/DESPACHO/INVENTARIO_MOV, armar el catálogo, si el candado está tomado, la propiedad `NOMINA_INV` y los disparadores. Se ejecuta y se mira Ver → Registros. Solo sintaxis verificada.
+
+## v319 — Lo automático se pausa si el servidor falla (solo frontend: app.js, sw.js)
+- Caso: app que no abre ni carga en todos los teléfonos con el servidor vivo (doGet y ejecuciones del editor bien). Hipótesis: las peticiones que el teléfono corta a los 60 s siguen corriendo en Google; con refresco cada 15 s, precarga, ping y sincronizar en varios equipos se acumulan y el servidor no se recupera. `llamar` cuenta `FALLOS`/`FRIO`/`ENVUELO`: tras una falla, refresco automático, precarga, revalidación y pings se pausan 1→2→4→5 min, y nada automático sale mientras haya una petición en vuelo. Lo que la persona toca sigue saliendo. Solo sintaxis verificada; causa de fondo no confirmada.

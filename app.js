@@ -261,8 +261,12 @@ function botonOcupado(b, texto) {
   b.innerHTML = '<span class="spin"></span>' + texto;
   return () => { if (!b.isConnected) return; b.innerHTML = h; b.style.minWidth = w; b.classList.remove('busy'); b.disabled = false; };
 }
+/** v319: si el servidor se pone lento, cada teléfono seguía pidiendo (refresco, precarga, ping) y las peticiones que se cortan en el teléfono siguen corriendo en Google:
+    se acumulaban y el servidor no se recuperaba. Ahora, tras una falla, lo automático se pausa (1 min → 2 → 4, máx. 5) y nada automático sale si ya hay algo pidiéndose. */
+let FALLOS = 0, FRIO = 0, ENVUELO = 0;
+const frio = () => Date.now() < FRIO || ENVUELO > 0;
 async function llamar(fn, args, extra) {
-  let r; const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), extra && extra.op ? 45000 : 60000);
+  let r; ENVUELO++; const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), extra && extra.op ? 45000 : 60000);
   try {
     const res = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn, args }, extra || {})), signal: ctl.signal });
     const txt = await res.text();
@@ -272,10 +276,12 @@ async function llamar(fn, args, extra) {
       const er = new Error('El servidor de Google respondió con un error (no es tu internet)' + (m ? ': ' + m : '') + '. Espera un minuto e intenta de nuevo.'); er.red = true; er.servidor = true; throw er;
     }
   } catch (e) {
+    FALLOS++; FRIO = Date.now() + Math.min(300e3, 60e3 * Math.pow(2, Math.min(FALLOS - 1, 3)));
     if (e.servidor) throw e;
     EN_LINEA = false; pintarRed();
     const er = new Error('Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.'); er.red = true; throw er;
-  } finally { clearTimeout(reloj); }
+  } finally { clearTimeout(reloj); ENVUELO--; }
+  FALLOS = 0; FRIO = 0;
   if (!EN_LINEA) { EN_LINEA = true; pintarRed(); setTimeout(sincronizar, 50); }
   if (!r.ok) throw new Error(r.error);
   return r.data;
@@ -596,14 +602,14 @@ window.addEventListener('offline', () => { EN_LINEA = false; pintarRed(); });
    Se le avisa apenas se abre la app (mientras la persona escribe su clave), al volver a ella y cada 4 minutos mientras está abierta. */
 let ultimoCalor = 0;
 function calentar() {
-  if (!EN_LINEA || document.hidden || Date.now() - ultimoCalor < 90e3) return;
+  if (!EN_LINEA || document.hidden || frio() || Date.now() - ultimoCalor < 90e3) return;
   ultimoCalor = Date.now();
   try { fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'ping', args: [] }) }).catch(() => {}); } catch (e) {}
 }
 calentar();
 setInterval(calentar, 240e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { calentar(); if (pendActivos().length) sincronizar(); else if (!EN_LINEA) llamar('ping', []).catch(() => {}); } });
-setInterval(() => { if (!S.sess) return; if (pendActivos().length) sincronizar(); else if (!EN_LINEA) llamar('ping', []).catch(() => {}); }, 20000);
+setInterval(() => { if (!S.sess || Date.now() < FRIO) return; if (pendActivos().length) sincronizar(); else if (!EN_LINEA) llamar('ping', []).catch(() => {}); }, 20000);
 /* ---------- refresco automático (v107) ----------
    Cada 15 s, con la app a la vista, se vuelve a pedir (UNA sola llamada) lo que muestra la pantalla actual. Si algo cambió porque otra
    persona registró algo, la pantalla se redibuja sola. No lo hace mientras alguien escribe, con una ventana abierta, con cambios sin enviar o en Importar. */
@@ -624,7 +630,7 @@ function redibujarQuieto() {
   setTimeout(() => { main.style.minHeight = ''; }, 2200);
 }
 async function refrescoAuto() {
-  if (AUTO_BUSY || !S.sess || document.hidden || !EN_LINEA || S.tocado || Date.now() - ULTIMO_USO < 5000 || $('.ov') || S.impPendiente || sincronizando || pendActivos().length) return;
+  if (AUTO_BUSY || !S.sess || document.hidden || !EN_LINEA || frio() || S.tocado || Date.now() - ULTIMO_USO < 5000 || $('.ov') || S.impPendiente || sincronizando || pendActivos().length) return;
   const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
   if (S.tab === 'importar' || !S.leidas || !S.leidas.size) return;
   const vista = S.vistaId, items = [...S.leidas.values()].filter(x => x[0] !== 'catalogo' && CACHE.has(claveApi(x[0], x[1])));
@@ -642,6 +648,7 @@ setInterval(refrescoAuto, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(refrescoAuto, 600); });
 /** Pide por detrás la versión nueva de algo que se mostró desde la memoria del teléfono. */
 function revalidar(fn, args, key) {
+  if (frio()) return;
   const antes = JSON.stringify(CACHE.get(key).d), vista = S.vistaId;
   busy(true);
   pedir(fn, args, key).then(d => {
@@ -668,7 +675,7 @@ function precargar(tabs) {
     if (e && !e.viejo && Date.now() - e.t < FRESCURA * 3) return;          // ya está reciente
     lista.push(x);
   });
-  if (lista.length && !PRECARGANDO) { PRECARGANDO = true; pedirLote(lista).catch(() => {}).finally(() => { PRECARGANDO = false; }); }
+  if (lista.length && !PRECARGANDO && !frio()) { PRECARGANDO = true; pedirLote(lista).catch(() => {}).finally(() => { PRECARGANDO = false; }); }
 }
 let PRECARGANDO = false;
 
