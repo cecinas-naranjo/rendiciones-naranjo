@@ -1283,3 +1283,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v325 — «Sin conexión» al abrir Rendición: `archivoRendicion` se colgaba (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
 - Causa (visto en DevTools del dueño: un `exec` quedó 55,8 s y se canceló): `archivoRendicion` hacía `SpreadsheetApp.openById(id).getUrl()` de la planilla del día. Ahora arma la URL con el id, sin abrir nada. Cliente: `archivoRendicion` es llamada «blanda» (tope 12 s, y si falla no marca sin conexión ni pausa lo automático). Solo sintaxis verificada.
+
+## v326 — Caché por día comprimida (requiere pegar APPS_SCRIPT.js COMPLETO)
+- Caso: `getResumen` (dentro de un `batch`) tardaba 8,5 s en el servidor (Ejecuciones: doPost 8,55 s; las demás 1–2 s). Causa probable: `cargarDia_`/`byFechaRaw_`/`conCache_` no guardaban en CacheService lo que pasara de 95.000 caracteres (el límite de Google es ~100 KB por valor); el día completo de DOCUMENTOS/VENTAS_DETALLE lo pasaba y cada pantalla releía la planilla entera. Ahora se guarda comprimido (`zip_`/`unzip_`, gzip + base64, prefijo `z:`; `cachePutJ_`); la lectura acepta también el formato antiguo. Round-trip probado en Node (140 KB → 4,6 KB); sin probar en Apps Script real. `BUILD_` = v326. No cambia el cliente.

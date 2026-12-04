@@ -393,6 +393,10 @@ let TOCADAS_ = {};       // tablas escritas en esta petición
 // Tablas con una fila por movimiento y columna fecha: se guardan por día en CacheService (clave con la versión de la tabla).
 const POR_DIA_ = { DOCUMENTOS: 1, PAGOS: 1, DESCUENTOS: 1, DESPACHO: 1, COBRANZA: 1, GASTOS: 1, DEPOSITOS: 1, PROVEEDORES: 1, CONSUMO: 1, DEVOLUCIONES: 1, VENTAS_DETALLE: 1 };
 const TTL_DIA_ = 600;
+/** v326: la caché de Google rechaza valores de más de ~100 KB (sin avisar) y el día completo de DOCUMENTOS/VENTAS_DETALLE los pasaba: cada pantalla releía la planilla entera (8 s). Ahora se guarda comprimido (gzip + base64, prefijo "z:") y se lee con tolerancia al formato antiguo. */
+function zip_(j) { try { return 'z:' + Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(j, 'text/plain', 'x.txt')).getBytes()); } catch (e) { return j; } }
+function unzip_(v) { return v.charAt(0) === 'z' && v.charAt(1) === ':' ? Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(v.slice(2)), 'application/x-gzip', 'x.gz')).getDataAsString() : v; }
+function cachePutJ_(c, k, obj) { const z = zip_(JSON.stringify(obj)); if (z.length < 95000) c.put(k, z, TTL_DIA_); }
 
 /* ---------- precalentamiento ----------
    Cada 5 minutos (de 6:00 a 23:00) un disparador deja listas en la caché las tablas de hoy y de ayer, usuarios, productos,
@@ -447,15 +451,15 @@ function cargarDia_(fecha, nombres) {
   if (!lista.length) return;
   versiones_(lista);
   let got = {}; try { got = CacheService.getScriptCache().getAll(lista.map(n => 'd|' + n + '|' + VER_[n] + '|' + fecha)) || {}; } catch (e) {}
-  lista.forEach(n => { const v = got['d|' + n + '|' + VER_[n] + '|' + fecha]; if (v) try { SLICE_[n + '|' + fecha] = JSON.parse(v); } catch (e) {} });
+  lista.forEach(n => { const v = got['d|' + n + '|' + VER_[n] + '|' + fecha]; if (v) try { SLICE_[n + '|' + fecha] = JSON.parse(unzip_(v)); } catch (e) {} });
 }
 /** Guarda el resultado de una consulta cara, ligado a las versiones de las tablas de las que depende: si cualquiera cambia, se recalcula. */
 function conCache_(clave, tablas, fn) {
   if (FRESCO_) return fn();
   const c = CacheService.getScriptCache(), vs = versiones_(tablas), k = 'r|' + clave + '|' + tablas.map(n => vs[n]).join('.');
-  try { const hit = c.get(k); if (hit) return JSON.parse(hit); } catch (e) {}
+  try { const hit = c.get(k); if (hit) return JSON.parse(unzip_(hit)); } catch (e) {}
   const r = fn();
-  try { const j = JSON.stringify(r); if (j.length < 95000) c.put(k, j, TTL_DIA_); } catch (e) {}
+  try { cachePutJ_(c, k, r); } catch (e) {}
   return r;
 }
 function tocar_(name) { FRESCO_ = true; TOCADAS_[name] = 1; SLICE_ = {}; }
@@ -616,7 +620,7 @@ function byFechaRaw_(name, fecha) {
   const k = name + '|' + fecha;
   if (!SLICE_[k]) {
     SLICE_[k] = readDia_(name, fecha);
-    try { const j = JSON.stringify(SLICE_[k]); if (j.length < 95000) CacheService.getScriptCache().put('d|' + name + '|' + versiones_([name])[name] + '|' + fecha, j, TTL_DIA_); } catch (e) {}
+    try { cachePutJ_(CacheService.getScriptCache(), 'd|' + name + '|' + versiones_([name])[name] + '|' + fecha, SLICE_[k]); } catch (e) {}
   }
   return SLICE_[k].map(r => Object.assign({}, r));
 }
@@ -5012,7 +5016,7 @@ function unaVez_(clave, fn) {
   fn(); UNA_VEZ_[clave] = 1;
   try { c.put('ok_' + BUILD_ + clave, '1', 21600); } catch (e) {}
 }
-const UNA_VEZ_ = {}, BUILD_ = 'v325';
+const UNA_VEZ_ = {}, BUILD_ = 'v326';
 function asegurarColsProductos_() { unaVez_('asegurarColsProductos_', asegurarColsProductosRaw_); }
 function asegurarColsDespacho_() { unaVez_('asegurarColsDespacho_', asegurarColsDespachoRaw_); }
 function asegurarAdelantos_() { unaVez_('asegurarAdelantos_', asegurarAdelantosRaw_); }
