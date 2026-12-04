@@ -265,8 +265,14 @@ async function llamar(fn, args, extra) {
   let r; const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), extra && extra.op ? 45000 : 60000);
   try {
     const res = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn, args }, extra || {})), signal: ctl.signal });
-    r = await res.json();
+    const txt = await res.text();
+    try { r = JSON.parse(txt); }
+    catch (e2) {   // v317: llegó una respuesta que no es de la app (Google devolvió una página de error): el internet funciona
+      const m = (txt.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, 160);
+      const er = new Error('El servidor de Google respondió con un error (no es tu internet)' + (m ? ': ' + m : '') + '. Espera un minuto e intenta de nuevo.'); er.red = true; er.servidor = true; throw er;
+    }
   } catch (e) {
+    if (e.servidor) throw e;
     EN_LINEA = false; pintarRed();
     const er = new Error('Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.'); er.red = true; throw er;
   } finally { clearTimeout(reloj); }
@@ -323,7 +329,7 @@ function abrirReingreso() {
       S.sess.token = n.token; try { localStorage.setItem('rn_sess', JSON.stringify(S.sess)); } catch (e) {}
       VENCIDA = false; CACHE.forEach(e => { e.viejo = true; }); pintarRed(); cerrarHoja(ov); toast('Listo, sesión renovada');
       setTimeout(sincronizar, 50);
-      if (!S.cat || $('#rei')) iniciar().catch(() => sinConexionInicio()); else ir(S.tab, true);
+      if (!S.cat || $('#rei')) iniciar().catch(e => sinConexionInicio(e)); else ir(S.tab, true);
     } catch (e) { fin(); }
   };
   $('#rgo', ov).onclick = go; $('#rpw', ov).onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -3898,11 +3904,12 @@ async function vGastosV(m) {
 /* ---------- arranque ---------- */
 if (!CONFIG.APPS_SCRIPT_URL || CONFIG.APPS_SCRIPT_URL.indexOf('PEGA_AQUI') >= 0)
   $('#app').innerHTML = '<div class="login"><img class="logo" src="icon-192.png" alt=""><h1>Falta configurar</h1><p class="lead">Pega la URL de la implementación de Apps Script en <b>config.js</b>.</p></div>';
-else S.sess ? iniciar().catch(() => sinConexionInicio()) : pantallaLogin();
-function sinConexionInicio() {
-  $('#app').innerHTML = `<div class="login"><img class="logo" src="icon-192.png" alt="" width="96" height="96"><h1>Sin conexión</h1><p class="lead">No se pudo abrir la app. Tus cambios guardados siguen en el teléfono. Revisa tu internet e intenta de nuevo.</p>
+else S.sess ? iniciar().catch(e => sinConexionInicio(e)) : pantallaLogin();
+function sinConexionInicio(err) {
+  const det = err && err.servidor ? err.message : (err && err.message && !err.red ? 'Detalle: ' + err.message : '');   // v317: dice qué falló
+  $('#app').innerHTML = `<div class="login"><img class="logo" src="icon-192.png" alt="" width="96" height="96"><h1>${det && err.servidor ? 'El servidor no responde bien' : 'Sin conexión'}</h1><p class="lead">${det ? esc(det) : 'No se pudo abrir la app. Tus cambios guardados siguen en el teléfono. Revisa tu internet e intenta de nuevo.'}</p>
     <button class="btn cu block" id="rei">Reintentar</button>${VENCIDA ? '<button class="btn ghost block" style="margin-top:8px" id="rin">Ingresar de nuevo con mi clave</button>' : ''}</div>`;
-  $('#rei').onclick = () => iniciar().catch(() => sinConexionInicio());
+  $('#rei').onclick = () => iniciar().catch(e => sinConexionInicio(e));
   if ($('#rin')) $('#rin').onclick = abrirReingreso;
 }
 
