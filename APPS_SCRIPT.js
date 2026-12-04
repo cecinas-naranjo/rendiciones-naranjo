@@ -490,7 +490,15 @@ function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).se
 
 /* ============================ HELPERS ============================ */
 
-function sh_(name) { SS_ = SS_ || SpreadsheetApp.getActive(); return SS_.getSheetByName(name); }
+let HOJAS_ = null;
+/** Una sola llamada a getSheets() por petición (en vez de getSheetByName por cada tabla). Si la hoja no está (recién creada), se vuelve a listar. */
+function sh_(name) {
+  SS_ = SS_ || SpreadsheetApp.getActive();
+  if (!HOJAS_) { HOJAS_ = {}; SS_.getSheets().forEach(h => { HOJAS_[h.getName()] = h; }); }
+  let h = HOJAS_[name];
+  if (!h) { h = SS_.getSheetByName(name); if (h) HOJAS_[name] = h; }
+  return h;
+}
 function now_() { return Utilities.formatDate(new Date(), CFG.TZ, 'yyyy-MM-dd HH:mm:ss'); }
 function hoy_() { return Utilities.formatDate(new Date(), CFG.TZ, 'yyyy-MM-dd'); }
 function uid_() { return Utilities.getUuid().slice(0, 8); }
@@ -858,7 +866,7 @@ function entrarComo(token, usuario, fecha) {
 /* ---------- Usuario de reemplazo (v203) ----------
  * Rol REEMPLAZO: entra con su propia clave, elige a qué vendedor reemplaza y trabaja con los datos de ese vendedor.
  * Lo que registra queda a nombre del vendedor (así cuenta en su rendición); la hoja REEMPLAZOS deja constancia de quién lo hizo. */
-function asegurarReemplazos_() {
+function asegurarReemplazosRaw_() {
   if (MEMO_.__reemp) return;
   const ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName('REEMPLAZOS')) {
@@ -1049,7 +1057,7 @@ function esSi_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
 function esGuiaFlag_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
 
 /** Hojas DESPACHO de antes de v77 no tienen las columnas de unidades: se agregan al final. */
-function asegurarColsDespacho_() {
+function asegurarColsDespachoRaw_() {
   const sh = SpreadsheetApp.getActive().getSheetByName('DESPACHO'); if (!sh) return;
   const h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0]; let n = h.filter(String).length, hecho = false;
   ['salida_un', 'retorno_un'].forEach(c => { if (h.indexOf(c) < 0) { sh.getRange(1, ++n).setValue(c).setFontWeight('bold'); hecho = true; } });
@@ -1141,7 +1149,7 @@ function importarDTE(token, filas) {
 const FORMAS_ADELANTO_ = ['EFECTIVO', 'TRANSFERENCIA', 'CREDITO', 'CHEQUE', 'NOTA_CREDITO'];   // v196: NOTA_CREDITO = parte del folio que lleva nota de crédito (una sola línea)
 /** v196: forma y banco que se muestran del adelanto: el pago principal (la nota de crédito va aparte). */
 function formaAdel_(ls) { const pp = ls.filter(x => x.forma !== 'NOTA_CREDITO'); return { forma: pp.length > 1 ? 'MIXTO' : pp.length ? pp[0].forma : 'NOTA_CREDITO', banco: pp.length ? (pp[0].banco || '') : '' }; }
-function asegurarAdelantos_() {
+function asegurarAdelantosRaw_() {
   const ss = SpreadsheetApp.getActive();
   const ex = ss.getSheetByName('ADELANTOS');
   if (ex) {   // hoja de v68 sin la columna `pagos`: se agrega al final
@@ -1480,7 +1488,7 @@ function borrarAdelanto(token, id) {
 // (el vendedor ya no lo rinde), se descuenta de los kilos facturados y, si el producto volvió, el bodeguero lo anota en el retorno.
 // Estados: PENDIENTE · APROBADA · RECHAZADA. `nc_folio` (opcional) = folio de la nota de crédito en Mi DTE: esa NC se oculta
 // para que no se cuente dos veces.
-function asegurarAnulaciones_() {
+function asegurarAnulacionesRaw_() {
   if (MEMO_.__anul) return;
   const ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName('ANULACIONES')) {
@@ -2184,7 +2192,7 @@ function unidadInv_(p) {
   if (p.seccion === 'CAMARA') return 'UN';   // v212: la cámara se lleva en unidades SOLO en el inventario (el producto sigue en KG)
   return (SECCIONES_INV.find(x => x[0] === p.seccion) || [])[2] || p.unidad || 'UN';
 }
-function asegurarColsProductos_() {
+function asegurarColsProductosRaw_() {
   if (MEMO_.__cp) return; MEMO_.__cp = true;
   const sh = SpreadsheetApp.getActive().getSheetByName('PRODUCTOS'); if (!sh) return;
   const h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0], need = SCHEMA.PRODUCTOS;
@@ -3105,7 +3113,7 @@ function marcarCheque(token, claves, estado, fecha, obs) {
  * La encargada de créditos de supermercados lleva su propia planilla (COBRANZA SUPERMERCADOS.xlsx). Se sube completa desde la app:
  * el cliente la lee y manda solo las facturas PENDIENTES (tipo FACTURA) y un resumen por cliente de lo pagado (tipo CLIENTE).
  * Cada carga reemplaza lo anterior. Es solo para mirar cómo van las facturas: no toca saldos ni cobranza de la app. */
-function asegurarSuperCreditos_() {
+function asegurarSuperCreditosRaw_() {
   if (MEMO_.__supcr) return;
   const ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName('SUPER_CREDITOS')) {
@@ -3151,7 +3159,7 @@ function getSuperCreditos(token) {
     total: clientes.reduce((t, c) => t + c.pendiente, 0), mas60: clientes.reduce((t, c) => t + c.mas60, 0), facturas: clientes.reduce((t, c) => t + c.pendientes, 0) };
 }
 
-function asegurarNcEmitidas_() {
+function asegurarNcEmitidasRaw_() {
   if (MEMO_.__ncem) return;
   const ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName('NC_EMITIDAS')) {
@@ -3206,7 +3214,7 @@ function marcarNotaEmitida(token, claves, ncFolio, fecha) {
  * El gasto del día se resta de lo que el vendedor entrega. Al otro día la caja chica lo repone: esa REPOSICIÓN se anota con la fecha del gasto
  * (fecha_gasto) y aparece en la rendición de ese día. La caja chica lleva su saldo: INGRESO (plata que entra al fondo) − REPOSICION (plata que sale).
  * Hoja CAJA_CHICA: id, fecha (cuándo se anotó), tipo (INGRESO|REPOSICION), fecha_gasto, vendedor (responsable del gasto), monto, obs, registrado_por, registrado. */
-function asegurarCajaChica_() {
+function asegurarCajaChicaRaw_() {
   if (MEMO_.__cc) return;
   const ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName('CAJA_CHICA')) {
@@ -3334,7 +3342,7 @@ function borrarCajaChica(token, id) {
 /* ============ POZO DE MONEDAS (v171) ============
  * Las monedas que se cuentan en «Efectivo del día» no se depositan: van a un pozo. Pozo = monedas contadas (todos los días) − depósitos de monedas.
  * Hoja POZO_MONEDAS: id, fecha, tipo (DEPOSITO), monto, banco, operacion, obs, registrado_por, registrado. */
-function asegurarPozo_() {
+function asegurarPozoRaw_() {
   if (MEMO_.__pz) return;
   const ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName('POZO_MONEDAS')) {
@@ -3413,7 +3421,7 @@ const HELADOS_ITEMS_ = [
   ["GNY-6", "GALLETA NY Coco Nutella 140x12g", "Galletas Rellenas", 7, 6],
   ["GNY-5", "GALLETA NY Limon Glaseado 110x12g", "Galletas Simples", 3, 3]
 ];
-function asegurarHelados_() {
+function asegurarHeladosRaw_() {
   if (MEMO_.__hel) return;
   const ss = SpreadsheetApp.getActive();
   if (!ss.getSheetByName('HELADOS_MOV')) {
@@ -3547,7 +3555,7 @@ const DEV_ROLES = ['BODEGA','RENDICION','SUPERVISOR'];
 const DEV_TIPOS = ['MERMA','REPROCESO'];
 
 /** Agrega la columna `rut` a DEVOLUCIONES si la hoja es de una versión anterior. */
-function asegurarColsDevoluciones_() {
+function asegurarColsDevolucionesRaw_() {
   const sh = SpreadsheetApp.getActive().getSheetByName('DEVOLUCIONES'); if (!sh) return;
   const h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0]; let n = h.filter(String).length, hecho = false;
   SCHEMA.DEVOLUCIONES.forEach(c => { if (h.indexOf(c) < 0) { sh.getRange(1, ++n).setValue(c).setFontWeight('bold'); hecho = true; } });
@@ -3688,7 +3696,7 @@ function guardarPrecios(token, cambios) {
 // A depositar = billetes contados − caja chica. Esperado = efectivo de ventas + cobranza − lo que el vendedor ya depositó.
 const BILLETES = [20000, 10000, 5000, 2000, 1000];
 const MONEDAS = [500, 100, 50, 10];   // v132: monedas por denominación; `monedas` sigue siendo el total en $ (lo usan todos los cálculos)
-function asegurarColsConteo_() {
+function asegurarColsConteoRaw_() {
   const sh = SpreadsheetApp.getActive().getSheetByName('CONTEO_EFECTIVO'); if (!sh) return;
   const h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0]; let n = h.filter(String).length, hecho = false;
   MONEDAS.forEach(m => { const c = 'm' + m; if (h.indexOf(c) < 0) { sh.getRange(1, ++n).setValue(c).setFontWeight('bold'); hecho = true; } });
@@ -4995,3 +5003,25 @@ function sugerido_(fecha, vendedor) {
   return { vendedor, base, diaNombre: DIAS[dia], nDias: fechas.length, desde: fechas[fechas.length - 1], hasta: fechas[0], items,
     totalKg: Math.round(totalKg * 10) / 10, totalUn };
 }
+
+/** Las funciones asegurar*_ revisan encabezados/hojas con varias llamadas a la planilla (cada una tarda cientos de ms). Se hacen una vez cada 6 h (y al cambiar de versión de la planilla no hace falta repetirlas). */
+function unaVez_(clave, fn) {
+  if (UNA_VEZ_[clave]) return; 
+  const c = CacheService.getScriptCache();
+  try { if (c.get('ok_' + BUILD_ + clave)) { UNA_VEZ_[clave] = 1; return; } } catch (e) {}
+  fn(); UNA_VEZ_[clave] = 1;
+  try { c.put('ok_' + BUILD_ + clave, '1', 21600); } catch (e) {}
+}
+const UNA_VEZ_ = {}, BUILD_ = 'v322';
+function asegurarColsProductos_() { unaVez_('asegurarColsProductos_', asegurarColsProductosRaw_); }
+function asegurarColsDespacho_() { unaVez_('asegurarColsDespacho_', asegurarColsDespachoRaw_); }
+function asegurarAdelantos_() { unaVez_('asegurarAdelantos_', asegurarAdelantosRaw_); }
+function asegurarAnulaciones_() { unaVez_('asegurarAnulaciones_', asegurarAnulacionesRaw_); }
+function asegurarReemplazos_() { unaVez_('asegurarReemplazos_', asegurarReemplazosRaw_); }
+function asegurarSuperCreditos_() { unaVez_('asegurarSuperCreditos_', asegurarSuperCreditosRaw_); }
+function asegurarNcEmitidas_() { unaVez_('asegurarNcEmitidas_', asegurarNcEmitidasRaw_); }
+function asegurarCajaChica_() { unaVez_('asegurarCajaChica_', asegurarCajaChicaRaw_); }
+function asegurarPozo_() { unaVez_('asegurarPozo_', asegurarPozoRaw_); }
+function asegurarHelados_() { unaVez_('asegurarHelados_', asegurarHeladosRaw_); }
+function asegurarColsDevoluciones_() { unaVez_('asegurarColsDevoluciones_', asegurarColsDevolucionesRaw_); }
+function asegurarColsConteo_() { unaVez_('asegurarColsConteo_', asegurarColsConteoRaw_); }
