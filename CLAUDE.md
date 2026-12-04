@@ -1286,3 +1286,8 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v326 — Caché por día comprimida (requiere pegar APPS_SCRIPT.js COMPLETO)
 - Caso: `getResumen` (dentro de un `batch`) tardaba 8,5 s en el servidor (Ejecuciones: doPost 8,55 s; las demás 1–2 s). Causa probable: `cargarDia_`/`byFechaRaw_`/`conCache_` no guardaban en CacheService lo que pasara de 95.000 caracteres (el límite de Google es ~100 KB por valor); el día completo de DOCUMENTOS/VENTAS_DETALLE lo pasaba y cada pantalla releía la planilla entera. Ahora se guarda comprimido (`zip_`/`unzip_`, gzip + base64, prefijo `z:`; `cachePutJ_`); la lectura acepta también el formato antiguo. Round-trip probado en Node (140 KB → 4,6 KB); sin probar en Apps Script real. `BUILD_` = v326. No cambia el cliente.
+
+## v327 — Consultas atascadas al abrir la app se reintentan; sw.js restaurado (solo frontend: app.js, sw.js)
+- Caso (DevTools + Ejecuciones del dueño): al abrir la app, `catalogo` quedó 1 min sin respuesta y se cortó, y Ejecuciones no mostró ningún doPost largo (todos 1–4 s): la petición no llegó a ejecutarse (atascada en la entrada de Google). Las siguientes responden en 2–3 s. `llamar1`: las consultas (LECTURA, `batch`, `ping`; no login ni guardados con `op`) se cortan a los 15 s y se piden de nuevo, hasta 3 intentos, antes de marcar sin conexión. Guardados: igual que antes (45 s, sin reintento).
+- **sw.js estaba vacío (0 bytes) en el commit v325** (segunda vez, ver v148): no había service worker. Restaurado desde v324 y subido a v327. Antes de cada commit revisar `wc -c sw.js`.
+- Solo sintaxis verificada; no probado en teléfono.

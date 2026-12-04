@@ -275,8 +275,16 @@ async function llamar(fn, args, extra) {
 }
 async function llamar1(fn, args, extra) {
   let r; const t0 = Date.now(); ENVUELO++; const blando = fn === 'archivoRendicion', ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), blando ? 12000 : extra && extra.op ? 45000 : 60000);
+  // v327: las primeras peticiones al abrir la app a veces se quedan detenidas en la entrada de Google (no llegan a ejecutarse: Ejecuciones no las muestra) y esperaban 60 s.
+  // Las consultas (que no escriben) se cortan a los 15 s y se piden de nuevo (hasta 3 intentos); la segunda suele responder en 2 s. Los guardados no se reintentan aquí.
+  const idem = !(extra && extra.op) && !blando && fn !== 'login' && (fn === 'batch' || fn === 'ping' || LECTURA.has(fn));
   try {
-    const res = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn, args }, extra || {})), signal: ctl.signal });
+    let res;
+    for (let intento = 1; ; intento++) {
+      const c2 = new AbortController(), t2 = setTimeout(() => c2.abort(), blando ? 12000 : idem ? 15000 : extra && extra.op ? 45000 : 60000);
+      try { res = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn, args }, extra || {})), signal: c2.signal }); clearTimeout(t2); break; }
+      catch (e3) { clearTimeout(t2); if (!(idem && intento < 3 && e3 && e3.name === 'AbortError' && !ctl.signal.aborted)) throw e3; }
+    }
     const txt = await res.text();
     try { r = JSON.parse(txt); }
     catch (e2) {   // v317: llegó una respuesta que no es de la app (Google devolvió una página de error): el internet funciona
