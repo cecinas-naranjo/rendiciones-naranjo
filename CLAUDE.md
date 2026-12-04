@@ -1280,3 +1280,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v324 — Consultas de a 3 como máximo (solo frontend: app.js, sw.js)
 - `llamar` hace cola: máx. 3 consultas en vuelo (`SLOTS`/`ESPERA`); los guardados (con `op`) no esperan. Evita la ráfaga de ~10 pedidos al abrir una pantalla. Solo sintaxis verificada.
+
+## v325 — «Sin conexión» al abrir Rendición: `archivoRendicion` se colgaba (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
+- Causa (visto en DevTools del dueño: un `exec` quedó 55,8 s y se canceló): `archivoRendicion` hacía `SpreadsheetApp.openById(id).getUrl()` de la planilla del día. Ahora arma la URL con el id, sin abrir nada. Cliente: `archivoRendicion` es llamada «blanda» (tope 12 s, y si falla no marca sin conexión ni pausa lo automático). Solo sintaxis verificada.

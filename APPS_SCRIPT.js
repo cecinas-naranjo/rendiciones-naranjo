@@ -3972,7 +3972,7 @@ function archivoRendicion(token, fecha) {
   if (reg && reg.estado === 'CERRADA' && reg.archivo_url) return { url: reg.archivo_url, cerrada: true };
   const id = PropertiesService.getScriptProperties().getProperty('ARCH_' + fecha);
   if (!id) return { url: '', cerrada: false };
-  try { return { url: SpreadsheetApp.openById(id).getUrl(), cerrada: false }; } catch (e) { return { url: '', cerrada: false }; }
+  return { url: 'https://docs.google.com/spreadsheets/d/' + id + '/edit', cerrada: false };   // v325: sin openById (se colgaba ~1 min con la planilla ocupada)
 }
 
 /* ============================ INFORME DE VENTA DIARIO MENSUAL (v241) ============================ */
@@ -5012,7 +5012,7 @@ function unaVez_(clave, fn) {
   fn(); UNA_VEZ_[clave] = 1;
   try { c.put('ok_' + BUILD_ + clave, '1', 21600); } catch (e) {}
 }
-const UNA_VEZ_ = {}, BUILD_ = 'v322';
+const UNA_VEZ_ = {}, BUILD_ = 'v325';
 function asegurarColsProductos_() { unaVez_('asegurarColsProductos_', asegurarColsProductosRaw_); }
 function asegurarColsDespacho_() { unaVez_('asegurarColsDespacho_', asegurarColsDespachoRaw_); }
 function asegurarAdelantos_() { unaVez_('asegurarAdelantos_', asegurarAdelantosRaw_); }

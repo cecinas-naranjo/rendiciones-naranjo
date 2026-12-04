@@ -274,7 +274,7 @@ async function llamar(fn, args, extra) {
   finally { const s = ESPERA.shift(); if (s) s(); else SLOTS--; }
 }
 async function llamar1(fn, args, extra) {
-  let r; const t0 = Date.now(); ENVUELO++; const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), extra && extra.op ? 45000 : 60000);
+  let r; const t0 = Date.now(); ENVUELO++; const blando = fn === 'archivoRendicion', ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), blando ? 12000 : extra && extra.op ? 45000 : 60000);
   try {
     const res = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn, args }, extra || {})), signal: ctl.signal });
     const txt = await res.text();
@@ -284,6 +284,7 @@ async function llamar1(fn, args, extra) {
       const er = new Error('El servidor de Google respondió con un error (no es tu internet)' + (m ? ': ' + m : '') + '. Espera un minuto e intenta de nuevo.'); er.red = true; er.servidor = true; throw er;
     }
   } catch (e) {
+    if (blando) { const er0 = new Error('sin respuesta'); er0.red = true; er0.blando = true; throw er0; }   // v325: el botón «Ver borrador» no debe marcar la app sin conexión
     FALLOS++; FRIO = Date.now() + Math.min(300e3, 60e3 * Math.pow(2, Math.min(FALLOS - 1, 3)));
     if (e.servidor) throw e;
     EN_LINEA = false; pintarRed();
