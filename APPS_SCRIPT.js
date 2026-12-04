@@ -640,6 +640,15 @@ function updateRow_(name, row, obj) {
   const head = SCHEMA[name];
   sh_(name).getRange(row, 1, 1, head.length).setValues([head.map(h => obj[h] === undefined ? '' : obj[h])]);
 }
+/** v316: escribe VARIAS filas de una tabla en una sola operación (antes una escritura por fila: lento y con el candado tomado). objs necesitan _row. */
+function updateRows_(name, objs) {
+  objs = (objs || []).filter(o => o && o._row); if (!objs.length) return;
+  limpiarCache_(name);
+  const head = SCHEMA[name], sh = sh_(name), n = sh.getLastRow() - 1; if (n < 1) return;
+  const rng = sh.getRange(2, 1, n, head.length), vals = rng.getValues();
+  objs.forEach(o => { if (o._row - 2 < n && o._row >= 2) vals[o._row - 2] = head.map(h => o[h] === undefined ? '' : o[h]); });
+  rng.setValues(vals);
+}
 function deleteRows_(name, rows) {
   if (!rows.length) return;
   limpiarCache_(name);
@@ -2085,11 +2094,13 @@ const INV_ITEMS = [   // [sección, nombre en Mi DTE, código en Mi DTE ('' = no
 const claveInv_ = t => normTxt_(t).replace(/[^A-Z0-9]/g, '').replace(/^PILPA/, 'PULPA').replace(/^PULKPA/, 'PULPA');
 
 /** Cambia el código de un producto en lo ya guardado (Despacho, movimientos de inventario y devoluciones). Devuelve cuántas filas cambió. */
-function remapCodigo_(viejo, nuevoCod) {
-  let n = 0; viejo = codeKey_(viejo);
+function remapCodigo_(viejo, nuevoCod) { const m = {}; m[codeKey_(viejo)] = nuevoCod; return remapCodigos_(m); }
+/** v316: traspasa varios códigos de una vez (mapa codeKey viejo → código nuevo): una lectura y una escritura por tabla. */
+function remapCodigos_(mapa) {
+  let n = 0;
   ['DESPACHO', 'INVENTARIO_MOV', 'DEVOLUCIONES'].forEach(t => {
-    const rows = read_(t).filter(x => codeKey_(x.codigo) === viejo);
-    if (!rows.length) return; rows.forEach(x => { x.codigo = nuevoCod; }); escribirCols_(t, rows, ['codigo']); n += rows.length; });
+    const rows = read_(t).filter(x => mapa[codeKey_(x.codigo)] !== undefined);
+    if (!rows.length) return; rows.forEach(x => { x.codigo = mapa[codeKey_(x.codigo)]; }); escribirCols_(t, rows, ['codigo']); n += rows.length; });
   return n;
 }
 /** v313: deja los productos del inventario con el nombre y el código de Mi DTE (INV_ITEMS). Si el producto ya existía con otro código/nombre
@@ -2102,14 +2113,14 @@ function prepararProductosInventario_() {
   prods.forEach(p => { porCod[codeKey_(p.codigo)] = p;
     if (p.seccion !== 'CAMARA') { porNom[claveInv_(p.nombre)] = porNom[claveInv_(p.nombre)] || p; if (p.nombre_inv) porInvViejo[claveInv_(p.nombre_inv)] = porInvViejo[claveInv_(p.nombre_inv)] || p; } });
   const porInvCam = {}; prods.forEach(p => { if (p.seccion === 'CAMARA') porInvCam[claveInv_(p.nombre_inv || p.nombre)] = p; });
-  const nuevos = [], res = { creados: 0, traspasados: 0, filas: 0 }; let orden = 1000;
+  const sucios = new Set(), mapa = {}, nuevos = [], res = { creados: 0, traspasados: 0, filas: 0 }; let orden = 1000;
   const usados = {}; prods.forEach(p => usados[codeKey_(p.codigo)] = 1);
   const codigoLibre = base => { let c = base, n = 2; while (usados[codeKey_(c)]) c = base + n++; usados[codeKey_(c)] = 1; return c; };
   INV_ITEMS.forEach(([sec, inv, cod, viejo]) => {
     if (sec === 'CAMARA') {                       // materia prima: sin Mi DTE, igual que antes
       if (porInvCam[claveInv_(inv)]) return;
       const pc = cod && porCod[codeKey_(cod)];
-      if (pc) { if (!pc._row) return; pc.seccion = 'CAMARA'; pc.nombre_inv = inv; if (invOculto_(pc)) pc.inv_oculto = ''; updateRow_('PRODUCTOS', pc._row, pc); return; }
+      if (pc) { if (!pc._row) return; pc.seccion = 'CAMARA'; pc.nombre_inv = inv; if (invOculto_(pc)) pc.inv_oculto = ''; sucios.add(pc); return; }
       nuevos.push({ codigo: cod ? (usados[codeKey_(cod)] = 1, cod) : codigoLibre('?CAM-' + claveInv_(inv).slice(0, 18)), nombre: inv, categoria: 'MATERIA PRIMA', unidad: 'KG', precio: '', orden: orden++, activo: true, seccion: sec, nombre_inv: inv }); res.creados++; return; }
     const p0 = viejo ? porInvViejo[claveInv_(viejo)] : null;                    // producto con el nombre antiguo del inventario
     let p1 = (cod && porCod[codeKey_(cod)]) || porNom[claveInv_(inv)] || null;   // producto de Mi DTE: por código y si no por nombre
@@ -2120,13 +2131,15 @@ function prepararProductosInventario_() {
       nuevos.push(nuevoP); usados[codeKey_(cod)] = 1; res.creados++; p1 = nuevoP;
     }
     if (p0 && p0 !== p1 && codeKey_(p0.codigo) !== codeKey_(p1.codigo)) {            // traspasa lo guardado del producto antiguo al de Mi DTE
-      res.filas += remapCodigo_(p0.codigo, p1.codigo); res.traspasados++;
+      mapa[codeKey_(p0.codigo)] = p1.codigo; res.traspasados++;
       if (p1._row) { if (p1.categoria === 'REVISAR' || !p1.categoria) p1.categoria = p0.categoria; p1.unidad = p0.unidad || p1.unidad; if (!p1.precio) p1.precio = p0.precio; }
-      p0.inv_oculto = true; p0.seccion = p0.seccion || sec; updateRow_('PRODUCTOS', p0._row, p0); }
+      p0.inv_oculto = true; p0.seccion = p0.seccion || sec; sucios.add(p0); }
     if (p1._row) {
       p1.seccion = sec; p1.nombre_inv = inv; p1.nombre = inv; p1.nombre_vis = ''; if (invOculto_(p1)) p1.inv_oculto = '';
-      updateRow_('PRODUCTOS', p1._row, p1); }
+      sucios.add(p1); }
   });
+  updateRows_('PRODUCTOS', Array.from(sucios));
+  if (Object.keys(mapa).length) res.filas = remapCodigos_(mapa);
   append_('PRODUCTOS', nuevos);
   MEMO_.PRODUCTOS = null;
   return res;
@@ -2176,12 +2189,13 @@ function aplicarNominaInventario(token) {
     if (props.getProperty('NOMINA_INV') === NOMINA_INV_) return { ok: true, yaAplicada: true };
     asegurarColsProductos_(); prepararProductosInventario_(); MEMO_.PRODUCTOS = null;
     const pos = {}; INV_ITEMS.forEach(([sec, inv], i) => pos[sec + '|' + claveInv_(inv)] = i * 10);
-    let ocultos = 0;
+    let ocultos = 0; const cambiados = [];
     read_('PRODUCTOS').forEach(p => { if (!p.seccion) return;
       const k = pos[p.seccion + '|' + claveInv_(p.nombre_inv || p.nombre)], oculto = k === undefined;
       const ord = oculto ? 5000 + num_(p.orden) : k;
       if (String(p.orden_inv) === String(ord) && invOculto_(p) === oculto) return;
-      p.orden_inv = ord; p.inv_oculto = oculto ? true : ''; if (oculto) ocultos++; updateRow_('PRODUCTOS', p._row, p); });
+      p.orden_inv = ord; p.inv_oculto = oculto ? true : ''; if (oculto) ocultos++; cambiados.push(p); });
+    updateRows_('PRODUCTOS', cambiados);
     props.setProperty('NOMINA_INV', NOMINA_INV_); props.setProperty('INV_DEST_V', String(Date.now()));
     return { ok: true, ocultos };
   });
