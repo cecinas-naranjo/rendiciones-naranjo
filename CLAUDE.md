@@ -1259,3 +1259,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v317 — La pantalla de arranque dice qué falló (solo frontend: app.js, sw.js)
 - Caso: «Sin conexión – No se pudo abrir la app» con 5G. `llamar` trataba como falta de internet cualquier respuesta que no fuera JSON (p. ej. la página de error de Google por candado/«demasiadas invocaciones»). Ahora, si llega texto que no es JSON, el error dice «El servidor de Google respondió con un error (no es tu internet): <texto>» y la pantalla de arranque lo muestra (título «El servidor no responde bien»); otros errores muestran «Detalle: …». Solo sintaxis verificada.
+
+## v318 — Función `diagnostico()` para el editor de Apps Script (requiere pegar APPS_SCRIPT.js COMPLETO)
+- Caso: la app no abre ni carga («horriblemente lento») tras las v313–v316 y no se pudo reproducir desde fuera. `diagnostico()` (solo editor, no está en `API`, no escribe): registra cuánto tarda abrir la planilla, leer USUARIOS/PRODUCTOS/SESIONES/DOCUMENTOS/PAGOS/DESPACHO/INVENTARIO_MOV, armar el catálogo, si el candado está tomado, la propiedad `NOMINA_INV` y los disparadores. Se ejecuta y se mira Ver → Registros. Solo sintaxis verificada.

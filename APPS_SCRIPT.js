@@ -2180,6 +2180,22 @@ function invDestinos_() {
 }
 const invSello_ = () => String(PropertiesService.getScriptProperties().getProperty('INV_DEST_V') || '0');
 const ROLES_INV_ = ['BODEGA', 'RENDICION', 'SUPERVISOR'];
+/** v318: DIAGNÓSTICO (solo desde el editor de Apps Script: elegir «diagnostico» y Ejecutar; no escribe nada). Mide cuánto tarda cada paso del arranque y dice si el candado está tomado. */
+function diagnostico() {
+  const t0 = Date.now(), lap = (txt, t) => Logger.log(txt + ': ' + (Date.now() - t) + ' ms');
+  MEMO_ = {}; SLICE_ = {}; VER_ = {}; TOCADAS_ = {}; ALIAS_ = null;
+  let t = Date.now(); const ss = SpreadsheetApp.getActive(); lap('abrir la planilla', t);
+  const props = PropertiesService.getScriptProperties();
+  Logger.log('NOMINA_INV guardada = ' + props.getProperty('NOMINA_INV') + ' (la del script es ' + NOMINA_INV_ + ')');
+  t = Date.now(); const lock = LockService.getScriptLock(); const tomado = lock.tryLock(2000); lap('candado (tryLock 2 s)', t);
+  Logger.log(tomado ? 'Candado LIBRE' : 'Candado TOMADO por otra ejecución (por eso todo espera)'); if (tomado) lock.releaseLock();
+  ['USUARIOS', 'PRODUCTOS', 'SESIONES', 'DOCUMENTOS', 'PAGOS', 'DESPACHO', 'INVENTARIO_MOV'].forEach(n => {
+    t = Date.now(); let k = '?'; try { MEMO_ = {}; CacheService.getScriptCache().remove('tbl_' + n); k = read_(n).length; } catch (e) { k = 'ERROR ' + e; } lap('leer ' + n + ' (' + k + ' filas)', t);
+  });
+  t = Date.now(); try { MEMO_ = {}; const p = read_('PRODUCTOS').filter(x => String(x.activo).toUpperCase() !== 'FALSE' && vigente_(x)).sort((a, b) => despPos_(a).o - despPos_(b).o).map(x => ({ n: nombreVis_(x.nombre), c: categoriaDe_(x), u: unidadInv_(x), k: kgUnidad_(x), p: packDe_(x) })); lap('armar catálogo (' + p.length + ' productos)', t); } catch (e) { Logger.log('ERROR armando catálogo: ' + e + ' ' + (e.stack || '')); }
+  Logger.log('Disparadores: ' + ScriptApp.getProjectTriggers().map(x => x.getHandlerFunction()).join(', '));
+  Logger.log('TOTAL diagnóstico: ' + (Date.now() - t0) + ' ms');
+}
 const NOMINA_INV_ = 'v8';   // v313: nombres y códigos de Mi DTE
 /** Deja los productos como la nómina del bodeguero (INV_ITEMS): crea los que faltan, ordena y oculta (sin borrar) los que ya no están. Se corre sola una vez. */
 function aplicarNominaInventario(token) {
