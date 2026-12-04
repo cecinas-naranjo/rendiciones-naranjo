@@ -1277,3 +1277,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v323 — El error de conexión dice por qué falló (solo frontend: app.js, sw.js)
 - Caso: Ejecuciones del editor muestran doPost de 1–3 s todos «Completada», pero la app dice «Sin conexión». `llamar` guarda `ULTIMO_FALLO` («sin respuesta en N s» = abortó a los 60 s, o «el navegador no pudo conectar (mensaje) a los N s») y lo muestra en «No se pudo cargar» (Detalle: …) y en el aviso. Sirve para distinguir tiempo agotado de bloqueo de red/CORS. Solo sintaxis verificada.
+
+## v324 — Consultas de a 3 como máximo (solo frontend: app.js, sw.js)
+- `llamar` hace cola: máx. 3 consultas en vuelo (`SLOTS`/`ESPERA`); los guardados (con `op`) no esperan. Evita la ráfaga de ~10 pedidos al abrir una pantalla. Solo sintaxis verificada.

@@ -265,7 +265,15 @@ function botonOcupado(b, texto) {
     se acumulaban y el servidor no se recuperaba. Ahora, tras una falla, lo automático se pausa (1 min → 2 → 4, máx. 5) y nada automático sale si ya hay algo pidiéndose. */
 let FALLOS = 0, FRIO = 0, ENVUELO = 0, ULTIMO_FALLO = '';
 const frio = () => Date.now() < FRIO || ENVUELO > 0;
+/** v324: las consultas salen de a 3 como máximo (antes una pantalla lanzaba ~10 a la vez y el servidor las atendía todas lentas). Los guardados no esperan turno. */
+let SLOTS = 0; const ESPERA = [];
 async function llamar(fn, args, extra) {
+  if (extra && extra.op) return llamar1(fn, args, extra);
+  if (SLOTS < 3) SLOTS++; else await new Promise(r => ESPERA.push(r));
+  try { return await llamar1(fn, args, extra); }
+  finally { const s = ESPERA.shift(); if (s) s(); else SLOTS--; }
+}
+async function llamar1(fn, args, extra) {
   let r; const t0 = Date.now(); ENVUELO++; const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), extra && extra.op ? 45000 : 60000);
   try {
     const res = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn, args }, extra || {})), signal: ctl.signal });
