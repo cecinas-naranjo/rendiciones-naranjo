@@ -1274,3 +1274,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v322 — Menos llamadas a la planilla por petición (requiere pegar APPS_SCRIPT.js COMPLETO)
 - `diagnostico()` mostró tablas chicas (14–655 filas) pero cada lectura de hoja tardaba 280–860 ms: el costo es la latencia de cada llamada a Sheets. Se reducen las llamadas: `sh_` lista las hojas UNA vez por petición (`HOJAS_`, antes `getSheetByName` por tabla) y las 12 funciones `asegurar*_` (encabezados/hojas; PRODUCTOS corría en CADA petición con ≥4 llamadas) pasan por `unaVez_`: se ejecutan una vez cada 6 h por versión del script (`BUILD_`, subirla al cambiar el SCHEMA; el original quedó como `asegurar*Raw_`). Solo sintaxis verificada. Subir `BUILD_` si se agregan columnas.
+
+## v323 — El error de conexión dice por qué falló (solo frontend: app.js, sw.js)
+- Caso: Ejecuciones del editor muestran doPost de 1–3 s todos «Completada», pero la app dice «Sin conexión». `llamar` guarda `ULTIMO_FALLO` («sin respuesta en N s» = abortó a los 60 s, o «el navegador no pudo conectar (mensaje) a los N s») y lo muestra en «No se pudo cargar» (Detalle: …) y en el aviso. Sirve para distinguir tiempo agotado de bloqueo de red/CORS. Solo sintaxis verificada.

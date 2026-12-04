@@ -263,10 +263,10 @@ function botonOcupado(b, texto) {
 }
 /** v319: si el servidor se pone lento, cada teléfono seguía pidiendo (refresco, precarga, ping) y las peticiones que se cortan en el teléfono siguen corriendo en Google:
     se acumulaban y el servidor no se recuperaba. Ahora, tras una falla, lo automático se pausa (1 min → 2 → 4, máx. 5) y nada automático sale si ya hay algo pidiéndose. */
-let FALLOS = 0, FRIO = 0, ENVUELO = 0;
+let FALLOS = 0, FRIO = 0, ENVUELO = 0, ULTIMO_FALLO = '';
 const frio = () => Date.now() < FRIO || ENVUELO > 0;
 async function llamar(fn, args, extra) {
-  let r; ENVUELO++; const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), extra && extra.op ? 45000 : 60000);
+  let r; const t0 = Date.now(); ENVUELO++; const ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), extra && extra.op ? 45000 : 60000);
   try {
     const res = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn, args }, extra || {})), signal: ctl.signal });
     const txt = await res.text();
@@ -279,7 +279,8 @@ async function llamar(fn, args, extra) {
     FALLOS++; FRIO = Date.now() + Math.min(300e3, 60e3 * Math.pow(2, Math.min(FALLOS - 1, 3)));
     if (e.servidor) throw e;
     EN_LINEA = false; pintarRed();
-    const er = new Error('Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.'); er.red = true; throw er;
+    ULTIMO_FALLO = (e && e.name === 'AbortError' ? 'sin respuesta en ' + Math.round((Date.now() - t0) / 1000) + ' s' : 'el navegador no pudo conectar (' + ((e && e.message) || 'error') + ') a los ' + Math.round((Date.now() - t0) / 1000) + ' s') + ' · ' + fn;
+    const er = new Error('Sin conexión con el servidor. Revisa tu internet e intenta de nuevo. [' + ULTIMO_FALLO + ']'); er.red = true; throw er;
   } finally { clearTimeout(reloj); ENVUELO--; }
   FALLOS = 0; FRIO = 0;
   if (!EN_LINEA) { EN_LINEA = true; pintarRed(); setTimeout(sincronizar, 50); }
@@ -369,7 +370,7 @@ async function api(fn, ...args) {
   try { return superponer(fn, args, copia(await pedir(fn, args, key))); }
   catch (e) {
     if (e.red && fn === 'listarAdelantos') return superponer(fn, args, []);
-    if (e.red && lectura) { toast('Sin conexión: esta pantalla todavía no se había abierto con internet.', true); throw e; }
+    if (e.red && lectura) { toast('Sin conexión: esta pantalla todavía no se había abierto con internet.' + (ULTIMO_FALLO ? ' [' + ULTIMO_FALLO + ']' : ''), true); throw e; }
     errorApi(e); throw e; }
   finally { fin(); }
 }
@@ -1053,7 +1054,7 @@ function ir(t, silencioso) {
   };
   const corre = () => {
   Promise.resolve(v(m, t)).catch(() => {
-    if (!silencioso && m.querySelector('.sk')) m.innerHTML = `<div class="empty"><b>No se pudo cargar</b>Revisa tu conexión.<br><button class="btn ghost sm" style="margin-top:10px" onclick="ir(S.tab)">Reintentar</button></div>`;
+    if (!silencioso && m.querySelector('.sk')) m.innerHTML = `<div class="empty"><b>No se pudo cargar</b>Revisa tu conexión.${ULTIMO_FALLO ? `<br><span class="muted" style="font-size:13px">Detalle: ${esc(ULTIMO_FALLO)}</span>` : ''}<br><button class="btn ghost sm" style="margin-top:10px" onclick="ir(S.tab)">Reintentar</button></div>`;
   }).finally(() => {
     S.silencio = false;
     if (silencioso) window.scrollTo(0, y);
