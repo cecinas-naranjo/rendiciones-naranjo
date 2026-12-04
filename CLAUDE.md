@@ -1268,3 +1268,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v320 — Control de carga del servidor (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
 - `doPost` lleva la lista de peticiones en curso en CacheService (`inflight`, id → hora; las de >3 min se descartan). Si ya hay `MAX_CONSULTAS_` (8) en curso, las CONSULTAS (`LECTURAS_`, salvo login) responden al tiro `OCUPADO: …` (sin leer la planilla); los guardados nunca se rechazan. Así, aunque tablets con la app vieja sigan pidiendo, el servidor se desatasca. El cliente trata `OCUPADO` como falla (pausa lo automático). Solo sintaxis verificada; el contador no es atómico (aproximado).
+
+## v321 — Lecturas por día más livianas (requiere pegar APPS_SCRIPT.js COMPLETO)
+- Pantallas lentas («tarda un mundo») aunque el servidor responda: `read_(tabla)` armaba un objeto por CADA fila de la tabla (y formateaba cada fecha con `Utilities.formatDate`) cada vez que se llamaba, y `byFecha_` luego filtraba el día. Con meses de datos en DOCUMENTOS/VENTAS_DETALLE/PAGOS eso son decenas de miles de filas por consulta. Ahora `normFecha_` recuerda cada fecha ya formateada (`FECHAS_D_`) y `readDia_(tabla, fecha)` arma solo las filas de ese día (`byFechaRaw_` la usa). `read_` y los objetos que devuelve no cambian (`filaObj_`). Solo sintaxis verificada; no medido en Apps Script real.

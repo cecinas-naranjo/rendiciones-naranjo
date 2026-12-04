@@ -550,8 +550,9 @@ function mapaTerminales_() {
   return term;
 }
 
+const FECHAS_D_ = {};   // v321: formatear una fecha cuesta una llamada a Google; hay pocas fechas distintas y miles de filas
 function normFecha_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, CFG.TZ, 'yyyy-MM-dd');
+  if (v instanceof Date) { const t = v.getTime(); return FECHAS_D_[t] || (FECHAS_D_[t] = Utilities.formatDate(v, CFG.TZ, 'yyyy-MM-dd')); }
   const s = String(v || '').trim();
   let m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
   if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
@@ -579,24 +580,34 @@ function aliasProductos_() {
   (CFG.ALIAS_PRODUCTOS || []).forEach(([dte, app]) => { const p = pp[claveInv_(app)]; if (p) ALIAS_[claveInv_(dte)] = { codigo: codeKey_(p.codigo), nombre: p.nombre }; });
   return ALIAS_;
 }
+function filaObj_(name, head, r, i) {
+  const o = { _row: i + 2 };
+  head.forEach((h, j) => o[h] = r[j] instanceof Date && (h === 'fecha' || h === 'cheque_fecha') ? normFecha_(r[j]) : r[j]);
+  if (o.fecha !== undefined) o.fecha = normFecha_(o.fecha);
+  if (name === 'PRODUCTOS' && CFG.VENTA_EN_KILOS.some(k => normTxt_(o.nombre).indexOf(k) >= 0)) o.unidad = 'KG';
+  if (name === 'VENTAS_DETALLE') { const a = aliasProductos_()[claveInv_(o.producto)]; if (a) { o.codigo = a.codigo; o.producto = a.nombre; } }   // v123: mismo producto con otro nombre en Mi DTE
+  return o;
+}
 function read_(name) {
   if (!MEMO_[name]) MEMO_[name] = valores_(name);
   const head = SCHEMA[name];
   // copia nueva de los objetos en cada llamada: quien los modifica no afecta a otras lecturas
-  return MEMO_[name].map((r, i) => {
-    const o = { _row: i + 2 };
-    head.forEach((h, j) => o[h] = r[j] instanceof Date && (h === 'fecha' || h === 'cheque_fecha') ? normFecha_(r[j]) : r[j]);
-    if (o.fecha !== undefined) o.fecha = normFecha_(o.fecha);
-    if (name === 'PRODUCTOS' && CFG.VENTA_EN_KILOS.some(k => normTxt_(o.nombre).indexOf(k) >= 0)) o.unidad = 'KG';
-    if (name === 'VENTAS_DETALLE') { const a = aliasProductos_()[claveInv_(o.producto)]; if (a) { o.codigo = a.codigo; o.producto = a.nombre; } }   // v123: mismo producto con otro nombre en Mi DTE
-    return o;
-  });
+  return MEMO_[name].map((r, i) => filaObj_(name, head, r, i));
+}
+/** v321: solo las filas de UN día (arma el objeto solo de esas filas; antes se armaban todas las de la tabla y luego se filtraba). */
+function readDia_(name, fecha) {
+  const head = SCHEMA[name], fi = head.indexOf('fecha');
+  if (fi < 0) return read_(name).filter(r => r.fecha === fecha);
+  if (!MEMO_[name]) MEMO_[name] = valores_(name);
+  const out = [];
+  MEMO_[name].forEach((r, i) => { if (normFecha_(r[fi]) === fecha) out.push(filaObj_(name, head, r, i)); });
+  return out;
 }
 function byFechaRaw_(name, fecha) {
-  if (FRESCO_ || !POR_DIA_[name]) return read_(name).filter(r => r.fecha === fecha);
+  if (FRESCO_ || !POR_DIA_[name]) return readDia_(name, fecha);
   const k = name + '|' + fecha;
   if (!SLICE_[k]) {
-    SLICE_[k] = read_(name).filter(r => r.fecha === fecha);
+    SLICE_[k] = readDia_(name, fecha);
     try { const j = JSON.stringify(SLICE_[k]); if (j.length < 95000) CacheService.getScriptCache().put('d|' + name + '|' + versiones_([name])[name] + '|' + fecha, j, TTL_DIA_); } catch (e) {}
   }
   return SLICE_[k].map(r => Object.assign({}, r));
