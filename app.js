@@ -679,7 +679,7 @@ const TABS = {
   BODEGA: [['despacho', 'Despacho', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Helados', 'stack']],
   RENDICION: [['resumen', 'Resumen del día', 'home'], ['efectivo', 'Conteo de efectivo', 'cash'], ['importar', 'Importar Mi DTE', 'upload'], ['folios', 'Detallar ventas', 'list'],
     ['despacho', 'Despacho y kilos', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'],
-    ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['COBRANZA', 'Cobranza', 'cash'], ['saldos', 'Política de créditos', 'users'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'],
+    ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['COBRANZA', 'Cobranza', 'cash'], ['deudores', 'Deudores', 'users'], ['saldos', 'Política de créditos', 'users'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'],
     ['depositos', 'Depósitos', 'bank'], ['GASTOS', 'Gastos', 'receipt'], ['cajachica', 'Caja chica', 'cash'], ['pozo', 'Pozo de monedas', 'cash'], ['PROVEEDORES', 'Proveedores', 'store'], ['CONSUMO', 'Consumo', 'box'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']]
 };
 TABS.SUPERVISOR = TABS.RENDICION.slice();
@@ -689,7 +689,7 @@ TABS.STOCK = [['inventario', 'Stock', 'box']];
 TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Política de créditos', 'users'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
 // En oficina, las pantallas se agrupan por tarea (barra lateral en computador, barra inferior en el celular)
 const GRUPOS = [['g-hoy', 'Hoy', ['importar', 'resumen', 'efectivo'], 'home'], ['g-ventas', 'Ventas', ['folios', 'super', 'distrib'], 'upload'],
-  ['g-cobro', 'Créditos', ['COBRANZA', 'saldos', 'cheques', 'notascred'], 'cash'],
+  ['g-cobro', 'Créditos', ['COBRANZA', 'deudores', 'saldos', 'cheques', 'notascred'], 'cash'],
   ['g-caja', 'Caja', ['depositos', 'GASTOS', 'cajachica', 'pozo', 'PROVEEDORES', 'CONSUMO'], 'bank'], ['g-bodega', 'Bodega', ['despacho', 'devoluciones', 'inventario', 'helados'], 'box'], ['g-mas', 'Informes', ['datos', 'informes', 'historial', 'usuarios'], 'dots']];
 const ICO_GRUPO = { 'g-hoy': 'home', 'g-ventas': 'receipt', 'g-cobro': 'cash', 'g-caja': 'bank', 'g-bodega': 'box', 'g-mas': 'chart' };
 const grupoDe = t => GRUPOS.find(g => g[2].indexOf(t) >= 0);
@@ -1023,7 +1023,7 @@ function ir(t, silencioso) {
   let m = main.firstElementChild;          // cada carga tiene su propio contenedor: si llega tarde, no pisa la pantalla nueva
   const nuevo = !silencioso || !m || !m.classList.contains('vm');
   const salir = nuevo && m && m.classList.contains('vm') && m._tab !== t && !m.querySelector('.sk');
-  const v = { hoy: vHoy, folios: vFolios, despacho: vDespacho, resumen: vResumen, importar: vImportar, depositos: vDepositos, inventario: vInventario, saldos: vSaldos, cheques: vCheques, notascred: vNotasCredito, super: m => vCanal(m, 'SUPERMERCADOS'), distrib: m => vCanal(m, 'DISTRIBUIDORES'), cajachica: vCajaChica, pozo: vPozo, usuarios: vUsuarios, datos: vDatos, devoluciones: vDevoluciones, helados: vHelados, efectivo: vEfectivo, historial: vHistorial, informes: vInformes }[t] || vMov;
+  const v = { hoy: vHoy, folios: vFolios, despacho: vDespacho, resumen: vResumen, importar: vImportar, depositos: vDepositos, inventario: vInventario, saldos: vSaldos, deudores: vDeudores, cheques: vCheques, notascred: vNotasCredito, super: m => vCanal(m, 'SUPERMERCADOS'), distrib: m => vCanal(m, 'DISTRIBUIDORES'), cajachica: vCajaChica, pozo: vPozo, usuarios: vUsuarios, datos: vDatos, devoluciones: vDevoluciones, helados: vHelados, efectivo: vEfectivo, historial: vHistorial, informes: vInformes }[t] || vMov;
   const arrancar = () => {
     if (id !== S.vistaId) return;           // la persona ya fue a otra parte durante la salida
     if (nuevo) { m = document.createElement('div'); m.className = 'vm'; main.replaceChildren(m); m.innerHTML = skeleton(4); if (!silencioso) window.scrollTo({ top: 0, behavior: 'instant' }); }
@@ -1067,7 +1067,8 @@ async function vHoy(m) {
   const tiles = [
     ['folios', 'receipt', 'Mis folios', !docs.length ? '' : pend ? `<span class="bd">${pend}</span>` : '<span class="bd ok">Listo</span>'],
     ['COBRANZA', 'cash', 'Cobranza', gb(cob.length, 'ok')],
-    ['GASTOS', 'fuel', 'Gastos', gb(gas.length, 'ok')]];
+    ['GASTOS', 'fuel', 'Gastos', gb(gas.length, 'ok')],
+    ['deudores', 'users', 'Quién me debe', '']];
   if (nAd) tiles.push(['anotados', 'receipt', 'Anotados', adRev ? `<span class="bd">${adRev} por revisar</span>` : `<span class="bd ok">${nAd}</span>`]);
   if (dep) tiles.push(['depositos', 'bank', 'Depósito', '']);
   const devSin = devs.filter(x => !x.cliente).length;
@@ -2789,6 +2790,57 @@ async function imprimirInspeccion(usuario) {
   setTimeout(() => { window.print(); setTimeout(() => { document.title = titulo; }, 500); }, 60);
 }
 
+/* ============ DEUDORES POR VENDEDOR (v312) ============ */
+/** Arma {vendedor → clientes[]} con prioridad: primero lo vencido (más días de atraso), luego lo más antiguo y de más monto. */
+function armarDeudores(pc) {
+  const plazoPol = neto => neto > 300000 ? 28 : neto > 120000 ? 21 : neto > 60000 ? 14 : 7;
+  const vs = {};
+  (pc.clientes || []).filter(c => !c.supermercado && !c.distribuidor).forEach(c => c.facturas.forEach(f => {
+    const v = f.vendedor || 'Sin vendedor', plazo = Number(c.condicion) > 0 ? Number(c.condicion) : plazoPol((f.total || f.saldo) / 1.19), atraso = (Number(f.dias) || 0) - plazo;
+    const o = (vs[v] = vs[v] || {})[c.clave] = (vs[v] || {})[c.clave] || { cliente: c.cliente, rut: c.rut, deuda: 0, vencido: 0, atrasoMax: -999, diasMax: 0, facturas: [] };
+    o.deuda += f.saldo; if (atraso > 0) o.vencido += f.saldo; o.atrasoMax = Math.max(o.atrasoMax, atraso); o.diasMax = Math.max(o.diasMax, Number(f.dias) || 0);
+    o.facturas.push({ tipo: f.tipo, folio: f.folio, fecha: f.fecha, dias: Number(f.dias) || 0, saldo: f.saldo, atraso, cheque: f.cheque });
+  }));
+  return Object.keys(vs).sort().map(v => {
+    const cl = Object.keys(vs[v]).map(k => vs[v][k]).sort((a, b) => (b.vencido > 0) - (a.vencido > 0) || b.atrasoMax - a.atrasoMax || b.deuda - a.deuda);
+    cl.forEach(c => c.facturas.sort((a, b) => b.dias - a.dias));
+    return { vendedor: v, clientes: cl, deuda: cl.reduce((a, c) => a + c.deuda, 0), vencido: cl.reduce((a, c) => a + c.vencido, 0) };
+  });
+}
+async function vDeudores(m) {
+  const pc = await api('porCobrar', S.sess.token), vend = S.sess.rol === 'VENDEDOR';
+  const gr = armarDeudores(pc), sel = S.deuV && gr.some(g => g.vendedor === S.deuV) ? S.deuV : '';
+  const ver = gr.filter(g => !sel || g.vendedor === sel);
+  const tot = ver.reduce((a, g) => a + g.deuda, 0), venc = ver.reduce((a, g) => a + g.vencido, 0), ncl = ver.reduce((a, g) => a + g.clientes.length, 0);
+  const chip = c => c.vencido > 0 ? `<span class="chip bad">Vencido ${clp(c.vencido)}</span>` : c.atrasoMax >= -3 ? '<span class="chip warn">Vence pronto</span>' : '<span class="chip ok">Al día</span>';
+  render(m, `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><h2 class="grow" style="margin:0">${vend ? 'Quién me debe' : 'Deudores por vendedor'}</h2>
+      ${vend ? '<button class="btn ghost sm" id="dvx" type="button">‹ Volver</button>' : ''}
+      <button class="btn cu sm" id="dpr" type="button">Imprimir listado</button></div>
+    ${!vend && gr.length > 1 ? `<select class="in" id="dvs" style="margin-top:10px"><option value="">Todos los vendedores</option>${gr.map(g => `<option ${g.vendedor === sel ? 'selected' : ''}>${esc(g.vendedor)}</option>`).join('')}</select>` : ''}
+    <div class="kpis" style="margin-top:10px"><div><span>Deben</span><b>${clp(tot)}</b><small>${ncl} cliente${ncl === 1 ? '' : 's'}</small></div><div><span>Vencido</span><b>${clp(venc)}</b><small>${venc ? 'cobrar primero' : 'nada vencido'}</small></div></div>
+    <p class="muted" style="margin:8px 2px">Ordenados por prioridad: primero los que ya pasaron su plazo.</p>
+    ${ver.length ? ver.map(g => `<section style="margin-top:16px"><div class="row" style="gap:10px;border-bottom:2px solid var(--ink,#2A1F1A);padding-bottom:4px"><h3 class="grow" style="margin:0">${esc(g.vendedor)}</h3><b>${clp(g.deuda)}</b></div>
+      ${g.clientes.map((c, i) => `<details class="cfac" style="display:block;margin-top:8px"><summary class="row" style="gap:10px;cursor:pointer"><span class="grow"><b>${i + 1}. ${esc(c.cliente)}</b><div class="muted">${c.facturas.length} factura${c.facturas.length === 1 ? '' : 's'} · la más antigua hace ${c.diasMax} días</div></span>${chip(c)}<b>${clp(c.deuda)}</b></summary>
+        <div class="tw" style="margin-top:8px"><table><thead><tr><th>Documento</th><th>Fecha</th><th>Días</th><th class="r">Saldo</th></tr></thead><tbody>${c.facturas.map(f => `<tr><td>${esc(String(f.tipo || '').replace(' Electrónica', ''))} ${esc(f.folio)}${f.cheque ? ' · cheque' : ''}</td><td>${fcorta(f.fecha)}</td><td><span class="chip ${f.atraso > 0 ? 'bad' : 'ok'}">${f.dias}</span></td><td class="r">${clp(f.saldo)}</td></tr>`).join('')}</tbody></table></div></details>`).join('')}</section>`).join('')
+      : '<div class="card" style="margin-top:14px"><div class="muted">No hay deudas registradas.</div></div>'}`);
+  const x = $('#dvx', m); if (x) x.onclick = () => ir('hoy');
+  const s = $('#dvs', m); if (s) s.onchange = () => { S.deuV = s.value; ir('deudores', true); };
+  $('#dpr', m).onclick = () => imprimirDeudores(ver);
+}
+/** Listado impreso: una hoja por vendedor, cada cliente en su bloque con sus facturas y una casilla para marcar. */
+function imprimirDeudores(grupos) {
+  const hoy = hoyCL(), fc = fcorta(hoy);
+  const html = grupos.map(g => `<section class="ins"><div class="hd"><div><span class="n">Deudores · ${esc(g.vendedor)}</span><small>${g.clientes.length} cliente${g.clientes.length === 1 ? '' : 's'} · ordenados por prioridad (lo vencido primero)</small></div>
+    <div class="r"><b>${clp(g.deuda)}</b><small>Vencido ${clp(g.vencido)} · al ${fc}</small></div></div>
+    ${g.clientes.map((c, i) => `<div class="blk"><table class="s"><tr class="sub"><td>${i + 1}. ${esc(c.cliente)}${c.rut ? ` <small style="white-space:nowrap">${esc(c.rut)}</small>` : ''}</td><td class="m">${clp(c.deuda)}</td></tr></table>
+      <table class="d">${c.facturas.map(f => `<tr><td>${esc(String(f.tipo || '').replace(' Electrónica', ''))} ${esc(f.folio)}${f.cheque ? ' (cheque)' : ''}</td><td class="g">${fcorta(f.fecha)}</td><td class="g">${f.dias} días${f.atraso > 0 ? ' · VENCIDA' : ''}</td><td class="m">${clp(f.saldo)}</td><td class="ck"><i></i></td></tr>`).join('')}</table></div>`).join('')}
+    <div class="ft">${esc(g.vendedor)} · listado al ${fc}</div></section>`).join('');
+  let box = $('#imprimir'); if (!box) { box = document.createElement('div'); box.id = 'imprimir'; document.body.appendChild(box); }
+  box.innerHTML = html;
+  const titulo = document.title; document.title = 'Deudores ' + fc;
+  setTimeout(() => { window.print(); setTimeout(() => { document.title = titulo; }, 500); }, 60);
+}
+
 /* ============ IMPORTAR MI DTE ============ */
 /** El lector de Excel se baja solo cuando se necesita (pesa ~900 KB). */
 let _xlsx = null;
@@ -4322,11 +4374,23 @@ async function vSuper(m) {
       <div style="font-size:30px;font-weight:800;margin:2px 0">${clp(r.venta)}</div>
       <div class="muted">${clp(neto(r.venta))} sin IVA (el que va al Reporte de venta) · ${r.docs} documento${r.docs === 1 ? '' : 's'}</div>
       ${r.clientes.length ? `<div style="margin-top:10px">${r.clientes.map(c => `<div class="row" style="gap:10px;padding:5px 0;border-top:1px solid #eee"><span class="grow">${esc(c.cliente)}</span><b>${clp(c.venta)}</b></div>`).join('')}</div>` : '<div class="muted" style="margin-top:8px">Nada facturado este día.</div>'}</div>
+    ${tablaKilosSuper(r.kilosProd, 'Kilos que salieron el ' + fechaLarga(f))}
     <div class="muted" style="margin:10px 2px">En el mes (hasta este día): <b>${clp(rm.venta)}</b> con IVA · ${clp(neto(rm.venta))} sin IVA</div>
     <div id="scr"></div>
     ${sc && sc.cargado ? '' : `<details class="mas" style="margin-top:14px"><summary>Lo que deben (${deben.length ? clp(rm.deuda) : 'nada'})</summary>`}
       ${deben.length ? `<div class="tw" style="margin-top:8px"><table><thead><tr><th>Cliente</th><th class="r">Debe</th><th class="r">Vencido</th></tr></thead><tbody>${deben.map(c => `<tr><td>${esc(c.cliente)}</td><td class="r">${clp(c.deuda)}</td><td class="r">${c.vencida ? clp(c.vencida) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No hay deuda registrada.</p>'}${sc && sc.cargado ? '' : '</details>'}`);
   pintarSuperCred(m, sc);
+}
+/** v312: kilos por producto de lo que sale a supermercados (Despacho) y lo facturado. */
+function tablaKilosSuper(kp, titulo) {
+  const kg = n => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('es-CL');
+  const xs = (kp || []).filter(o => o.salida || o.facturado);
+  if (!xs.length) return `<div class="card" style="margin-top:12px"><b>${esc(titulo)}</b><div class="muted" style="margin-top:6px">No hay kilos anotados este día.</div></div>`;
+  const t = k => xs.reduce((a, o) => a + (o[k] || 0), 0), neto = o => o.salida - o.retorno;
+  return `<div class="card" style="margin-top:12px"><b>${esc(titulo)}</b>
+    <div class="tw" style="margin-top:8px"><table><thead><tr><th>Producto</th><th class="r">Salió</th><th class="r">Facturado</th></tr></thead><tbody>
+    ${xs.map(o => `<tr><td>${esc(o.producto)}</td><td class="r">${o.salida ? kg(neto(o)) + ' kg' : '—'}${o.retorno ? `<div class="muted">volvieron ${kg(o.retorno)}</div>` : ''}</td><td class="r">${o.facturado ? kg(o.facturado) + ' kg' : '—'}</td></tr>`).join('')}
+    <tr><td><b>Total</b></td><td class="r"><b>${kg(t('salida') - t('retorno'))} kg</b></td><td class="r"><b>${kg(t('facturado'))} kg</b></td></tr></tbody></table></div></div>`;
 }
 /** Cobranza de supermercados (v259): se sube la planilla de la encargada de créditos y aquí se ve cómo van las facturas. */
 function leerCobranzaSuper(wb) {

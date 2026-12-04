@@ -4670,9 +4670,12 @@ function canal_(canal, desde, hasta) {
     o.cantidad += sg * num_(l.cantidad); o.total += sg * num_(l.total); if (o.unidad === 'KG') kilosFact += sg * num_(l.cantidad); });
   // lo que sale de bodega para este canal (Despacho)
   const esDesp = v => canal === 'SUPERMERCADOS' ? (v === 'SUPERMERCADOS' || v === 'DISTRIBUIDOR') : /^DIST:/.test(String(v));
-  const dp = {}; let kSal = 0, kRet = 0;
+  const dp = {}, kp = {}; let kSal = 0, kRet = 0;
+  // v312: kilos por producto (facturado vs lo que salió en Despacho)
+  Object.keys(pr).forEach(k => { if (pr[k].unidad === 'KG') kp[k] = { producto: pr[k].producto, facturado: pr[k].cantidad, salida: 0, retorno: 0 }; });
   read_('DESPACHO').forEach(x => { if (!en(x.fecha) || !esDesp(x.vendedor)) return;
     const k = codeKey_(x.codigo); if ((unidad[k] || x.unidad) !== 'KG') return;
+    const kk = kp[k] = kp[k] || { producto: nombreP[k] || x.producto || x.codigo, facturado: 0, salida: 0, retorno: 0 }; kk.salida += num_(x.salida); kk.retorno += num_(x.retorno);
     const quien = canal === 'DISTRIBUIDORES' ? String(x.vendedor).replace(/^DIST:/, '') : 'Supermercados', o = dp[quien] = dp[quien] || { nombre: quien, salida: 0, retorno: 0 };
     o.salida += num_(x.salida); o.retorno += num_(x.retorno); kSal += num_(x.salida); kRet += num_(x.retorno); });
   const nDias = diasEntre_(desde, hasta) + 1, serie = []; for (let i = 0; i < nDias; i++) { const f = sumarDias_(desde, i); serie.push([f, r0(serieM[f])]); }
@@ -4683,6 +4686,8 @@ function canal_(canal, desde, hasta) {
     formas: { efectivo: r0(formas.EFECTIVO), transferencia: r0(formas.TRANSFERENCIA), cheque: r0(formas.CHEQUE), credito: r0(formas.CREDITO) },
     deuda: r0(deuda), vencida: r0(vencida), serie, clientes,
     productos: Object.keys(pr).map(k => pr[k]).map(o => ({ producto: o.producto, unidad: o.unidad, cantidad: Math.round(o.cantidad * 100) / 100, total: r0(o.total) })).sort((a, b) => b.total - a.total).slice(0, 25),
+    kilosProd: Object.keys(kp).map(k => kp[k]).map(o => ({ producto: nombreVis_(o.producto), facturado: Math.round(o.facturado * 100) / 100, salida: Math.round(o.salida * 100) / 100, retorno: Math.round(o.retorno * 100) / 100 }))
+      .filter(o => o.facturado || o.salida || o.retorno).sort((a, b) => Math.max(b.salida, b.facturado) - Math.max(a.salida, a.facturado)),
     kilos: { facturados: Math.round(kilosFact * 100) / 100, salida: Math.round(kSal * 100) / 100, retorno: Math.round(kRet * 100) / 100, despachados: Math.round((kSal - kRet) * 100) / 100,
       porDestino: Object.keys(dp).map(k => dp[k]).map(o => ({ nombre: o.nombre, salida: Math.round(o.salida * 100) / 100, retorno: Math.round(o.retorno * 100) / 100 })).sort((a, b) => b.salida - a.salida) } };
 }
