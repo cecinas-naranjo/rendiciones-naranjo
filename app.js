@@ -204,7 +204,14 @@ const claveApi = (fn, args) => fn + '|' + JSON.stringify(args);
    por eso antes «Cobrado hoy»/«Gastos» no mostraban lo recién registrado y al agregar otro aparecía el anterior). */
 const LISTAS_TRAS_ESCRIBIR = /^(getCajaChica|getPozoMonedas|listarMov|porCobrar|efectivoParaDepositar|listarDevoluciones|getConteoEfectivo|listarAdelantos|listarAnulaciones|anulacionesPendientes)\|/;
 const ESCRITURAS_DE_LISTA = new Set(['guardarCajaChica', 'borrarCajaChica', 'guardarDepositoMonedas', 'borrarDepositoMonedas', 'guardarMov', 'borrarMov', 'editarCobranza', 'guardarCobro', 'guardarDeposito', 'guardarDevolucion', 'borrarDevolucion', 'adelantarFolio', 'borrarAdelanto', 'editarAdelanto', 'solicitarAnulacion', 'borrarAnulacion', 'guardarConteoEfectivo']);
-function purgarListas() { Array.from(CACHE.keys()).forEach(k => { if (LISTAS_TRAS_ESCRIBIR.test(k)) CACHE.delete(k); }); guardarCache(); }
+/* v315: sin internet NO se borra la copia (queda marcada vieja y se le superpone lo pendiente): así Cobranza etc. siguen abriendo en ruta.
+   Con internet se borra para pedir lo fresco y se vuelve a precargar por detrás, para que la copia exista si después se pierde la señal. */
+function purgarListas() {
+  const enLinea = typeof EN_LINEA === 'undefined' || EN_LINEA;
+  Array.from(CACHE.keys()).forEach(k => { if (LISTAS_TRAS_ESCRIBIR.test(k)) { if (enLinea) CACHE.delete(k); else CACHE.get(k).viejo = true; } });
+  guardarCache();
+  if (enLinea && S.sess && (S.sess.rol === 'VENDEDOR' || S.sess.rol === 'BODEGA')) setTimeout(() => { try { precargar(S.sess.rol === 'VENDEDOR' ? ['COBRANZA', 'GASTOS', 'folios', 'depositos', 'devoluciones'] : ['devoluciones']); } catch (e) {} }, 1500);
+}
 const FRESCURA = 20e3;      // si lo guardado tiene menos de 20 s no se vuelve a pedir al servidor
 
 // indicador "trabajando": barra arriba + aviso abajo con el mensaje; el botón tocado muestra su propio "Guardando…"
