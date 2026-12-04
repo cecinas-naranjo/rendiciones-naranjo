@@ -283,7 +283,7 @@ async function llamar(fn, args, extra) {
   } finally { clearTimeout(reloj); ENVUELO--; }
   FALLOS = 0; FRIO = 0;
   if (!EN_LINEA) { EN_LINEA = true; pintarRed(); setTimeout(sincronizar, 50); }
-  if (!r.ok) throw new Error(r.error);
+  if (!r.ok) { if (String(r.error).indexOf('OCUPADO') === 0) { FALLOS++; FRIO = Date.now() + 60e3 * Math.min(FALLOS, 4); } throw new Error(r.error); }
   return r.data;
 }
 const EN_CURSO = new Map();

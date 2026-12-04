@@ -320,6 +320,9 @@ function doPost(e) {
     if (!fn) throw new Error('Acción desconocida: ' + req.fn);
     // Solo las consultas (que no escriben) pueden usar la caché por día; cualquier otra acción lee siempre la planilla.
     FRESCO_ = !LECTURAS_[req.fn];
+    // v320: si ya hay muchas peticiones en curso, las CONSULTAS (no los guardados) se rechazan al tiro para que el servidor se desatasque
+    miId_ = Utilities.getUuid().slice(0, 8);
+    if (entrar_(!!LECTURAS_[req.fn] && req.fn !== 'login')) return json_({ ok: false, error: 'OCUPADO: el servidor está con mucho trabajo. Espera un minuto.' });
     // Guardados que la app envía de nuevo desde su cola (se cortó internet): si ya se aplicó, no se repite.
     const op = req.op ? String(req.op).slice(0, 40) : '';
     if (op && req.rep && NO_REPETIR_[req.fn] && opAplicada_(op)) return json_({ ok: true, data: { duplicado: true } });
@@ -329,8 +332,26 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
   } finally {
+    salir_();
     cerrarPeticion_();
   }
+}
+/** v320: control de carga. Lista de peticiones en curso en CacheService (id → hora de inicio); las de más de 3 min se consideran terminadas. */
+let miId_ = '', entro_ = false;
+const MAX_CONSULTAS_ = 8;
+function entrar_(esConsulta) {
+  entro_ = false;
+  try {
+    const c = CacheService.getScriptCache(); let l = {}; try { l = JSON.parse(c.get('inflight') || '{}'); } catch (e) {}
+    const ahora = Date.now(); Object.keys(l).forEach(k => { if (ahora - l[k] > 180000) delete l[k]; });
+    if (esConsulta && Object.keys(l).length >= MAX_CONSULTAS_) { c.put('inflight', JSON.stringify(l), 300); return true; }
+    l[miId_] = ahora; entro_ = true; c.put('inflight', JSON.stringify(l), 300);
+  } catch (e) {}
+  return false;
+}
+function salir_() {
+  if (!entro_) return;
+  try { const c = CacheService.getScriptCache(); const l = JSON.parse(c.get('inflight') || '{}'); delete l[miId_]; c.put('inflight', JSON.stringify(l), 300); } catch (e) {}
 }
 
 /** Guardados que agregan filas: si la app los reenvía (se cortó internet y no se supo si llegaron), se reconocen por su `op` y no se duplican. */

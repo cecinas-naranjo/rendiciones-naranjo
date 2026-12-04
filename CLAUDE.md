@@ -1265,3 +1265,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v319 — Lo automático se pausa si el servidor falla (solo frontend: app.js, sw.js)
 - Caso: app que no abre ni carga en todos los teléfonos con el servidor vivo (doGet y ejecuciones del editor bien). Hipótesis: las peticiones que el teléfono corta a los 60 s siguen corriendo en Google; con refresco cada 15 s, precarga, ping y sincronizar en varios equipos se acumulan y el servidor no se recupera. `llamar` cuenta `FALLOS`/`FRIO`/`ENVUELO`: tras una falla, refresco automático, precarga, revalidación y pings se pausan 1→2→4→5 min, y nada automático sale mientras haya una petición en vuelo. Lo que la persona toca sigue saliendo. Solo sintaxis verificada; causa de fondo no confirmada.
+
+## v320 — Control de carga del servidor (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js)
+- `doPost` lleva la lista de peticiones en curso en CacheService (`inflight`, id → hora; las de >3 min se descartan). Si ya hay `MAX_CONSULTAS_` (8) en curso, las CONSULTAS (`LECTURAS_`, salvo login) responden al tiro `OCUPADO: …` (sin leer la planilla); los guardados nunca se rechazan. Así, aunque tablets con la app vieja sigan pidiendo, el servidor se desatasca. El cliente trata `OCUPADO` como falla (pausa lo automático). Solo sintaxis verificada; el contador no es atómico (aproximado).
