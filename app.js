@@ -273,16 +273,33 @@ async function llamar(fn, args, extra) {
   try { return await llamar1(fn, args, extra); }
   finally { const s = ESPERA.shift(); if (s) s(); else SLOTS--; }
 }
+/** v329: consulta idempotente con «cobertura»: si la primera no responde en 6 s se lanza otra igual y vale la que responda primero (la otra se cancela).
+    Las pegadas de Google al abrir la app duraban 15 s (hasta cortarse); así bajan a ~7 s. `c2` es el cancelador del intento: abortarlo cancela ambas. */
+function fetchCubierto(cuerpo, c2) {
+  return new Promise((ok, ko) => {
+    const cs = []; let vivas = 0, fin = false, h = null;
+    const lanzar = () => {
+      const c = new AbortController(); cs.push(c); vivas++;
+      fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo, signal: c.signal })
+        .then(r => { if (fin) return; fin = true; clearTimeout(h); cs.forEach(x => { if (x !== c) x.abort(); }); ok(r); })
+        .catch(e => { vivas--; if (!fin && vivas === 0) { fin = true; clearTimeout(h); ko(e); } });
+    };
+    c2.signal.addEventListener('abort', () => { cs.forEach(x => x.abort()); });
+    lanzar();
+    h = setTimeout(() => { if (!fin) lanzar(); }, 6000);
+  });
+}
 async function llamar1(fn, args, extra) {
   let r; const t0 = Date.now(); ENVUELO++; const blando = fn === 'archivoRendicion', ctl = new AbortController(), reloj = setTimeout(() => ctl.abort(), blando ? 12000 : extra && extra.op ? 45000 : 60000);
   // v327: las primeras peticiones al abrir la app a veces se quedan detenidas en la entrada de Google (no llegan a ejecutarse: Ejecuciones no las muestra) y esperaban 60 s.
   // Las consultas (que no escriben) se cortan a los 15 s y se piden de nuevo (hasta 3 intentos); la segunda suele responder en 2 s. Los guardados no se reintentan aquí.
   const idem = !(extra && extra.op) && !blando && fn !== 'login' && (fn === 'batch' || fn === 'ping' || LECTURA.has(fn));
+  const cubre = idem && (fn === 'batch' || fn === 'ping' || fn === 'catalogo');   // v329: consultas baratas: si a los 6 s no responde, se lanza una segunda en paralelo
   try {
     let res;
     for (let intento = 1; ; intento++) {
       const c2 = new AbortController(), t2 = setTimeout(() => c2.abort(), blando ? 12000 : idem ? 15000 : extra && extra.op ? 45000 : 60000);
-      try { res = await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn, args }, extra || {})), signal: c2.signal }); clearTimeout(t2); break; }
+      try { res = await (cubre ? fetchCubierto(JSON.stringify(Object.assign({ fn, args }, extra || {})), c2) : fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ fn, args }, extra || {})), signal: c2.signal })); clearTimeout(t2); break; }
       catch (e3) { clearTimeout(t2); if (!(idem && intento < 3 && e3 && e3.name === 'AbortError' && !ctl.signal.aborted)) throw e3; }
     }
     const txt = await res.text();

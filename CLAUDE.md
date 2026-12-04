@@ -1294,3 +1294,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v328 — Sin aviso rojo «sin respuesta» al abrir Rendición (solo frontend: app.js, sw.js)
 - `archivoRendicion` (botón «Ver borrador», llamada «blanda» de 12 s) ya no muestra aviso si no responde: `api()` relanza el error `blando` sin `errorApi`. Solo sintaxis verificada.
+
+## v329 — Consultas baratas con segunda petición a los 6 s (solo frontend: app.js, sw.js)
+- Medido en el navegador integrado (sesión real): tras estar quieto, la primera consulta (`batch`) quedó pegada 15 s en Google y el reintento respondió en 1,5 s. `fetchCubierto` (solo `batch`, `ping`, `catalogo`): si a los 6 s no hay respuesta lanza una segunda igual y vale la que responda primero (cancela la otra); la pegada baja de ~16 s a ~7,5 s. Las demás consultas siguen cortando a los 15 s y reintentando (v327). Probado la lógica con `fetch` simulado en Node; no probado con pegadas reales de Google.
+- Medidas de ese día (servidor): `listarAnulaciones` 12 s, `listarAdelantos` 12,4 s, `getSaldosClientes` 11,7 s, `getKpis` 8,5 s, `misDocumentos` 4,3 s (aislar cuál es lento por sí misma y cuál por competir con otras llamadas no se pudo). Pendiente posible: cachear ADELANTOS/ANULACIONES por versión como las tablas por día.
