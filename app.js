@@ -386,6 +386,7 @@ async function api(fn, ...args) {
   const fin = trabajando(fn, !lectura);
   try { return superponer(fn, args, copia(await pedir(fn, args, key))); }
   catch (e) {
+    if (e.blando) throw e;   // v328: «Ver borrador» es opcional: si no responde, sin aviso
     if (e.red && fn === 'listarAdelantos') return superponer(fn, args, []);
     if (e.red && lectura) { toast('Sin conexión: esta pantalla todavía no se había abierto con internet.' + (ULTIMO_FALLO ? ' [' + ULTIMO_FALLO + ']' : ''), true); throw e; }
     errorApi(e); throw e; }

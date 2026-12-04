@@ -1291,3 +1291,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 - Caso (DevTools + Ejecuciones del dueño): al abrir la app, `catalogo` quedó 1 min sin respuesta y se cortó, y Ejecuciones no mostró ningún doPost largo (todos 1–4 s): la petición no llegó a ejecutarse (atascada en la entrada de Google). Las siguientes responden en 2–3 s. `llamar1`: las consultas (LECTURA, `batch`, `ping`; no login ni guardados con `op`) se cortan a los 15 s y se piden de nuevo, hasta 3 intentos, antes de marcar sin conexión. Guardados: igual que antes (45 s, sin reintento).
 - **sw.js estaba vacío (0 bytes) en el commit v325** (segunda vez, ver v148): no había service worker. Restaurado desde v324 y subido a v327. Antes de cada commit revisar `wc -c sw.js`.
 - Solo sintaxis verificada; no probado en teléfono.
+
+## v328 — Sin aviso rojo «sin respuesta» al abrir Rendición (solo frontend: app.js, sw.js)
+- `archivoRendicion` (botón «Ver borrador», llamada «blanda» de 12 s) ya no muestra aviso si no responde: `api()` relanza el error `blando` sin `errorApi`. Solo sintaxis verificada.
