@@ -1411,12 +1411,15 @@ function listarAdelantos(token, fecha, vendedor) {
   fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(fecha || '')) ? String(fecha) : hoy_();
   asegurarAdelantos_();
   const v = u.rol === 'VENDEDOR' ? u.usuario : String(vendedor || '');
+  // v330: leía TODO el historial de DOCUMENTOS en cada llamada (12 s). Ahora el resultado se guarda ligado a las versiones de ADELANTOS, DOCUMENTOS y USUARIOS.
+  return conCache_('adel|' + fecha + '|' + v, ['ADELANTOS', 'DOCUMENTOS', 'USUARIOS'], () => {
   const ix = indiceDocs_();
   return read_('ADELANTOS').filter(a => enDiaAdel_(a, fecha) && (!v || a.vendedor === v))
     .map(a => { const d = docDeAdelanto_(a, ix.docs, ix.porFolio);
       return { id: a.id, pagos: lineasDe_(a), rut: a.rut || '', tipo: /bol/i.test(a.tipo) ? 'Boleta' : 'Factura', folio: a.folio, monto: num_(a.monto), forma: a.forma, banco: a.banco, estado: a.estado, nota: a.nota, vendedor: a.vendedor,
         nc: lineasDe_(a).filter(x => x.forma === 'NOTA_CREDITO').reduce((t, x) => t + num_(x.monto), 0), cliente: a.cliente || '', anotado: a.registrado, resuelto: a.resuelto, llego: !!d, docCliente: d ? d.cliente : '', docTotal: d ? num_(d.total) : 0, docEstado: d ? d.estado : '' }; })
     .reverse();
+  });
 }
 /** v260: boletas genéricas («CLIENTE BOLETA») emitidas desde oficina/bodega, para asignarlas a un distribuidor. Últimos 30 días. */
 function listarBoletasSinCliente(token) {
@@ -1582,8 +1585,11 @@ function listarAnulaciones(token, fecha, vendedor) {
   const u = auth_(token);
   fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(fecha || '')) ? String(fecha) : hoy_();
   const v = u.rol === 'VENDEDOR' ? u.usuario : String(vendedor || '');
-  const docs = {}; byFecha_('DOCUMENTOS', fecha).forEach(d => docs[d.folio_key] = d);
-  return anulacionesDe_(fecha).filter(a => !v || a.vendedor === v).map(a => formatoAnul_(a, docs)).reverse();
+  // v330: ligado a las versiones de ANULACIONES, DOCUMENTOS y USUARIOS (rinde con el día anterior).
+  return conCache_('anul|' + fecha + '|' + v, ['ANULACIONES', 'DOCUMENTOS', 'USUARIOS'], () => {
+    const docs = {}; byFecha_('DOCUMENTOS', fecha).forEach(d => docs[d.folio_key] = d);
+    return anulacionesDe_(fecha).filter(a => !v || a.vendedor === v).map(a => formatoAnul_(a, docs)).reverse();
+  });
 }
 function anulacionesPendientes(token) {
   auth_(token, ROLES_AUTORIZAN);
@@ -5016,7 +5022,7 @@ function unaVez_(clave, fn) {
   fn(); UNA_VEZ_[clave] = 1;
   try { c.put('ok_' + BUILD_ + clave, '1', 21600); } catch (e) {}
 }
-const UNA_VEZ_ = {}, BUILD_ = 'v326';
+const UNA_VEZ_ = {}, BUILD_ = 'v330';
 function asegurarColsProductos_() { unaVez_('asegurarColsProductos_', asegurarColsProductosRaw_); }
 function asegurarColsDespacho_() { unaVez_('asegurarColsDespacho_', asegurarColsDespachoRaw_); }
 function asegurarAdelantos_() { unaVez_('asegurarAdelantos_', asegurarAdelantosRaw_); }
