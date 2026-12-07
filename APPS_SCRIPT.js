@@ -2175,7 +2175,7 @@ function prepararProductosInventario_() {
   const esDestino = p => p && (destCod[codeKey_(p.codigo)] || destNom[p.seccion + '|' + claveInv_(p.nombre_inv || p.nombre)]);   // v332: un producto que ya es de la nómina nunca es «el antiguo» de otro
   INV_ITEMS.forEach(([sec, inv, cod, viejo]) => {
     if (sec === 'CAMARA') {                       // materia prima: sin Mi DTE, igual que antes
-      if (porInvCam[claveInv_(inv)]) return;
+      if (porInvCam[claveInv_(inv)]) { const pe = porInvCam[claveInv_(inv)]; if (pe._row && (String(pe.activo).toUpperCase() === 'FALSE' || invOculto_(pe) || pe.seccion !== 'CAMARA')) { pe.activo = true; pe.seccion = 'CAMARA'; pe.nombre_vis = ''; if (invOculto_(pe)) pe.inv_oculto = ''; sucios.add(pe); } return; }   // v337: si ya existía pero estaba inactivo u oculto, se reactiva
       const pc = cod && porCod[codeKey_(cod)], pv = viejo ? porInvCam[claveInv_(viejo)] : null;
       if (pv && pv._row && (!pc || pc === pv)) {   // v331: se renombra al nombre de Mi DTE (y toma su código, traspasando lo guardado)
         if (cod && codeKey_(pv.codigo) !== codeKey_(cod)) { mapa[codeKey_(pv.codigo)] = cod; pv.codigo = cod; usados[codeKey_(cod)] = 1; res.traspasados++; }
@@ -2259,7 +2259,7 @@ function diagnostico() {
   Logger.log('Disparadores: ' + ScriptApp.getProjectTriggers().map(x => x.getHandlerFunction()).join(', '));
   Logger.log('TOTAL diagnóstico: ' + (Date.now() - t0) + ' ms');
 }
-const NOMINA_INV_ = 'v13';   // v313: nombres y códigos de Mi DTE
+const NOMINA_INV_ = 'v14';   // v313: nombres y códigos de Mi DTE
 /** Deja los productos como la nómina del bodeguero (INV_ITEMS): crea los que faltan, ordena y oculta (sin borrar) los que ya no están. Se corre sola una vez. */
 function aplicarNominaInventario(token) {
   auth_(token, ROLES_INV_);
