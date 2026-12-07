@@ -1989,7 +1989,7 @@ async function vDespacho(m) {
     <div id="vac" class="vac" hidden></div>
     <div id="bdev" class="bdev" hidden></div>
     <div class="dtool" id="dtool"><input class="in" id="dq" type="search" placeholder="Buscar producto (ej. longaniza, queso)…" autocomplete="off" value="${esc(S.dq || '')}">
-      <div class="dchips" id="dchips"><button type="button" data-c="">Todos</button>${orden.map(c => `<button type="button" data-c="${esc(c)}">${esc(CATS[c] || c)}</button>`).join('')}<button type="button" id="dedn" class="btn ghost sm" style="margin-left:auto">✎ Editar nombres</button></div></div>
+      <div class="dchips" id="dchips"><button type="button" data-c="">Todos</button>${orden.map(c => `<button type="button" data-c="${esc(c)}">${esc(CATS[c] || c)}</button>`).join('')}</div></div>
     <div class="dth" id="dth"><span>Producto</span><span id="rfh"></span><span>Kilos</span><span>Unidades</span><span></span></div>
     <div id="dt" class="dt dm-${S.dmod} todos">${ordenG.map(c => gcats[c].map((p, i) => { const f = reg[p.codigo] || {};
       return `${i === 0 ? `<div class="catl">${plan ? esc(c) : (CATS[c] || esc(c))}</div>` : ''}<div class="pr oc" data-c="${esc(p.codigo)}" data-u="${esc(p.unidad)}" data-cat="${esc(p.categoria || 'REVISAR')}" data-obs="${esc(f.obs || '')}" data-pk="${conPk(p) ? p.pack : ''}" data-cj="${p.modo === 'CAJA' ? 1 : ''}" data-w="${palabra(p)}">
@@ -2098,7 +2098,6 @@ async function vDespacho(m) {
     const ins = $$('.pr:not(.fx) .nin[data-w=' + S.dmod + '] input', dt).filter(x => x.offsetParent && !/X$/.test(x.dataset.k)), i = ins.indexOf(e.target); if (ins[i + 1]) ins[i + 1].focus(); else e.target.blur(); });
   $('#mas', m).onclick = () => { dt.classList.toggle('todos'); aplicarVis(); };
   $('#dq', m).oninput = e => { S.dq = e.target.value; aplicarVis(); };
-  $('#dedn', m).onclick = () => abrirEditorPlanilla(() => ir('despacho', true));
   $('#dchips', m).onclick = e => { const b = e.target.closest('button'); if (!b) return; S.dcat = b.dataset.c; aplicarVis(); };
   // carga sugerida y guías (solo en Salida)
   // (v158) la salida se anota a mano: ya no hay botón «Cargar salida desde la guía»
@@ -4358,7 +4357,7 @@ async function abrirEditorPlanilla(alGuardar) {
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="sheet ancha" role="dialog" aria-modal="true" aria-label="Editar planilla"><div class="grip"></div><div class="body">
     <div style="font-weight:700;font-size:19px">Editar planilla de inventario</div>
-    <p class="muted" style="margin:4px 0 10px">Cambia el orden con ▲ ▼, corrige el nombre, oculta lo que ya no usas (no se borra: se puede volver a mostrar) o muévelo de sección. Abajo están las columnas de salida de cada sección.</p>
+    <p class="muted" style="margin:4px 0 10px">Cambia el orden con ▲ ▼, oculta lo que ya no usas (no se borra: se puede volver a mostrar) o muévelo de sección. Abajo están las columnas de salida de cada sección.</p>
     <div class="seg" id="edS" style="margin-bottom:10px"></div><div id="edL"></div><div id="edD"></div></div>
     <div class="foot"><button class="btn ghost" id="edX" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="edOk" type="button">Guardar</button></div></div>`;
   document.body.appendChild(ov);
@@ -4370,7 +4369,7 @@ async function abrirEditorPlanilla(alGuardar) {
     const xs = prods.filter(p => p.seccion === sec);
     $('#edL', ov).innerHTML = xs.map((p, i) => `<div class="edr${p.oculto ? ' of' : ''}" data-c="${esc(p.codigo)}">
       <span class="edb"><button type="button" data-m="-1" aria-label="Subir"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-m="1" aria-label="Bajar"${i === xs.length - 1 ? ' disabled' : ''}>▼</button></span>
-      <input class="in grow" data-n value="${esc(p.nombre)}" autocomplete="off">
+      <span class="grow" style="font-weight:600">${esc(p.nombre)}</span>
       <select class="in" data-sec aria-label="Sección">${secs.map(q => `<option value="${q.id}"${q.id === p.seccion ? ' selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select>
       <label class="edv"><input type="checkbox" data-v${p.oculto ? '' : ' checked'}> Se ve</label></div>`).join('') || '<div class="empty">No hay productos en esta sección.</div>';
     const dl = dest[sec];

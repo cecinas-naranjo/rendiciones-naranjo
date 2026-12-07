@@ -1327,3 +1327,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v337 — Cámara: los productos que existían pero estaban inactivos se reactivan (requiere pegar APPS_SCRIPT.js COMPLETO)
 - Caso: tras v336 seguían faltando cuero y otros de la cámara. `productosInv_` filtra `activo = FALSE` y la migración, para los de CÁMARA que ya existían, retornaba sin reactivarlos (solo los renombrados o con código DTE quedaban activos). Ahora reactiva (`activo`, sección CAMARA, sin `inv_oculto`/`nombre_vis`). `NOMINA_INV_` = 'v14'. Si aún falta alguno, ejecutar `aplicarNominaAhora()` y `diagnosticoProductos()` en el editor. Solo sintaxis verificada.
+
+## v338 — Se quitó la edición de nombres de productos (solo frontend: app.js, sw.js)
+- Pedido del dueño: «saca lo de editar nombre en inventario». Fuera el botón «✎ Editar nombres» de Despacho y el campo de nombre del editor «Editar planilla» (ahora el nombre es solo texto). El editor sigue ordenando, moviendo de sección, ocultando y agregando productos/columnas. Los nombres salen de Mi DTE.
