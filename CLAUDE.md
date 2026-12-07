@@ -1318,3 +1318,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v334 — Unidades por pack según el bodeguero (requiere pegar APPS_SCRIPT.js COMPLETO)
 - Planilla «Productos: unidades por pack» llenada por el dueño. `CFG.UNIDADES` suma: PACK ENVASADO SALCHICHON CERVECERO 150G (CAJA, 10), CHEDDAR TONADITA FETAS (PACK_VENTA, 10), QUESO CREMA TONADITA TRIPA NATURAL 10X200G (PACK_VENTA, 10), QUESO POTE TONADITA UNTABLE CLASICO 6X180G (PACK_VENTA, 6). Emp med luna granel 1x3kg quedó en 1 (sin conversión, no se agregó). Siguen sin dato (no se tocaron): 6 de M. Verde, emp queso 1x24x25g, emp raviolera, 3 papas prefritas, mantequilla pan Huilco, queso crema 190g Huilco, pasta choclo. Los Sadia (4) y Super Capitán (4) no fueron cambiados por el dueño. Solo sintaxis verificada; sw.js sin cambios.
+
+## v335 — Productos con pack/caja siempre en unidades (requiere pegar APPS_SCRIPT.js COMPLETO)
+- Caso: pechuga (Sadia) — el bodeguero anota el pack y no se calculaban las unidades. Causa probable: en PRODUCTOS el producto quedó con `unidad = KG` (la migración copia la unidad del producto antiguo, o la importación lo creó en KG) y `conPk` del cliente exige `unidad === 'UN'`. `read_('PRODUCTOS')` ahora fuerza `UN` a todo producto con `pack` en `CFG.UNIDADES` (PACK_ANOTA/PACK_VENTA/CAJA). No toca la hoja. Solo sintaxis verificada; sw.js sin cambios.

@@ -600,6 +600,7 @@ function filaObj_(name, head, r, i) {
   head.forEach((h, j) => o[h] = r[j] instanceof Date && (h === 'fecha' || h === 'cheque_fecha') ? normFecha_(r[j]) : r[j]);
   if (o.fecha !== undefined) o.fecha = normFecha_(o.fecha);
   if (name === 'PRODUCTOS' && (CFG.VENTA_EN_KILOS.some(k => normTxt_(o.nombre).indexOf(k) >= 0) || CFG.KILOS_EXACTO.some(k => normTxt_(o.nombre) === k))) o.unidad = 'KG';
+  if (name === 'PRODUCTOS') { const cu = cfgUn_(o); if (cu && cu.pack > 0 && (cu.modo === 'PACK_ANOTA' || cu.modo === 'PACK_VENTA' || cu.modo === 'CAJA')) o.unidad = 'UN'; }   // v335: un producto con pack/caja siempre se cuenta en unidades (aunque PRODUCTOS diga KG)
   if (name === 'VENTAS_DETALLE') { const a = aliasProductos_()[claveInv_(o.producto)]; if (a) { o.codigo = a.codigo; o.producto = a.nombre; } }   // v123: mismo producto con otro nombre en Mi DTE
   return o;
 }
