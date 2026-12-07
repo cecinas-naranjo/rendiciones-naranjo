@@ -2168,6 +2168,8 @@ function prepararProductosInventario_() {
   const sucios = new Set(), mapa = {}, nuevos = [], res = { creados: 0, traspasados: 0, filas: 0 }; let orden = 1000;
   const usados = {}; prods.forEach(p => usados[codeKey_(p.codigo)] = 1);
   const codigoLibre = base => { let c = base, n = 2; while (usados[codeKey_(c)]) c = base + n++; usados[codeKey_(c)] = 1; return c; };
+  const destCod = {}, destNom = {}; INV_ITEMS.forEach(([sec, inv, cod]) => { if (cod) destCod[codeKey_(cod)] = 1; destNom[sec + '|' + claveInv_(inv)] = 1; });
+  const esDestino = p => p && (destCod[codeKey_(p.codigo)] || destNom[p.seccion + '|' + claveInv_(p.nombre_inv || p.nombre)]);   // v332: un producto que ya es de la nómina nunca es «el antiguo» de otro
   INV_ITEMS.forEach(([sec, inv, cod, viejo]) => {
     if (sec === 'CAMARA') {                       // materia prima: sin Mi DTE, igual que antes
       if (porInvCam[claveInv_(inv)]) return;
@@ -2179,7 +2181,7 @@ function prepararProductosInventario_() {
       if (pc) {
         if (pv && pv !== pc && pv._row) { mapa[codeKey_(pv.codigo)] = pc.codigo; pv.inv_oculto = true; sucios.add(pv); res.traspasados++; } if (!pc._row) return; pc.seccion = 'CAMARA'; pc.nombre_inv = inv; if (invOculto_(pc)) pc.inv_oculto = ''; sucios.add(pc); return; }
       nuevos.push({ codigo: cod ? (usados[codeKey_(cod)] = 1, cod) : codigoLibre('?CAM-' + claveInv_(inv).slice(0, 18)), nombre: inv, categoria: 'MATERIA PRIMA', unidad: 'KG', precio: '', orden: orden++, activo: true, seccion: sec, nombre_inv: inv }); res.creados++; return; }
-    const p0 = viejo ? porInvViejo[claveInv_(viejo)] : null;                    // producto con el nombre antiguo del inventario
+    let p0 = viejo ? porInvViejo[claveInv_(viejo)] : null; if (esDestino(p0)) p0 = null;                    // producto con el nombre antiguo del inventario
     let p1 = (cod && porCod[codeKey_(cod)]) || porNom[claveInv_(inv)] || null;   // producto de Mi DTE: por código y si no por nombre
     if (!p1 && p0 && !cod) p1 = p0;                                              // sin código en Mi DTE: sigue siendo el mismo
     if (!p1) {
@@ -2253,13 +2255,17 @@ function diagnostico() {
   Logger.log('Disparadores: ' + ScriptApp.getProjectTriggers().map(x => x.getHandlerFunction()).join(', '));
   Logger.log('TOTAL diagnóstico: ' + (Date.now() - t0) + ' ms');
 }
-const NOMINA_INV_ = 'v9';   // v313: nombres y códigos de Mi DTE
+const NOMINA_INV_ = 'v10';   // v313: nombres y códigos de Mi DTE
 /** Deja los productos como la nómina del bodeguero (INV_ITEMS): crea los que faltan, ordena y oculta (sin borrar) los que ya no están. Se corre sola una vez. */
 function aplicarNominaInventario(token) {
   auth_(token, ROLES_INV_);
-  return withLock_(() => {
+  return withLock_(() => nominaAplicar_(false));
+}
+/** v332: lo que hace la migración, también ejecutable desde el editor (aplicarNominaAhora) para forzarla y ver el resultado en el registro. */
+function nominaAplicar_(forzar) {
+  {
     const props = PropertiesService.getScriptProperties();
-    if (props.getProperty('NOMINA_INV') === NOMINA_INV_) return { ok: true, yaAplicada: true };
+    if (!forzar && props.getProperty('NOMINA_INV') === NOMINA_INV_) return { ok: true, yaAplicada: true };
     asegurarColsProductos_(); prepararProductosInventario_(); MEMO_.PRODUCTOS = null;
     const pos = {}; INV_ITEMS.forEach(([sec, inv], i) => pos[sec + '|' + claveInv_(inv)] = i * 10);
     let ocultos = 0; const cambiados = [];
@@ -2270,8 +2276,25 @@ function aplicarNominaInventario(token) {
       p.orden_inv = ord; p.inv_oculto = oculto ? true : ''; if (oculto) ocultos++; cambiados.push(p); });
     updateRows_('PRODUCTOS', cambiados);
     props.setProperty('NOMINA_INV', NOMINA_INV_); props.setProperty('INV_DEST_V', String(Date.now()));
+    invalidarTodo_();
     return { ok: true, ocultos };
+  }
+}
+/** v332: EDITOR. Fuerza la migración de la nómina (aunque ya figure aplicada) y deja en el registro qué productos de la nómina quedaron visibles. Ver → Registros. */
+function aplicarNominaAhora() {
+  const r = withLock_(() => nominaAplicar_(true)); Logger.log('Migración: ' + JSON.stringify(r)); diagnosticoProductos();
+}
+/** v332: EDITOR (no escribe). Para cada producto de INV_ITEMS dice si existe en PRODUCTOS, su sección, si está oculto y su código. Ver → Registros. */
+function diagnosticoProductos() {
+  MEMO_.PRODUCTOS = null; try { CacheService.getScriptCache().remove('tbl_PRODUCTOS'); } catch (e) {}
+  const prods = read_('PRODUCTOS'); let mal = 0;
+  INV_ITEMS.forEach(([sec, inv, cod]) => {
+    const hit = prods.filter(p => (cod && codeKey_(p.codigo) === codeKey_(cod)) || claveInv_(p.nombre_inv || p.nombre) === claveInv_(inv));
+    const ok = hit.some(p => p.seccion === sec && !invOculto_(p) && String(p.activo).toUpperCase() !== 'FALSE');
+    if (!ok) { mal++; Logger.log('✗ ' + sec + ' | ' + inv + ' | ' + cod + ' → ' + (hit.length ? hit.map(p => '[' + p.codigo + ' «' + p.nombre + '» sec=' + p.seccion + ' oculto=' + p.inv_oculto + ' activo=' + p.activo + ']').join(' ') : 'NO EXISTE en PRODUCTOS')); }
   });
+  Logger.log('Productos de la nómina: ' + INV_ITEMS.length + ' · con problema: ' + mal);
+  prods.filter(p => /POLLO|PECHUG|FILET/i.test(p.nombre + ' ' + p.nombre_inv)).forEach(p => Logger.log('· ' + p.codigo + ' «' + p.nombre + '» / inv «' + p.nombre_inv + '» sec=' + p.seccion + ' oculto=' + p.inv_oculto + ' activo=' + p.activo));
 }
 /** Lo que el bodeguero puede cambiar de la planilla: productos (nombre, sección, orden, oculto) y columnas de salida por sección. */
 function getConfigInventario(token) {
