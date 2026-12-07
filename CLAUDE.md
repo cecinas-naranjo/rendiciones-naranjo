@@ -1301,3 +1301,8 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v330 — `listarAdelantos` y `listarAnulaciones` con caché por versión (requiere pegar APPS_SCRIPT.js COMPLETO)
 - Medido con la sesión real: `listarAdelantos` 12,4 s y `listarAnulaciones` 12 s. `listarAdelantos` armaba `indiceDocs_()` leyendo TODO el historial de DOCUMENTOS en cada llamada (y la pantalla se refresca sola cada 15 s). Ahora ambas van dentro de `conCache_` ligadas a las versiones de ADELANTOS/ANULACIONES, DOCUMENTOS y USUARIOS (clave por fecha y vendedor): se recalculan solo cuando alguna de esas tablas cambia. `BUILD_` = v330. Solo sintaxis verificada; no probado en Apps Script real. Pendiente posible: que `indiceDocs_` lea solo los días cercanos a los adelantos en vez de todo el historial (sirve también para el primer cálculo tras cada cambio).
+
+## v331 — Cámara con los nombres de Mi DTE y PECHUGA DE POLLO (requiere pegar APPS_SCRIPT.js COMPLETO)
+- Pedido del dueño: todo con el nombre tal cual de Mi DTE para cruzar exacto. Al comparar la lista (LISTA_DE_PRODUCTOS.xlsx) faltaba **PECHUGA DE POLLO (34, suelta, por kilo)**, distinta del pack SADIA: agregada a CONGELADOS/Cárnicos (`CFG.KILOS_EXACTO`, INV_EN_KILOS, CARNICOS, DESPACHO_PLANILLA).
+- Cámara renombrada (con código DTE): GORGURA FILETE 1102, FORRO 1003, TOCINO 1010, PANA 1009, CUERO 20 1004, GORGURA CHICA 1103. `prepararProductosInventario_` renombra el producto antiguo en el lugar (4.º dato de INV_ITEMS = nombre antiguo), le pone el código DTE y traspasa lo guardado (`remapCodigos_`). `NOMINA_INV_` = 'v9' (corre al abrir Inventario).
+- Siguen sin ir en la nómina a propósito: helados (módulo propio), CARTON, CARBON, envases. Solo sintaxis verificada.

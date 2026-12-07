@@ -26,6 +26,7 @@ const CFG = {
   SOLO_KILOS: ['1', '1.1', '3'],
   // v123: productos que Mi DTE factura con OTRO nombre que el de la bodega/inventario. [nombre en Mi DTE, nombre del producto en la app]. Las ventas (Informe de ventas) se leen como el producto de la app.
   ALIAS_PRODUCTOS: [],   // v313: el inventario usa los nombres y códigos de Mi DTE, ya no hacen falta alias
+  KILOS_EXACTO: ['PECHUGA DE POLLO'],   // v331: se venden por kilo (nombre completo, no parte)
   VENTA_EN_KILOS: ['COSTILLAR', 'CHULETA'],   // productos que se venden y se pesan en kilos aunque la hoja PRODUCTOS diga UN (parte del nombre)
   // v164: listado vigente de productos (el resto no sale en la app) y cómo se cuenta cada uno. Clave = nombre del inventario.
   //   kgUn = kilos de 1 unidad (se vende por kilo y el bodeguero cuenta unidades)
@@ -39,14 +40,14 @@ const CFG = {
   // v169: orden de Despacho = el de las planillas de papel del bodeguero (3 bloques). Nombres como en la nómina del inventario; lo que no esté aquí va al final de su bloque.
   DESPACHO_PLANILLA: [
     ['Productos terminados', ['LONGANIZA', 'LONGANIZA LARGA', 'PATE DE CERDO', 'ARROLLADO C/AJI', 'ARROLLADO', 'ARROLLADO CON CUERO', 'QUESO DE CABEZA', 'SALCHICHON CERVECERO', 'MORTADELA LISA', 'MORTADELA JAMONADA', 'JAMON SANDWICH', 'JAMON ACARAMELADO', 'JAMON AHUMADO']],
-    ['Cárnicos', ['CHULETA VETADA', 'COSTILLAR DE CERDO AHUMADO ENV.', 'TRUTRO ENTERO POLLO', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', 'FILETE DE PECHIGA DE POLLO 4X1 KG SADIA', 'PECHUGA DE POLLO 4X1 KG SADIA', 'CAZUELA AHUMADA', 'TAPABARRIGA', 'CARNE DE VACUNO DESMECHADO CAMESTRE 1KG', 'CERDO BBQ DESMECHADA 1KG', 'CARNE MOLIDA VACUNO 500G - 10 PORCIENTO', 'CARNE MOLIDA DE VACUNO 500G- 5 PORCIENTO']],
+    ['Cárnicos', ['CHULETA VETADA', 'COSTILLAR DE CERDO AHUMADO ENV.', 'TRUTRO ENTERO POLLO', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', 'FILETE DE PECHIGA DE POLLO 4X1 KG SADIA', 'PECHUGA DE POLLO 4X1 KG SADIA', 'PECHUGA DE POLLO', 'CAZUELA AHUMADA', 'TAPABARRIGA', 'CARNE DE VACUNO DESMECHADO CAMESTRE 1KG', 'CERDO BBQ DESMECHADA 1KG', 'CARNE MOLIDA VACUNO 500G - 10 PORCIENTO', 'CARNE MOLIDA DE VACUNO 500G- 5 PORCIENTO']],
     ['Congelados y verduras', ['CHOCLO 10X200G M. VERDE', 'ARVEJAS 10X200G M. VERDE', 'PRIMAVERA 10X200G M. VERDE', 'POROTO VERDE 10X150G M. VERDE', 'SOFRITO CON AJO 12X150G M. VERDE', 'CHOCLO TROCITO M. VERDE 20X180G', 'EMP QUESO MED LUNA 8X600G', 'EMP PINO VACUNO MED LUNA 8X600G BOLSA', 'EMP QUESO CAMARON PACK 8', 'SOPAIPILLA 5X12X420G', 'SOPAIPILLA 5X48X500G', 'PASTA CHOCLO 1 KILO', 'EMP MED LUNA QUESO GRANEL 1X3KG', 'EMP QUESO 1X24X25G ESTUCHE', 'EMP RAVIOLERA GRANEL 120 UND 3KG']],
     ['Quesos y otros', ['PAPAS PRE FRITAS 4X2.5KG SUPER CAPITAN', 'PAPA PRE FRITA MINUTO VERDE 2.5 X 4  CAJA 10K', 'PAPAS FRITAS 9MM BEM BRASIL 6X2.5 KG', 'PAPAS PREFRITAS EUROP FRITE 4X2.5 KL', 'CHEDDAR TONADITA FETAS 160 FETAS 3.84 KG 2 U', 'QUESO CREMA TONADITA TRIPA NATURAL 10X200G', 'MANTEQUILLA PAN. HUILCO 5X250G', 'QUESO CREMA 190G HUILCO', 'Q. LAM GAUDA 3X500G HUILCO', 'QUESO CREMA TONADITA CHEDDAER 200 GR 2KG 10 U', 'MANTEQUILLA TONADITA 12X125G', 'QUESO POTE TONADITA UNTABLE CLASICO 6X180G', 'QUESO CREMA TONADITA TRIPA NATURAL 10X100G', 'MANTEQUILLA TONADITA 6X250G',
       'PACK ENVASADO ARROLLADO HUASO 150G', 'PACK ENVASADO ARROLLADO CON AJI 150G', 'PACK ENVASADO MORTADELA JAMONADA 150G', 'PACK ENVASADO MORTADELA LISA 150G', 'PACK ENVASADO QUESO CABEZA 150G', 'PACK ENVASADO SALCHICHON CERVECERO 150G']]
   ],
   RENOMBRAR: {},   // v313: se muestran los nombres de Mi DTE tal cual
   // v167: cortes de carne que deben salir en «Cárnicos» (en la hoja PRODUCTOS algunos quedaron en Productos propios o Congelados). Nombre del inventario.
-  CARNICOS: ['TRUTRO ENTERO POLLO', 'TAPABARRIGA', 'CHULETA VETADA', 'CAZUELA AHUMADA', 'COSTILLAR DE CERDO AHUMADO ENV.', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', 'FILETE DE PECHIGA DE POLLO 4X1 KG SADIA', 'PECHUGA DE POLLO 4X1 KG SADIA', 'CARNE MOLIDA VACUNO 500G - 10 PORCIENTO', 'CARNE MOLIDA DE VACUNO 500G- 5 PORCIENTO', 'CARNE DE VACUNO DESMECHADO CAMESTRE 1KG', 'CERDO BBQ DESMECHADA 1KG'],
+  CARNICOS: ['TRUTRO ENTERO POLLO', 'TAPABARRIGA', 'CHULETA VETADA', 'CAZUELA AHUMADA', 'COSTILLAR DE CERDO AHUMADO ENV.', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', 'FILETE DE PECHIGA DE POLLO 4X1 KG SADIA', 'PECHUGA DE POLLO 4X1 KG SADIA', 'PECHUGA DE POLLO', 'CARNE MOLIDA VACUNO 500G - 10 PORCIENTO', 'CARNE MOLIDA DE VACUNO 500G- 5 PORCIENTO', 'CARNE DE VACUNO DESMECHADO CAMESTRE 1KG', 'CERDO BBQ DESMECHADA 1KG'],
   UNIDADES: {   // v313: clave = nombre de Mi DTE
     'ARROLLADO C/AJI': { kgUn: 3 }, 'ARROLLADO': { kgUn: 3 }, 'ARROLLADO CON CUERO': { kgUn: 3 }, 'QUESO DE CABEZA': { kgUn: 3 }, 'SALCHICHON CERVECERO': { kgUn: 1.5 },
     'MORTADELA LISA': { kgUn: 2.8 }, 'MORTADELA JAMONADA': { kgUn: 2.8 }, 'JAMON SANDWICH': { kgUn: 3 }, 'JAMON ACARAMELADO': { kgUn: 2.5 }, 'JAMON AHUMADO': { kgUn: 2.5 },
@@ -60,7 +61,7 @@ const CFG = {
     'MANTEQUILLA TONADITA 6X250G': { modo: 'PACK_VENTA', pack: 6 }, 'QUESO CREMA TONADITA TRIPA NATURAL 10X100G': { modo: 'PACK_VENTA', pack: 10 }, 'MANTEQUILLA TONADITA 12X125G': { modo: 'PACK_VENTA', pack: 12 },
     'CHOCLO 10X200G M. VERDE': { modo: 'CAJA' }, 'ARVEJAS 10X200G M. VERDE': { modo: 'CAJA' }, 'PRIMAVERA 10X200G M. VERDE': { modo: 'CAJA' }, 'POROTO VERDE 10X150G M. VERDE': { modo: 'CAJA' }, 'SOFRITO CON AJO 12X150G M. VERDE': { modo: 'CAJA' }, 'CHOCLO TROCITO M. VERDE 20X180G': { modo: 'CAJA' }
   },
-  INV_EN_KILOS: ['LONGANIZA', 'LONGANIZA LARGA', 'PATE DE CERDO', 'COSTILLAR DE CERDO AHUMADO ENV.', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', 'TAPABARRIGA', 'CHULETA VETADA', 'CAZUELA AHUMADA'],   // v313: nombres de Mi DTE; lo que el inventario lleva en kilos (el resto de terminados va en unidades)
+  INV_EN_KILOS: ['LONGANIZA', 'LONGANIZA LARGA', 'PATE DE CERDO', 'COSTILLAR DE CERDO AHUMADO ENV.', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', 'TAPABARRIGA', 'CHULETA VETADA', 'CAZUELA AHUMADA', 'PECHUGA DE POLLO'],   // v313: nombres de Mi DTE; lo que el inventario lleva en kilos (el resto de terminados va en unidades)
   // Informes de Mi DTE ya ordenados (Ventas Diarias e Informe de ventas): vacío = "Informes Mi DTE" junto a la carpeta de rendiciones, con subcarpetas año/mes
   INFORMES_FOLDER_ID: '',
   // Inventario: carpeta donde se guardan las planillas mensuales (vacío = "Inventario" junto a la de rendiciones)
@@ -596,7 +597,7 @@ function filaObj_(name, head, r, i) {
   const o = { _row: i + 2 };
   head.forEach((h, j) => o[h] = r[j] instanceof Date && (h === 'fecha' || h === 'cheque_fecha') ? normFecha_(r[j]) : r[j]);
   if (o.fecha !== undefined) o.fecha = normFecha_(o.fecha);
-  if (name === 'PRODUCTOS' && CFG.VENTA_EN_KILOS.some(k => normTxt_(o.nombre).indexOf(k) >= 0)) o.unidad = 'KG';
+  if (name === 'PRODUCTOS' && (CFG.VENTA_EN_KILOS.some(k => normTxt_(o.nombre).indexOf(k) >= 0) || CFG.KILOS_EXACTO.some(k => normTxt_(o.nombre) === k))) o.unidad = 'KG';
   if (name === 'VENTAS_DETALLE') { const a = aliasProductos_()[claveInv_(o.producto)]; if (a) { o.codigo = a.codigo; o.producto = a.nombre; } }   // v123: mismo producto con otro nombre en Mi DTE
   return o;
 }
@@ -2108,8 +2109,8 @@ const INV_ITEMS = [   // [sección, nombre en Mi DTE, código en Mi DTE ('' = no
   ['TERMINADOS', 'ARROLLADO C/AJI', '10', 'ARROLLADO C/AJI'], ['TERMINADOS', 'ARROLLADO', '5', 'ARROLLADO SIN CUERO'], ['TERMINADOS', 'ARROLLADO CON CUERO', '5.1', ''], ['TERMINADOS', 'QUESO DE CABEZA', '6', 'Q. CABEZA'],
   ['TERMINADOS', 'SALCHICHON CERVECERO', '7', 'S. CERVEZA'], ['TERMINADOS', 'MORTADELA LISA', '8', 'M. LISA'], ['TERMINADOS', 'MORTADELA JAMONADA', '9', 'M. JAMONADA'],
   ['TERMINADOS', 'JAMON SANDWICH', '11', 'JAMON SANDWICH'], ['TERMINADOS', 'JAMON ACARAMELADO', '12', 'JAMON ACARAMELADO'], ['TERMINADOS', 'JAMON AHUMADO', '13', 'JAMON AHUMADO'],
-  ['CAMARA', 'GORDURA FILETE'], ['CAMARA', 'FORRO FRICASA'], ['CAMARA', 'PULPA ESTRELLA'], ['CAMARA', 'TOCINO FRIVAR'],
-  ['CAMARA', 'TRUTRO ENTERO POLLO'], ['CAMARA', 'PANA AGROSUPER'], ['CAMARA', 'CUERO'], ['CAMARA', 'GORDURA CHICA'], ['CAMARA', 'CHULETA VETADA'],
+  ['CAMARA', 'GORGURA FILETE', '1102', 'GORDURA FILETE'], ['CAMARA', 'FORRO', '1003', 'FORRO FRICASA'], ['CAMARA', 'PULPA ESTRELLA'], ['CAMARA', 'TOCINO', '1010', 'TOCINO FRIVAR'],
+  ['CAMARA', 'TRUTRO ENTERO POLLO'], ['CAMARA', 'PANA', '1009', 'PANA AGROSUPER'], ['CAMARA', 'CUERO 20', '1004', 'CUERO'], ['CAMARA', 'GORGURA CHICA', '1103', 'GORDURA CHICA'], ['CAMARA', 'CHULETA VETADA'],
   ['CAMARA', 'PULPA PAMPLONA'], ['CAMARA', 'PULPA ECOFRIGO'],
   ['CAMARA', 'LENGUA', '1005'], ['CAMARA', 'MANTECA', '1008'], ['CAMARA', 'PULPA DE CERDO', '1002'], ['CAMARA', 'TRIMING', '1001'], ['CAMARA', 'T80/20', '000000'], ['CAMARA', 'CARNE LONGANIZA', '1011'], ['CAMARA', 'TRUTRO CUARTO', '33'],
   // cárnicos (en «Congelados y cárnicos»)
@@ -2117,6 +2118,7 @@ const INV_ITEMS = [   // [sección, nombre en Mi DTE, código en Mi DTE ('' = no
   ['CONGELADOS', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO', '', 'COSTILLAR DE CERDO AHUMADO ENV. SIN HUESO'], ['CONGELADOS', 'CAZUELA AHUMADA', '23', 'CAZUELA'],
   ['CONGELADOS', 'TAPABARRIGA', '', 'TAPABARRIGA'],
   ['CONGELADOS', 'FILETE DE PECHIGA DE POLLO 4X1 KG SADIA', 'PC1002', 'FILETILLO DE POLLO'], ['CONGELADOS', 'PECHUGA DE POLLO 4X1 KG SADIA', 'PC1001', 'PECHUGA DE POLLO'],
+  ['CONGELADOS', 'PECHUGA DE POLLO', '34', ''],   // v331: producto 34 de Mi DTE (suelta, por kilo), distinto del pack SADIA
   ['CONGELADOS', 'CARNE MOLIDA VACUNO 500G - 10 PORCIENTO', 'PC201', 'CARNE MOLIDA 10'], ['CONGELADOS', 'CARNE MOLIDA DE VACUNO 500G- 5 PORCIENTO', 'PC202', 'CARNE MOLIDA 5'],
   ['CONGELADOS', 'CARNE DE VACUNO DESMECHADO CAMESTRE 1KG', 'PC203', 'MECHADA CAMPESTRE'], ['CONGELADOS', 'CERDO BBQ DESMECHADA 1KG', 'PC204', 'MECHADA CERDO BBQ'],
   // congelados
@@ -2169,8 +2171,13 @@ function prepararProductosInventario_() {
   INV_ITEMS.forEach(([sec, inv, cod, viejo]) => {
     if (sec === 'CAMARA') {                       // materia prima: sin Mi DTE, igual que antes
       if (porInvCam[claveInv_(inv)]) return;
-      const pc = cod && porCod[codeKey_(cod)];
-      if (pc) { if (!pc._row) return; pc.seccion = 'CAMARA'; pc.nombre_inv = inv; if (invOculto_(pc)) pc.inv_oculto = ''; sucios.add(pc); return; }
+      const pc = cod && porCod[codeKey_(cod)], pv = viejo ? porInvCam[claveInv_(viejo)] : null;
+      if (pv && pv._row && (!pc || pc === pv)) {   // v331: se renombra al nombre de Mi DTE (y toma su código, traspasando lo guardado)
+        if (cod && codeKey_(pv.codigo) !== codeKey_(cod)) { mapa[codeKey_(pv.codigo)] = cod; pv.codigo = cod; usados[codeKey_(cod)] = 1; res.traspasados++; }
+        pv.nombre = inv; pv.nombre_inv = inv; pv.nombre_vis = ''; if (invOculto_(pv)) pv.inv_oculto = '';
+        sucios.add(pv); porInvCam[claveInv_(inv)] = pv; return; }
+      if (pc) {
+        if (pv && pv !== pc && pv._row) { mapa[codeKey_(pv.codigo)] = pc.codigo; pv.inv_oculto = true; sucios.add(pv); res.traspasados++; } if (!pc._row) return; pc.seccion = 'CAMARA'; pc.nombre_inv = inv; if (invOculto_(pc)) pc.inv_oculto = ''; sucios.add(pc); return; }
       nuevos.push({ codigo: cod ? (usados[codeKey_(cod)] = 1, cod) : codigoLibre('?CAM-' + claveInv_(inv).slice(0, 18)), nombre: inv, categoria: 'MATERIA PRIMA', unidad: 'KG', precio: '', orden: orden++, activo: true, seccion: sec, nombre_inv: inv }); res.creados++; return; }
     const p0 = viejo ? porInvViejo[claveInv_(viejo)] : null;                    // producto con el nombre antiguo del inventario
     let p1 = (cod && porCod[codeKey_(cod)]) || porNom[claveInv_(inv)] || null;   // producto de Mi DTE: por código y si no por nombre
@@ -2246,7 +2253,7 @@ function diagnostico() {
   Logger.log('Disparadores: ' + ScriptApp.getProjectTriggers().map(x => x.getHandlerFunction()).join(', '));
   Logger.log('TOTAL diagnóstico: ' + (Date.now() - t0) + ' ms');
 }
-const NOMINA_INV_ = 'v8';   // v313: nombres y códigos de Mi DTE
+const NOMINA_INV_ = 'v9';   // v313: nombres y códigos de Mi DTE
 /** Deja los productos como la nómina del bodeguero (INV_ITEMS): crea los que faltan, ordena y oculta (sin borrar) los que ya no están. Se corre sola una vez. */
 function aplicarNominaInventario(token) {
   auth_(token, ROLES_INV_);
