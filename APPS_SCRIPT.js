@@ -2115,6 +2115,8 @@ const INV_ITEMS = [   // [sección, nombre en Mi DTE, código en Mi DTE ('' = no
   ['CAMARA', 'GORGURA FILETE', '1102', 'GORDURA FILETE'], ['CAMARA', 'FORRO', '1003', 'FORRO FRICASA'], ['CAMARA', 'TOCINO', '1010', 'TOCINO FRIVAR'],
   ['CAMARA', 'PANA', '1009', 'PANA AGROSUPER'], ['CAMARA', 'CUERO 20', '1004', 'CUERO'], ['CAMARA', 'GORGURA CHICA', '1103', 'GORDURA CHICA'],
   ['CAMARA', 'LENGUA', '1005'], ['CAMARA', 'MANTECA', '1008'], ['CAMARA', 'PULPA DE CERDO', '1002'], ['CAMARA', 'TRIMING', '1001'], ['CAMARA', 'T80/20', '000000'], ['CAMARA', 'CARNE LONGANIZA', '1011'], ['CAMARA', 'TRUTRO CUARTO', '33'],
+  // v336: los de la cámara de antes (se habían ocultado en v333)
+  ['CAMARA', 'PULPA ESTRELLA', ''], ['CAMARA', 'TRUTRO ENTERO POLLO', ''], ['CAMARA', 'CHULETA VETADA', ''], ['CAMARA', 'PULPA PAMPLONA', ''], ['CAMARA', 'PULPA ECOFRIGO', ''],
   // cárnicos (en «Congelados y cárnicos»)
   ['CONGELADOS', 'CHULETA VETADA', '25', 'CHULETA AHUMADA'], ['CONGELADOS', 'COSTILLAR DE CERDO AHUMADO ENV.', '22', 'COSTILLAR'],
   ['CONGELADOS', 'CAZUELA AHUMADA', '23', 'CAZUELA'],
@@ -2257,7 +2259,7 @@ function diagnostico() {
   Logger.log('Disparadores: ' + ScriptApp.getProjectTriggers().map(x => x.getHandlerFunction()).join(', '));
   Logger.log('TOTAL diagnóstico: ' + (Date.now() - t0) + ' ms');
 }
-const NOMINA_INV_ = 'v12';   // v313: nombres y códigos de Mi DTE
+const NOMINA_INV_ = 'v13';   // v313: nombres y códigos de Mi DTE
 /** Deja los productos como la nómina del bodeguero (INV_ITEMS): crea los que faltan, ordena y oculta (sin borrar) los que ya no están. Se corre sola una vez. */
 function aplicarNominaInventario(token) {
   auth_(token, ROLES_INV_);

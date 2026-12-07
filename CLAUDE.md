@@ -1321,3 +1321,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v335 — Productos con pack/caja siempre en unidades (requiere pegar APPS_SCRIPT.js COMPLETO)
 - Caso: pechuga (Sadia) — el bodeguero anota el pack y no se calculaban las unidades. Causa probable: en PRODUCTOS el producto quedó con `unidad = KG` (la migración copia la unidad del producto antiguo, o la importación lo creó en KG) y `conPk` del cliente exige `unidad === 'UN'`. `read_('PRODUCTOS')` ahora fuerza `UN` a todo producto con `pack` en `CFG.UNIDADES` (PACK_ANOTA/PACK_VENTA/CAJA). No toca la hoja. Solo sintaxis verificada; sw.js sin cambios.
+
+## v336 — La cámara de carnes recupera los productos de antes (requiere pegar APPS_SCRIPT.js COMPLETO)
+- Caso: en Inventario la cámara mostraba solo 3 productos. v333 había sacado de `INV_ITEMS` (y ocultado) PULPA ESTRELLA, PULPA PAMPLONA, PULPA ECOFRIGO, CHULETA VETADA y TRUTRO ENTERO POLLO. Vuelven a `INV_ITEMS` (CAMARA, sin código, nombres de antes) junto a los de Mi DTE; `NOMINA_INV_` = 'v13' (la migración los vuelve a mostrar al abrir Inventario). Solo sintaxis verificada.
