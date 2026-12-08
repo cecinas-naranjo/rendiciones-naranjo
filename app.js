@@ -2756,7 +2756,7 @@ async function imprimirInspeccion(usuario) {
   const refOrigen = o => String(o).replace(/^Cobranza folio /, 'Folio ');
   // fila de suma (resumen y líneas sueltas del detalle)
   const suma = (lab, nota, monto, check, cls) => `<tr class="${cls || ''}"><td>${lab}</td><td class="g nt">${nota || ''}</td><td class="m">${mm(monto)}</td>${check ? CK : SINCK}</tr>`;
-  const bloque = (titulo, total, nota, filas, pie, cols, largo) => `<div class="blk${largo ? ' lg' : ''}"><div class="bt"><span><b>${titulo}</b>${nota ? ' <small>' + nota + '</small>' : ''}</span><b class="m">${clp(total)}</b><i></i></div>
+  const bloque = (titulo, total, nota, filas, pie, cols, largo) => `<div class="blk${largo ? ' lg' : ''}"><div class="ibt"><span><b>${titulo}</b>${nota ? ' <small>' + nota + '</small>' : ''}</span><b class="m">${clp(total)}</b></div>
     <table class="d"><colgroup>${cols}</colgroup>${filas}</table>${pie || ''}</div>`;
   // anchos de columna (la primera, el cliente, ocupa lo que sobra)
   const COLS_TR = '<col><col style="width:3.1cm"><col style="width:2.9cm"><col style="width:2.6cm"><col style="width:2.5cm"><col style="width:15pt">';
@@ -2764,77 +2764,70 @@ async function imprimirInspeccion(usuario) {
   const COLS_CB = '<col><col style="width:3.1cm"><col style="width:2.5cm"><col style="width:3.9cm"><col style="width:2.5cm"><col style="width:15pt">';
   const COLS_VT = '<col><col style="width:3.1cm"><col style="width:3cm"><col style="width:2.5cm"><col style="width:15pt">';
   const COLS_DP = '<col><col style="width:5.4cm"><col style="width:2.6cm"><col style="width:15pt">';
+  const COLS_GA = '<col><col style="width:2.6cm"><col style="width:15pt">';
 
   const html = r.vendedores.map(v => {
     const t = v.totales;
-    const bancos = Object.keys(v.transf);
+    const bancos = Object.keys(v.transf).filter(b => v.transf[b].length);
     const tb = {}; bancos.forEach(b => tb[b] = sum(v.transf[b]));
     const transfTot = sum(bancos.map(b => ({ monto: tb[b] })));
     const dev = t.devoluciones || 0, efTotal = t.efVentas + t.efCob, gas = t.gastos || 0, rep = t.reposicion || 0, aEntregar = efTotal - dev - gas - t.depositos;
     const chCob = t.cheques - t.chequesVenta;                       // cheques recibidos por cobranza (no son venta del día)
     const subtotal = aEntregar + rep + t.depositos + transfTot + chCob, total = subtotal + t.creditoTotal;
-    const totalDetalle = t.efVentas + t.efCob - dev - gas + rep + transfTot + chCob + t.creditoTotal;     // por origen: debe dar igual a `total`
     const cobEf = t.efCob, cobCh = sum(v.cobranza.filter(x => x.forma === 'CHEQUE'));
     const cobTr = sum(v.cobranza.filter(x => x.forma === 'TRANSFERENCIA' || x.forma === 'DEP_EFECTIVO'));
 
+    // v343: hoja simple — resumen corto y, abajo, los movimientos del día (ventas, transferencias por banco, cheques, cobranza, gastos)
     const resumen = [
-      suma('Efectivo total', `ventas ${clp(t.efVentas)} + cobranza ${clp(t.efCob)}`, efTotal, false),
+      suma('Efectivo', `ventas ${clp(t.efVentas)} + cobranza ${clp(t.efCob)}`, efTotal, false),
       dev ? suma('(−) Devoluciones', 'merma / reproceso', -dev, false) : '',
+      gas ? suma('(−) Gastos', `${v.gastos.length} gasto${v.gastos.length === 1 ? '' : 's'} · cubiertos con la plata de la ruta`, -gas, false) : '',
       t.depositos ? suma('(−) Depositado', 'ya está en el banco', -t.depositos, false) : '',
-      gas ? suma('Debe entregar', '', efTotal - dev - t.depositos, false, 'sub') : '',
-      gas ? suma('(−) Gastos del día', `${v.gastos.length} gasto${v.gastos.length === 1 ? '' : 's'} · cubiertos con la plata de la ruta`, -gas, false) : '',
-      suma(gas ? 'Entrega en mano' : 'Efectivo a entregar', '', aEntregar, true, 'sub'),
+      suma('Entrega en mano', '', aEntregar, true, 'sub'),
       rep ? suma('(+) Repuesto desde caja chica', 'gastos de este día', rep, true) : '',
-      gas > rep ? suma('Falta reponer gastos', 'lo repone la caja chica', gas - rep, false) : '',
       t.depositos ? suma('Depósitos de efectivo', 'en el banco', t.depositos, true) : '',
       ...bancos.map(b => suma('Transferencias ' + b, '', tb[b], true)),
       chCob ? suma('Cheques de cobranza', '', chCob, true) : '',
-      suma('Subtotal (contado)', '', subtotal, false, 'sub'),
-      suma('Crédito', v.creditos.length ? `${v.creditos.length} documento${v.creditos.length === 1 ? '' : 's'}` : '', t.credito, true),
-      suma('Cheques de ventas', 'cuentan como crédito hasta cobrarse', t.chequesVenta, true),
-      suma('Crédito total del día', '', t.creditoTotal, false, 'sub'),
+      suma('Crédito', t.chequesVenta ? `incluye cheques de ventas ${clp(t.chequesVenta)}` : '', t.creditoTotal, true),
       suma('Total rendición', '', total, false, 'tot')].join('');
 
     const transfHtml = bancos.map(b => {
       const xs = v.transf[b].slice().sort((p, q) => (p.tipo === 'COBRANZA') - (q.tipo === 'COBRANZA'));
-      return xs.length ? bloque('Transferencias ' + b, tb[b], '', xs.map(x => `<tr><td>${esc(x.cliente)}</td><td class="g">${esc(x.rut)}</td><td class="g">${esc(refOrigen(x.origen))}</td>${tipoTd(x)}<td class="m">${clp(x.monto)}</td>${CK}</tr>`).join(''), '', COLS_TR) : '';
+      return xs.length ? bloque('Transferencias ' + b, tb[b], `${xs.length} transferencia${xs.length === 1 ? '' : 's'}`, xs.map(x => `<tr><td>${esc(x.cliente)}</td><td class="g">${esc(x.rut)}</td><td class="g">${esc(refOrigen(x.origen))}</td>${tipoTd(x)}<td class="m">${clp(x.monto)}</td>${CK}</tr>`).join(''), '', COLS_TR) : '';
     }).join('');
-    const chequesHtml = v.cheques.length ? bloque('Cheques', t.cheques, '', v.cheques.slice().sort((p, q) => (p.tipo === 'COBRANZA') - (q.tipo === 'COBRANZA')).map(x =>
-      `<tr><td>${esc(x.cliente)}<small>${esc([refOrigen(x.origen), x.numero ? 'N° ' + x.numero : '', nombreBanco(x.banco), x.fechaCheque ? fechaCorta(x.fechaCheque) + ' (' + x.momento.toLowerCase() + ')' : ''].filter(Boolean).join(' · '))}</small></td><td class="g">${esc(x.rut)}</td>${tipoTd(x)}<td class="m">${clp(x.monto)}</td>${CK}</tr>`).join(''), '', COLS_CH) : '';
-    const cobHtml = v.cobranza.length ? bloque('Cobranza', sum(v.cobranza), 'solo su efectivo suma al total', v.cobranza.map(x =>
+    const chequesHtml = v.cheques.length ? bloque('Cheques recibidos', t.cheques, `${v.cheques.length} cheque${v.cheques.length === 1 ? '' : 's'} · los de ventas cuentan como crédito hasta cobrarse`, v.cheques.slice().sort((p, q) => (p.tipo === 'COBRANZA') - (q.tipo === 'COBRANZA')).map(x =>
+      `<tr><td>${esc(x.cliente)}<small>${esc([refOrigen(x.origen), x.numero ? 'N° ' + x.numero : '', nombreBanco(x.banco), x.fechaCheque ? fechaCorta(x.fechaCheque) + ' (' + String(x.momento || '').toLowerCase() + ')' : ''].filter(Boolean).join(' · '))}</small></td><td class="g">${esc(x.rut)}</td>${tipoTd(x)}<td class="m">${clp(x.monto)}</td>${CK}</tr>`).join(''), '', COLS_CH) : '';
+    const cobHtml = v.cobranza.length ? bloque('Cobranza', sum(v.cobranza), `${v.cobranza.length} pago${v.cobranza.length === 1 ? '' : 's'} de clientes`, v.cobranza.map(x =>
       `<tr><td>${esc(x.cliente)}</td><td class="g">${esc(x.rut)}</td><td class="g">${x.folio ? 'Folio ' + esc(x.folio) : ''}</td><td class="fp ${x.forma === 'EFECTIVO' ? '' : 'g'}">${x.forma === 'EFECTIVO' ? '<b>Efectivo</b>' : esc(textoPago(x))}</td><td class="m">${clp(x.monto)}</td>${CK}</tr>`).join(''),
-      `<div class="pie"><b>en efectivo ${clp(cobEf)}</b> · en transferencia ${clp(cobTr)} · en cheque ${clp(cobCh)}</div>`, COLS_CB) : '';
+      `<div class="pie"><b>en efectivo ${clp(cobEf)}</b> · en transferencia ${clp(cobTr)} · en cheque ${clp(cobCh)} · solo el efectivo entra a «Entrega en mano»</div>`, COLS_CB) : '';
     const depHtml = v.depositos.length ? bloque('Depósitos de efectivo', t.depositos, 'ya están dentro del efectivo', v.depositos.map(x =>
       `<tr><td>${esc(x.banco)}</td><td class="g">${x.referencia ? 'Op. ' + esc(x.referencia) : ''}</td><td class="m">${clp(x.monto)}</td>${CK}</tr>`).join(''), '', COLS_DP) : '';
-
     const devHtml = (v.devoluciones || []).length ? bloque('Devoluciones (merma / reproceso)', dev, 'se descuentan del efectivo', v.devoluciones.map(x =>
       `<tr><td>${esc(x.producto)}<small>${esc((x.tipo === 'MERMA' ? 'Merma' : 'Reproceso') + ' · ' + x.cantidad + (x.unidad === 'UN' ? ' un' : ' kg'))}</small></td><td class="g">${esc(x.cliente || 'sin cliente')}</td><td class="m">${clp(x.monto)}</td>${CK}</tr>`).join(''), '', COLS_DP) : '';
-    // todas las ventas: lo pagado en efectivo (por folio) y lo vendido a crédito
-    const efecFilas = [];
-    v.folios.forEach(f => (f.pagos || []).forEach(p => { if (p.forma === 'EFECTIVO') efecFilas.push({ cliente: f.cliente, rut: f.rut, doc: f.tipo + ' ' + f.folio, monto: p.monto }); }));
-    const filaVt = x => `<tr><td>${esc(x.cliente)}</td><td class="g">${esc(x.rut)}</td><td class="g">${esc(x.doc)}</td><td class="m">${clp(x.monto)}</td>${CK}</tr>`;
-    const efecHtml = efecFilas.length ? bloque('Venta en efectivo', t.efVentas, `${efecFilas.length} documento${efecFilas.length === 1 ? '' : 's'}`, efecFilas.map(filaVt).join(''), '', COLS_VT, true)
-      : `<table class="s">${suma('Venta en efectivo', '', t.efVentas, true)}</table>`;
-    const credHtml = v.creditos.length ? bloque('Crédito', t.credito, `${v.creditos.length} documento${v.creditos.length === 1 ? '' : 's'}`, v.creditos.map(x => filaVt({ cliente: x.cliente, rut: x.rut, doc: refOrigen(x.origen), monto: x.monto })).join(''), '', COLS_VT, true) : '';
+    // ventas del día: todos los folios, en orden de número, con su forma de pago
+    const formaTxt = f => {
+      const ps = f.pagos || [];
+      if (!ps.length) return '<span class="g">Sin detallar</span>';
+      return ps.map(p => (p.forma === 'EFECTIVO' ? '<b>Efectivo</b>' : p.forma === 'NOTA_CREDITO' ? 'Nota de crédito' : p.forma === 'CREDITO' ? 'Crédito' : p.forma === 'CHEQUE' ? 'Cheque' : esc(textoPago(p)).replace(/^Cheque.*/, 'Cheque')) + (ps.length > 1 ? ' ' + clp(p.monto) : '')).join(' + ');
+    };
+    const porForma = {}, nomForma = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', DEP_EFECTIVO: 'Transferencia', CHEQUE: 'Cheque', CREDITO: 'Crédito', NOTA_CREDITO: 'Notas de crédito' };
+    v.folios.forEach(f => (f.pagos || []).forEach(p => { const k = nomForma[p.forma] || p.forma; porForma[k] = (porForma[k] || 0) + p.monto; }));
+    const foliosOrd = v.folios.slice().sort((p, q) => String(p.folio).localeCompare(String(q.folio), undefined, { numeric: true }));
+    const COLS_FV = '<col style="width:3.1cm"><col><col style="width:3cm"><col style="width:3.5cm"><col style="width:2.3cm"><col style="width:15pt">';
+    const ventasHtml = v.folios.length ? bloque('Ventas del día', t.ventaDocs != null ? t.ventaDocs : sum(v.folios.map(f => ({ monto: f.total }))), `${v.folios.length} documento${v.folios.length === 1 ? '' : 's'}`,
+      foliosOrd.map(f => `<tr><td class="g">${esc(f.tipo)} ${esc(f.folio)}</td><td>${esc(f.cliente)}</td><td class="g">${esc(f.rut)}</td><td class="fp">${formaTxt(f)}</td><td class="m">${clp(f.total)}</td>${CK}</tr>`).join(''),
+      `<div class="pie">${Object.keys(porForma).map(k => `${k} <b>${clp(porForma[k])}</b>`).join(' · ')}</div>`, COLS_FV, true) : '';
+    const gastosHtml = v.gastos.length ? bloque('Gastos', gas, `${v.gastos.length} gasto${v.gastos.length === 1 ? '' : 's'}`, v.gastos.map(x =>
+      `<tr><td>${esc(x.concepto)}${x.nota ? `<small>${esc(x.nota)}</small>` : ''}</td><td class="m">${clp(x.monto)}</td>${CK}</tr>`).join(''),
+      gas > rep ? `<div class="pie">Falta reponer <b>${clp(gas - rep)}</b> · lo repone la caja chica${rep ? ' (repuesto ' + clp(rep) + ')' : ''}</div>` : '', COLS_GA) : '';
 
-    const comp = [['Venta en efectivo', t.efVentas], ['+ Cobranza en efectivo', t.efCob]].concat(dev ? [['− Devoluciones (merma / reproceso)', -dev]] : [], gas ? [['− Gastos del día', -gas]] : [], rep ? [['+ Repuesto desde caja chica', rep]] : [],
-      [['+ Transferencias', transfTot], ['+ Cheques de cobranza', chCob], ['+ Crédito total (crédito + cheques)', t.creditoTotal]]);
     return `<section class="ins">
       <div class="hd"><div><b class="n">${esc(v.nombre)}</b><small>Inspección de rendición · Cecinas Naranjo</small></div>
         <div class="r"><b>${fc}</b><small>${v.terminal ? 'Terminal ' + esc(v.terminal) : ''}</small></div></div>
       ${v.porDia && v.porDia.length ? `<table class="s sp">${v.porDia.map(x => suma(fechaCortaTxt(x.fecha), x.documentos + ' docs · efectivo ' + clp(x.efVentas + x.efCob), x.venta, false)).join('')}${suma('Total de los días', 'se rinde junto', v.porDia.reduce((a, x) => a + x.venta, 0), false, 'tot')}</table>` : ''}
       <h3>RESUMEN</h3><table class="s">${resumen}</table>
-      <h3>DETALLE</h3>
-      ${efecHtml}${transfHtml}${chequesHtml}${cobHtml}${devHtml}${depHtml}
-      <table class="s sp">${t.gastos ? suma('Gastos del día', `${v.gastos.length} gasto${v.gastos.length === 1 ? '' : 's'} · se restan del efectivo`, t.gastos, true) : ''}${rep ? suma('Repuesto desde caja chica', 'se suma a la rendición', rep, true) : ''}
-        </table>
-      ${v.kilos && v.kilos.detalle.length ? `<div class="blk"><div class="bt"><span><b>Diferencia de kilos</b> <small>${v.kilos.diferencia > 0 ? 'kilos faltantes' : 'kilos sobrantes'} · no entra al total</small></span><b class="m">${mm(v.kilos.diferenciaPesos)}</b><i></i></div>
-        <table class="d"><colgroup><col><col style="width:2cm"><col style="width:2cm"><col style="width:2cm"><col style="width:2.3cm"><col style="width:2.6cm"><col style="width:15pt"></colgroup>
-        <tr><td class="g">Producto</td><td class="m g">Sale − vuelve</td><td class="m g">Factura</td><td class="m g">Dif. kg</td><td class="m g">Precio kg</td><td class="m g">Monto</td>${SINCK}</tr>
-        ${v.kilos.detalle.map(d => `<tr><td>${esc(d.producto)}</td><td class="m g">${kg(d.salida - d.retorno)}</td><td class="m g">${kg(d.facturado)}</td><td class="m">${kg(d.diferencia)}</td><td class="m g">${clp(d.precio)}</td><td class="m">${mm(d.monto)}</td>${CK}</tr>`).join('')}</table></div>` : ''}
-      ${credHtml || (t.credito ? `<table class="s">${suma('Crédito', '', t.credito, true)}</table>` : '')}
-      <table class="fin"><tr><td class="fl"><div class="firmas"><div>Firma vendedor</div><div>Firma encargada</div></div></td><td class="fr">
-        <table class="comp">${comp.map(c => `<tr><td>${c[0]}</td><td class="m">${mm(c[1])}</td></tr>`).join('')}<tr class="tot"><td>Total detalle</td><td class="m">${clp(totalDetalle)}</td></tr></table></td></tr></table>
+      ${ventasHtml}${transfHtml}${chequesHtml}${cobHtml}${devHtml}${depHtml}${gastosHtml}
+      <div class="firmas2"><div>Firma vendedor</div><div>Firma encargada</div></div>
       <div class="ft">${esc(v.nombre)} · ${fc} · generado ${esc(r.generado)}</div></section>`;
   }).join('');
   let box = $('#imprimir');
