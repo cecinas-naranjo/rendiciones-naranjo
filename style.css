@@ -1532,3 +1532,15 @@ details.dpl .dfolio{padding:6px 0}
 .anxs{margin-top:16px;padding:10px 12px;background:#f7f5f2;border-radius:10px}
 .anxh{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding-bottom:6px;margin-bottom:2px;border-bottom:1px solid #e6e2dc}
 .anxs .dfila{background:transparent}
+
+/* v339: el logo y «Cecinas Naranjo» se cortaban en el menú de 250 px: tamaños que caben lado a lado */
+@media (min-width:900px){
+  .side .brand.bside{flex-direction:row;align-items:center;gap:10px;min-width:0;padding:4px 8px 14px}
+  .side .brand.bside img{width:68px;height:68px;flex:none}
+  .side .brand.bside b{font-size:26px;line-height:1.05;white-space:nowrap}
+  .side .brand.bside small{font-size:14px}
+}
+@media (min-width:900px) and (max-height:760px){
+  .side .brand.bside img{width:56px;height:56px}
+  .side .brand.bside b{font-size:22px}
+}

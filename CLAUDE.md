@@ -38,7 +38,7 @@ Cualquier bug se nota en producción. Idioma de la interfaz: español de Chile. 
 6. Cobranza (pagos de créditos anteriores), proveedores, consumo (venta en bodega), gastos.
 7. Cierre: genera una Google Sheet en la carpeta "Resumen Rendición/AAAA/MM" con hojas RESUMEN,
    VENTA Y CREDITO y COBRANZA (mismas columnas que la planilla manual histórica), KILOS, PROVEEDORES,
-   CONSUMO, GASTOS, DESCUENTOS. Día cerrado = bloqueado; solo ADMIN reabre.
+   CONSUMO, GASTOS, DESCUENTOS. Día cerrado = bloqueado; reabren ADMIN, SUPERVISOR y RENDICION (v340).
    Botón "Ver cómo quedaría" (vistaPreviaRendicion) genera el mismo archivo como BORRADOR en Resumen Rendición/Borradores
    sin cerrar el día; se reemplaza el borrador anterior de esa fecha. RESUMEN lleva fila TOTAL con fórmulas SUM.
    Efectivo a entregar por vendedor = efectivo de ventas + cobranza en efectivo − gastos.
@@ -1330,3 +1330,17 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v338 — Se quitó la edición de nombres de productos (solo frontend: app.js, sw.js)
 - Pedido del dueño: «saca lo de editar nombre en inventario». Fuera el botón «✎ Editar nombres» de Despacho y el campo de nombre del editor «Editar planilla» (ahora el nombre es solo texto). El editor sigue ordenando, moviendo de sección, ocultando y agregando productos/columnas. Los nombres salen de Mi DTE.
+
+## v339 — Logo del menú lateral (solo frontend: style.css, sw.js)
+- El logo de 112 px y «Cecinas Naranjo» de 36 px no cabían lado a lado en el menú de 250 px y se cortaban. Ahora: logo 68 px (56 en pantallas bajas) y texto 26 px (22), en una fila.
+
+## v340 — La encargada de rendición también puede reabrir (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js, CLAUDE.md)
+- `reabrirRendicion` acepta ADMIN, SUPERVISOR y RENDICION (antes solo ADMIN) y deja en el registro quién reabrió. El botón «Reabrir rendición» del Resumen sale para esos tres roles. Mensajes de día cerrado actualizados. Sin pruebas en Apps Script real; solo sintaxis verificada.
+
+## v341 — Ventas para Nubox (requiere pegar APPS_SCRIPT.js COMPLETO y subir app.js, sw.js, CLAUDE.md)
+- Pedido del dueño: generar con los datos de la app la planilla «Carga de ventas» de Nubox (conciliación bancaria), la misma que ya se había hecho a mano para la comercializadora (Plantilla_COMERCIALIZADORA.xlsx, ene–jul 2026) con las 30 columnas de la plantilla oficial `plantillaCargaVenta.xls`.
+- Informes → tarjeta «Ventas para Nubox» (`nuboxCard`, al final de `vInformes`): elegir mes (por defecto el pasado), «Preparar archivo» muestra cantidad y total por tipo, avisos y las notas de crédito; «Descargar archivo para Nubox» baja `Ventas Nubox AAAA-MM.xlsx` (hoja «Ventas», fechas dd/mm/yyyy, armado en el navegador con `filaNubox`/`NUBOX_COLS`).
+- Servidor: API `datosNubox(token, desde, hasta)` (RENDICION/SUPERVISOR/ADMIN/GERENCIA; lee DOCUMENTOS con sus fechas reales, sin la regla de «rinde con el día anterior»). Una fila por documento: factura 33 (34 exenta), boleta 39 (41), nota de débito 56, nota de crédito 61 (`tipoNubox_`). Guías no entran. RUT con dígito verificador (`rutNubox_`, `dvRut_` si Mi DTE lo trae sin dígito). Neto = round(total/1,19), IVA = total − neto. Boleta al público: RUT 66666666-6 y sin nombre; si se indicó a quién corresponde (v207) va con su RUT.
+- Notas de crédito: la app no guarda qué factura anula. Se sugiere la factura del mismo RUT con el mismo total (la más reciente hasta la fecha de la nota) y se puede corregir/llenar en la pantalla; con folio la descripción es «NOTA DE CREDITO ANULA FOLIO n» y van Ref Tipo Documento (33) y Ref Folio. Sin folio queda vacío.
+- Verificado con los 11.628 documentos de la plantilla de la comercializadora: 11.627 filas salen idénticas (la otra, folio 54858, tenía el neto de Mi DTE con $1 menos).
+- Limitaciones: la app no guarda el monto exento (todo se trata como afecto); las fechas de las NC que la encargada movió a la de la factura (`moverNC`) salen con esa fecha; solo hay documentos desde que se importan a la app. Solo servidor/cliente probados con datos simulados.

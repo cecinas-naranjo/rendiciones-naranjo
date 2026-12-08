@@ -309,7 +309,7 @@ function setup() {
 const API = {
   listarPrecios, guardarPrecios, getAvance, batch, ping, login, cambiarClaveInicial, cambiarMiClave, listarUsuariosAdmin, guardarUsuario, restablecerClave, logout, catalogo, getDespacho, saveDespacho, importarDTE, asignarVendedor,
   misDocumentos, guardarDetalle, guardarDetalleVarios, guardarVarios, reasignarSinVendedor, getCanal, importarDetalle, listarTerminales, asignarTerminal, listarMov, guardarMov,
-  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, marcarNotaEmitida, cargarSuperCreditos, getSuperCreditos, listarBoletasSinCliente, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, fijarPlantillaInforme, plantillaInforme, reabrirRendicion, historial, getKpis, getSugerido,
+  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, datosNubox, marcarNotaEmitida, cargarSuperCreditos, getSuperCreditos, listarBoletasSinCliente, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, fijarPlantillaInforme, plantillaInforme, reabrirRendicion, historial, getKpis, getSugerido,
 };
 
 function doGet() { return json_({ ok: true, app: CFG.APP_NAME }); }
@@ -1035,7 +1035,7 @@ function estadoDia_(fecha) {
   return r ? r.estado : 'ABIERTA';
 }
 function assertAbierta_(fecha) {
-  if (estadoDia_(fecha) === 'CERRADA') throw new Error('La rendición del ' + fecha + ' ya está cerrada. Pide a un administrador que la reabra.');
+  if (estadoDia_(fecha) === 'CERRADA') throw new Error('La rendición del ' + fecha + ' ya está cerrada. Pide a la encargada de rendición o a un administrador que la reabra.');
 }
 
 /* ============================ BODEGA ============================ */
@@ -3213,6 +3213,58 @@ function asegurarNcEmitidasRaw_() {
   }
   MEMO_.__ncem = true;
 }
+/* ============ ARCHIVO PARA NUBOX (v341) ============ */
+// Plantilla «Carga de ventas» de Nubox (conciliación bancaria): una fila por documento (facturas, boletas, notas de crédito) con las mismas
+// 30 columnas de la plantilla. Las guías de despacho no entran (la app no las guarda como documentos). El Excel lo arma el cliente.
+function dvRut_(n) { let s = 0, m = 2; String(n).split('').reverse().forEach(c => { s += Number(c) * m; m = m === 7 ? 2 : m + 1; }); const r = 11 - (s % 11); return r === 11 ? '0' : r === 10 ? 'K' : String(r); }
+/** RUT con guion y dígito verificador («8882270-6»). Mi DTE a veces lo trae sin dígito: se calcula. '' si no es válido. */
+function rutNubox_(rut) {
+  const t = String(rut || '').replace(/[.\s]/g, '').toUpperCase();
+  if (/^\d{1,9}-[\dK]$/.test(t)) return t;
+  if (/^\d{1,9}$/.test(t)) return t + '-' + dvRut_(t);
+  return '';
+}
+/** Código SII del documento: 33 factura, 34 factura exenta, 39 boleta, 41 boleta exenta, 56 nota de débito, 61 nota de crédito. 0 = no reconocido. */
+function tipoNubox_(t) {
+  const s = String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  if (/nota de cred/.test(s)) return 61;
+  if (/nota de deb/.test(s)) return 56;
+  if (/boleta/.test(s)) return /exent/.test(s) ? 41 : 39;
+  if (/factura/.test(s)) return /exent/.test(s) ? 34 : 33;
+  return 0;
+}
+function datosNubox(token, desde, hasta) {
+  auth_(token, ['RENDICION', 'SUPERVISOR', 'ADMIN', 'GERENCIA']);
+  desde = normFecha_(desde); hasta = normFecha_(hasta);
+  if (!desde || !hasta || desde > hasta) throw new Error('Elige un período válido.');
+  if (sumarDias_(desde, 400) < hasta) throw new Error('El período puede ser de hasta 13 meses.');
+  const todos = read_('DOCUMENTOS');
+  const digs = r => String(r || '').replace(/[^0-9]/g, '').replace(/^0+/, '').slice(0, 8);   // RUT sin dígito, para comparar
+  // facturas de todo el historial por RUT: sirven para sugerir a qué factura corresponde cada nota de crédito
+  const facts = {};
+  todos.forEach(d => { const t = tipoNubox_(d.tipo); if (t !== 33 && t !== 34) return; const k = digs(d.rut); if (k) (facts[k] = facts[k] || []).push({ tipo: t, folio: d.folio, fecha: normFecha_(d.fecha), total: Math.round(num_(d.total)) }); });
+  const filas = [], sinRut = [], sinTipo = []; let primera = '', ultima = '';
+  todos.forEach(d => {
+    const f = normFecha_(d.fecha); if (!f || f < desde || f > hasta) return;
+    const tipo = tipoNubox_(d.tipo), total = Math.round(num_(d.total));
+    if (!tipo) { sinTipo.push({ tipo: String(d.tipo || ''), folio: d.folio, total }); return; }
+    const boleta = tipo === 39 || tipo === 41, afecto = tipo !== 34 && tipo !== 41;
+    const rutDoc = rutNubox_(d.rut), generica = boleta && (!rutDoc || /^66666666-/.test(rutDoc));   // boleta al público = 66666666-6; si se indicó a quién corresponde (v207), va con su RUT
+    const rut = generica ? '66666666-6' : rutDoc;
+    if (!rut) sinRut.push({ tipo: String(d.tipo || ''), folio: d.folio, cliente: String(d.cliente || ''), total });
+    const neto = afecto ? Math.round(total / 1.19) : total, iva = afecto ? total - neto : 0;
+    const fo = String(d.folio).trim(), fil = { rut, cliente: generica ? '' : String(d.cliente || '').trim(), tipo, folio: /^\d+$/.test(fo) ? Number(fo) : fo, fecha: f, total, neto, iva, afecto: afecto ? 1 : 0, refTipo: '', refFolio: '', sugerida: false };
+    if (tipo === 61 || tipo === 56) {     // referencia: factura del mismo cliente con el mismo total, la más reciente hasta la fecha de la nota
+      const c = (facts[digs(d.rut)] || []).filter(x => x.total === total && x.fecha <= f).sort((a, b) => a.fecha < b.fecha ? 1 : -1)[0];
+      if (c) { fil.refTipo = c.tipo; fil.refFolio = c.folio; fil.sugerida = true; }
+    }
+    if (!primera || f < primera) primera = f; if (f > ultima) ultima = f;
+    filas.push(fil);
+  });
+  filas.sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.tipo - b.tipo || (Number(a.folio) || 0) - (Number(b.folio) || 0));
+  return { desde, hasta, filas, sinRut, sinTipo, primera, ultima };
+}
+
 function listarNotasCredito(token, desde, hasta) {
   auth_(token, ['RENDICION', 'SUPERVISOR', 'ADMIN', 'GERENCIA']);
   desde = normFecha_(desde); hasta = normFecha_(hasta);
@@ -3348,7 +3400,7 @@ function guardarCajaChica(token, tipo, datos) {
       if (!e.contado) throw new Error('Primero cuenta y guarda los billetes de ese día en Efectivo del día: la caja chica se saca de los billetes contados.');
       ['20000','10000','5000','2000','1000'].forEach(b => { if (bil[b] > e.billetes[b]) throw new Error('Ese día solo quedan ' + e.billetes[b] + ' billete(s) de $' + Number(b).toLocaleString('es-CL') + ' disponibles (contados ' + e.contados[b] + (e.contados[b] > e.billetes[b] ? ', ya sacados ' + (e.contados[b] - e.billetes[b]) : '') + ').'); });
       ['20000','10000','5000','2000','1000'].forEach(b => o['b' + b] = bil[b]);
-      if (estadoDia_(o.fecha) === 'CERRADA') throw new Error('El día ' + o.fecha + ' ya está cerrado (su efectivo ya se contó y depositó). Saca la caja chica de un día abierto, o pide al administrador que lo reabra.');
+      if (estadoDia_(o.fecha) === 'CERRADA') throw new Error('El día ' + o.fecha + ' ya está cerrado (su efectivo ya se contó y depositó). Saca la caja chica de un día abierto, o pide a la encargada de rendición o a un administrador que lo reabra.');
     }
     else if (tipo === 'GASTO') {
       // v171: gasto pagado directamente con la caja chica (no es de un vendedor): baja el saldo
@@ -4335,7 +4387,8 @@ function informeDesdePlantilla_(mes, fecha, L, D, plantillaId, diaVenta) {
 }
 
 function reabrirRendicion(token, fecha) {
-  auth_(token, ['ADMIN']);
+  const u = auth_(token, ['ADMIN', 'SUPERVISOR', 'RENDICION']);
+  Logger.log('Reabre rendición ' + fecha + ': ' + (u && (u.nombre || u.usuario) || '?'));
   return withLock_(() => {
     const reg = read_('RENDICIONES').find(x => x.fecha === fecha);
     if (reg) { reg.estado = 'REABIERTA'; updateRow_('RENDICIONES', reg._row, reg); }

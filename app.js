@@ -3387,7 +3387,7 @@ async function vEfectivo(m) {
         <dt>Diferencia</dt><dd id="s_dif"></dd>
         <dt><b>Efectivo a depositar</b></dt><dd id="s_dep"></dd></dl>
       <small class="muted" id="s_ccn"></small>
-      ${cerrada ? '<p class="muted">El día está cerrado: solo ADMIN puede reabrirlo para cambiar el conteo.</p>' : '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn cu" id="efg">Guardar conteo</button></div>'}</div>`);
+      ${cerrada ? '<p class="muted">El día está cerrado: para cambiar el conteo hay que reabrirlo desde Rendición.</p>' : '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn cu" id="efg">Guardar conteo</button></div>'}</div>`);
   const filas = $$('.efv', m);
   function calc() {
     let esp = 0, bil = 0, mon = 0; const por = {}; BILLETES.forEach(b => por[b] = 0);
@@ -3463,7 +3463,7 @@ async function vResumen(m) {
     ${r.alertas.length ? `<details class="alert avz" id="avisos"><summary><b>Antes de cerrar</b><span class="muted">${r.alertas.length} ${r.alertas.length === 1 ? 'aviso' : 'avisos'}</span></summary><ul>${r.alertas.map(a => `<li>${esc(a)}</li>`).join('')}</ul></details>`
       : r.porVendedor.length ? '<div class="alert ok">Todo cuadra. Puedes cerrar la rendición.</div>' : ''}
     <div class="row" style="margin-top:18px;justify-content:flex-end">
-      ${cerrada ? (S.sess.rol === 'ADMIN' ? '<button class="btn ghost" id="re">Reabrir rendición</button>' : '')
+      ${cerrada ? (['ADMIN', 'SUPERVISOR', 'RENDICION'].includes(S.sess.rol) ? '<button class="btn ghost" id="re">Reabrir rendición</button>' : '')
         : '<button class="btn ghost" id="pv">Actualizar borrador</button><button class="btn cu" id="cl">Cerrar y generar archivo de rendición</button>'}</div>
     `);
   // v181: «Documentos sin vendedor» cuyo terminal ya tiene dueño (p. ej. se editó a mano en la planilla): se asignan solos y se recarga
@@ -3620,7 +3620,9 @@ async function vInformes(m) {
       <div id="ivr" style="margin-top:10px"></div>
       ${puedeBase ? `<details class="mas" style="margin-top:12px"${pl.fijada ? '' : ' open'}><summary>Planilla base</summary>
         <p class="muted" style="margin:6px 0">Pega el enlace de la planilla de Google Sheets (debe estar compartida con la cuenta que publica la app).${pl.fijada ? ` Actual: <a href="${esc(pl.url)}" target="_blank" rel="noopener">${esc(pl.nombre)}</a>.` : ''}</p>
-        <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" id="ivu" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:220px"><button class="btn ghost" id="ivg">Guardar</button></div></details>` : ''}</div>`);
+        <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" id="ivu" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:220px"><button class="btn ghost" id="ivg">Guardar</button></div></details>` : ''}</div>
+    <div class="card" id="nbx" style="margin-top:12px"></div>`);
+  nuboxCard($('#nbx', m));
   const g = $('#ivg', m); if (g) g.onclick = async e => {
     const u = $('#ivu', m).value.trim(); if (!u) return toast('Pega el enlace.');
     const fin = botonOcupado(e.currentTarget, 'Revisando…');
@@ -3638,6 +3640,68 @@ async function vInformes(m) {
       pintarRep();
     } catch (er) { toast(er.message || 'No se pudo armar el informe.'); }
     fin();
+  };
+}
+
+/* ============ VENTAS PARA NUBOX (v341): planilla «Carga de ventas» para la conciliación bancaria ============ */
+const NUBOX_COLS = ['Rut Cliente', 'Cliente', 'Tipo Documento', 'Folio', 'Fecha Emision', 'Fecha Vencimiento', 'Periodo Contable', 'Descripcion', 'Nro Cuenta Auxiliar', 'Centro Costo Auxiliar', 'Sucursal Auxiliar', 'Monto Total', 'Tipo Impuesto', 'Monto Impuesto', 'Nro Cuenta Detalle', 'Centro Costo Detalle', 'Sucursal Detalle', 'Monto Neto', 'Afecto', 'Anulado', 'Tipo2 Impuesto', 'Monto2 Impuesto', 'Tipo3 Impuesto', 'Monto3 Impuesto', 'Tipo4 Impuesto', 'Monto4 Impuesto', 'Tipo5 Impuesto', 'Monto5 Impuesto', 'Ref Tipo Documento', 'Ref Folio'];
+const NUBOX_TIPOS = { 33: 'Facturas', 34: 'Facturas exentas', 39: 'Boletas', 41: 'Boletas exentas', 56: 'Notas de débito', 61: 'Notas de crédito' };
+/** Fila de la planilla de Nubox (30 columnas, mismo orden que su plantilla). `f` viene de `datosNubox`; refTipo/refFolio de la nota ya revisados. */
+function filaNubox(f) {
+  const [y, mm, d] = f.fecha.split('-').map(Number), serial = Math.round((Date.UTC(y, mm - 1, d) - Date.UTC(1899, 11, 30)) / 864e5);
+  const ref = f.refFolio !== '' && f.refFolio != null;
+  const desc = f.tipo === 61 ? (ref ? 'NOTA DE CREDITO ANULA FOLIO ' + f.refFolio : 'NOTA DE CREDITO') : f.tipo === 56 ? (ref ? 'NOTA DE DEBITO AUMENTA FOLIO ' + f.refFolio : 'NOTA DE DEBITO') : (f.tipo === 39 || f.tipo === 41) ? 'BOLETA' : 'VENTA';
+  const r = new Array(30).fill(null);
+  r[0] = f.rut || null; r[1] = f.cliente || null; r[2] = f.tipo; r[3] = f.folio; r[4] = { t: 'n', v: serial, z: 'dd/mm/yyyy' }; r[7] = desc;
+  r[11] = f.total; r[12] = f.afecto ? 'IVA' : null; r[13] = f.afecto ? f.iva : null; r[17] = f.neto; r[18] = f.afecto;
+  if (ref) { r[28] = f.refTipo || 33; r[29] = /^\d+$/.test(String(f.refFolio)) ? Number(f.refFolio) : f.refFolio; }
+  return r;
+}
+function nuboxCard(box) {
+  const mes0 = hoyCL().slice(0, 7), dPas = new Date(+mes0.slice(0, 4), +mes0.slice(5) - 2, 1);
+  let mes = S.nbMes || (dPas.getFullYear() + '-' + String(dPas.getMonth() + 1).padStart(2, '0')), datos = null;
+  const rango = ym => { const [y, mm] = ym.split('-').map(Number), ult = new Date(y, mm, 0).getDate(); return [ym + '-01', ym + '-' + String(ult).padStart(2, '0')]; };
+  const dmy = iso => String(iso || '').split('-').reverse().join('-');
+  box.innerHTML = `<b style="font-size:17px">Ventas para Nubox</b>
+    <p class="muted" style="margin:4px 0 10px">Arma la planilla «Carga de ventas» del mes (facturas, boletas y notas de crédito) para subirla a Nubox y conciliar el banco.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><label class="muted" style="display:flex;gap:6px;align-items:center">Mes <input type="month" class="in" id="nbm" value="${mes}" max="${mes0}" style="width:auto"></label><button class="btn" id="nbp">Preparar archivo</button></div>
+    <div id="nbr" style="margin-top:12px"></div>`;
+  const res = $('#nbr', box);
+  $('#nbm', box).onchange = e => { if (e.target.value) { mes = e.target.value; S.nbMes = mes; datos = null; res.innerHTML = ''; } };
+  $('#nbp', box).onclick = async e => {
+    const [d0, d1] = rango(mes), fin = botonOcupado(e.currentTarget, 'Preparando…');
+    try { datos = await api('datosNubox', S.sess.token, d0, d1); } catch (er) { fin(); return toast(er.message || 'No se pudo preparar el archivo.', true); }
+    fin(); pintar();
+  };
+  const pintar = () => {
+    const fs = datos.filas; if (!fs.length) { res.innerHTML = '<div class="muted">No hay documentos importados en ese mes.</div>'; return; }
+    const por = {}; fs.forEach(f => { const x = por[f.tipo] = por[f.tipo] || { n: 0, t: 0 }; x.n++; x.t += f.total; });
+    const neta = fs.reduce((a, f) => a + (f.tipo === 61 ? -f.total : f.total), 0);
+    const ncs = fs.map((f, i) => ({ f, i })).filter(x => x.f.tipo === 61 || x.f.tipo === 56), sinRef = ncs.filter(x => x.f.refFolio === '').length;
+    const avisos = [];
+    if (datos.sinRut.length) avisos.push(`<b>${datos.sinRut.length} documento${datos.sinRut.length > 1 ? 's' : ''} sin RUT válido</b> (${datos.sinRut.slice(0, 4).map(x => esc(x.folio)).join(', ')}${datos.sinRut.length > 4 ? '…' : ''}): salen con el RUT vacío y Nubox los rechazaría. Complétalos en el Excel antes de subirlo.`);
+    if (datos.sinTipo.length) avisos.push(`<b>${datos.sinTipo.length} documento${datos.sinTipo.length > 1 ? 's' : ''} con tipo no reconocido</b> (${datos.sinTipo.slice(0, 3).map(x => esc(x.tipo + ' ' + x.folio)).join(', ')}): no se incluyen.`);
+    const [, h1] = rango(mes);
+    if (datos.ultima < h1) avisos.push(`Los documentos llegan hasta el <b>${dmy(datos.ultima)}</b>${mes === mes0 ? ' (el mes sigue en curso)' : ''}. Si falta algo, importa esos días en Mi DTE y vuelve a preparar.`);
+    res.innerHTML = `<div class="tw"><table><thead><tr><th>Documento</th><th class="r">Cantidad</th><th class="r">Total</th></tr></thead><tbody>
+      ${Object.keys(por).map(Number).sort((a, b) => a - b).map(t => `<tr><td>${NUBOX_TIPOS[t] || t}</td><td class="r">${por[t].n}</td><td class="r">${clp(por[t].t)}</td></tr>`).join('')}
+      <tr><td><b>Total del mes</b> <span class="muted">(notas de crédito restan)</span></td><td class="r"><b>${fs.length}</b></td><td class="r"><b>${clp(neta)}</b></td></tr></tbody></table></div>
+      <div class="muted" style="margin:6px 0">Documentos del ${dmy(datos.primera)} al ${dmy(datos.ultima)}. Las boletas van con RUT 66666666-6, como en la planilla anterior.</div>
+      ${avisos.map(a => `<div class="alert" style="margin:8px 0">${a}</div>`).join('')}
+      ${ncs.length ? `<details class="mas" style="margin:8px 0"${sinRef ? ' open' : ''}><summary>Notas de crédito: a qué factura corresponde cada una (${ncs.length - sinRef} de ${ncs.length})</summary>
+        <p class="muted" style="margin:6px 0">Nubox pide el folio de la factura que anula cada nota. Cuando una factura del mismo cliente tiene exactamente el mismo monto, la app lo sugiere; revísalo. Si no lo sabes, déjalo vacío y se completa en el Excel.</p>
+        <div class="tw"><table><thead><tr><th>Fecha</th><th>Folio NC</th><th>Cliente</th><th class="r">Monto</th><th>Anula folio</th></tr></thead><tbody>
+        ${ncs.map(x => `<tr><td>${dmy(x.f.fecha)}</td><td>${esc(x.f.folio)}</td><td>${esc(x.f.cliente || '')}</td><td class="r">${clp(x.f.total)}</td><td><input class="in" data-nr="${x.i}" inputmode="numeric" value="${esc(x.f.refFolio)}" style="width:90px">${x.f.sugerida ? ' <span class="muted">sugerido</span>' : ''}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+      <button class="btn" id="nbd" style="margin-top:8px">Descargar archivo para Nubox</button>`;
+    res.querySelectorAll('[data-nr]').forEach(inp => inp.oninput = () => { const f = fs[+inp.dataset.nr], v = inp.value.replace(/\D/g, ''); f.refFolio = v; if (!v) f.refTipo = ''; else if (!f.refTipo) f.refTipo = 33; f.sugerida = false; });
+    $('#nbd', res).onclick = async e => {
+      const fin = botonOcupado(e.currentTarget, 'Armando el Excel…');
+      try { await cargarXLSX(); const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([NUBOX_COLS].concat(fs.map(filaNubox)));
+        ws['!cols'] = NUBOX_COLS.map((c, i) => ({ wch: i === 1 || i === 7 ? 34 : 14 }));
+        XLSX.utils.book_append_sheet(wb, ws, 'Ventas'); XLSX.writeFile(wb, 'Ventas Nubox ' + mes + '.xlsx'); toast('Archivo descargado'); }
+      catch (er) { toast(er.message || 'No se pudo armar el Excel.', true); }
+      fin();
+    };
   };
 }
 
