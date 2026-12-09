@@ -2660,17 +2660,18 @@ function saldosClientes_() {
     if (/cr[eé]dito/i.test(String(d.tipo))) { superNC.push(d); return; }
     if (!(cred[d.folio_key] > 0)) cred[d.folio_key] = num_(d.total);
   });
-  const porFolio = {};
+  const porFolio = {}, porKey = {};
+  // v345: folio comparable (solo dígitos, sin ceros a la izquierda ni «.0»): lo que escribe el vendedor y el folio del documento calzan aunque difieran en formato
+  const fNorm = f => String(f == null ? '' : f).trim().replace(/\.0+$/, '').replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
   Object.keys(cred).forEach(fk => {
     const d = docs[fk]; if (!d || cred[fk] <= 0) return;
     const c = cli(d.rut, d.cliente);
     const f = { folio_key: fk, fecha: d.fecha, tipo: d.tipo, folio: String(d.folio), total: num_(d.total), credito: cred[fk], pagado: 0, cheque: !!conCheque[fk],
       vendedor: d.vendedor, vendedorNombre: nombres[d.vendedor] || d.vendedor, pagos: [] };
-    c.facturas.push(f); c.vendedores[f.vendedorNombre] = 1;
-    (porFolio[String(d.folio).trim()] = porFolio[String(d.folio).trim()] || []).push({ c, f });
+    c.facturas.push(f); c.vendedores[f.vendedorNombre] = 1; porKey[fk] = { c, f };          // v345: también las ventas a crédito de la app se enlazan por folio_key
+    (porFolio[fNorm(d.folio)] = porFolio[fNorm(d.folio)] || []).push({ c, f });
   });
   // 1b) créditos cargados desde la planilla de control (saldo inicial), salvo los que ya están como crédito en la app
-  const porKey = {};
   const vNom = {}; vendedores_().forEach(v => vNom[normTxt_(v.nombre)] = v);
   const chEst = {}; read_('CHEQUES_ESTADO').forEach(e => chEst[e.clave] = String(e.estado));
   read_('CREDITOS_CARGA').forEach(x => {
@@ -2682,7 +2683,7 @@ function saldosClientes_() {
       vendedor: v ? v.usuario : String(x.vendedor || '').trim(), vendedorNombre: v ? v.nombre : String(x.vendedor || '').trim(), pagos: [], origen: 'CARGA',
       cheque: String(x.estado) === 'CHEQUE' && ce !== 'PROTESTADO', metodo: x.metodo || '', obs: x.obs || '', recepcion: x.recepcion instanceof Date ? normFecha_(x.recepcion) : String(x.recepcion || '') };
     c.facturas.push(f); c.vendedores[f.vendedorNombre] = 1; porKey[x.folio_key] = { c, f };
-    (porFolio[String(x.folio).trim()] = porFolio[String(x.folio).trim()] || []).push({ c, f });
+    (porFolio[fNorm(x.folio)] = porFolio[fNorm(x.folio)] || []).push({ c, f });
   });
   const buscarCliente = nom => {
     const n = normTxt_(nom); if (!n) return null;
@@ -2693,17 +2694,19 @@ function saldosClientes_() {
   const aplicar = (f, monto, pago) => { const q = Math.min(monto, f.credito - f.pagado); if (q <= 0) return 0; f.pagado += q; f.pagos.push({ fecha: pago.fecha, monto: q, forma: pago.forma }); return q; };
   superNC.forEach(d => { const c = cli(d.rut, d.cliente), m = Math.abs(num_(d.total)); if (m > 0) c.abonos.push({ fecha: d.fecha, monto: Math.round(m), forma: 'NOTA_CREDITO', folio: String(d.folio) }); });
   // 2) pagos: primero los que traen folio, después el resto (en orden de fecha)
-  const cobros = read_('COBRANZA').map(x => ({ fecha: x.fecha, cliente: x.cliente, folio: String(x.folio || '').replace(/[^0-9]/g, ''), folio_key: x.folio_key || '', monto: num_(x.monto), forma: x.forma }))
+  const cobros = read_('COBRANZA').map(x => ({ fecha: x.fecha, cliente: x.cliente, rut: x.rut, folio: fNorm(x.folio), folio_key: x.folio_key || '', monto: num_(x.monto), forma: x.forma }))
     .sort((a, b) => (a.folio ? 0 : 1) - (b.folio ? 0 : 1) || String(a.fecha).localeCompare(String(b.fecha)));
   cobros.forEach(p => {
     let resto = p.monto, c = null;
+    // v345: el cliente del pago se busca primero por RUT (antes solo por nombre y un pago a mano con el nombre escrito distinto no calzaba)
+    const cp = (p.rut && clientes['R' + rutNorm_(p.rut)]) || buscarCliente(p.cliente);
     if (p.folio_key && porKey[p.folio_key]) { c = porKey[p.folio_key].c; resto -= aplicar(porKey[p.folio_key].f, resto, p); }
     else if (p.folio && porFolio[p.folio]) {
       const cands = porFolio[p.folio];
-      const m = cands.find(x => buscarCliente(p.cliente) === x.c && x.f.pagado < x.f.credito) || cands.find(x => x.f.pagado < x.f.credito) || cands[0];
+      const m = cands.find(x => cp === x.c && x.f.pagado < x.f.credito) || cands.find(x => x.f.pagado < x.f.credito) || cands[0];
       c = m.c; resto -= aplicar(m.f, resto, p);
     }
-    c = c || buscarCliente(p.cliente);
+    c = c || cp;
     if (!c) return;                                  // pago de un cliente sin créditos registrados en la app: no afecta saldos
     c.facturas.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).forEach(f => { if (resto > 0) resto -= aplicar(f, resto, p); });
     if (resto > 0.5) c.abonos.push({ fecha: p.fecha, monto: Math.round(resto), forma: p.forma, folio: p.folio });
