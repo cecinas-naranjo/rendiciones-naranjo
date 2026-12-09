@@ -1554,3 +1554,10 @@ details.dpl .dfolio{padding:6px 0}
 .mvr input[type=checkbox]{width:22px;height:22px;accent-color:var(--cu,#C2571A)}
 .mvr .in{width:140px;min-width:0}
 #cmulti.guardando{opacity:.6;pointer-events:none}
+
+/* v349: logo de la cabecera sin deformarse y calendario del día dentro de la pantalla en celular */
+.topbar .brand.mini{flex:none}
+.topbar .brand.mini img{flex:none;width:34px;height:34px;object-fit:contain}
+@media (max-width:899px){
+  .fpop{position:fixed;left:50%;right:auto;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 62px);width:min(292px,calc(100vw - 24px))}
+}

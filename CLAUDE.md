@@ -1370,3 +1370,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v348 — Inventario en unidades sin decimales (requiere pegar APPS_SCRIPT.js COMPLETO)
 - Caso: el bodeguero vio el jamón ahumado con decimales (Salió 8,2 · Quedan 2,6) en Inventario, que lo lleva en unidades. `inventarioDia_` convierte a unidades las salidas y retornos de Despacho con decimales de todo producto que el inventario cuenta en UN (kilos ÷ `kgUnidad_`; jamón ahumado 8,2 kg → 3 un, antes quedaban 2,8 en vez de 8). Es un parche: no se confirmó POR QUÉ llegaban kilos (falta saber qué columnas muestra Despacho para ese producto y qué unidad dice PRODUCTOS.unidad). Solo sintaxis verificada.
+
+## v349 — Cabecera en celular: logo y calendario (solo frontend: style.css, sw.js)
+- El logo de la cabecera de oficina se aplastaba (flex lo encogía): ahora `flex:none` y `object-fit:contain`. El calendario del día (`.fpop`, anclado a la derecha de la píldora) se cortaba por la izquierda en celular: en <900 px es `position:fixed`, centrado y con ancho máximo del 100 % menos 24 px. Solo CSS; sin probar en el teléfono.
