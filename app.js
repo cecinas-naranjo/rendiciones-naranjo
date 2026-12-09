@@ -3742,6 +3742,8 @@ async function cobrarDesdeLista(box, alTerminar) {
     const forma = { value: 'EFECTIVO' }, bancoSel = { value: S.cat.bancos[0] };
     pan.innerHTML = `<div class="cpan enter2"><button type="button" class="volver" id="cvolver">‹ Ver otros clientes</button>
       <div class="cselc"><span class="grow"><b>${esc(c.cliente)}</b><small>${c.facturas.length} factura${c.facturas.length > 1 ? 's' : ''} · toca "Cobrar" en la que pagó</small></span><b>${clp(c.deuda)}</b></div>
+      ${c.facturas.length > 1 || true ? '<button type="button" class="btn ghost" id="cmv" style="width:100%;margin-top:8px">Pagar varias facturas con un solo pago</button>' : ''}
+      <div id="cmulti" hidden></div>
       <div id="cfacs" style="margin-top:8px">${c.facturas.map((f, i) => `<div class="cfac" data-i="${i}"><button type="button" class="cfh" data-i="${i}"><span class="grow"><b>${esc(f.tipo.replace(' Electrónica', ''))} ${esc(f.folio)}</b>${f.cheque ? ' <span class="chip warn">Cheque en cartera</span>' : ''}
           <small>Hace ${f.dias} días${f.venc && f.venc < r.hoy ? ' · <b class="bad">Vencida</b>' : ''}</small></span><b>${clp(f.saldo)}</b><span class="bt">Cobrar</span></button>
         <div class="cform" hidden></div></div>`).join('')}</div></div>`;
@@ -3807,6 +3809,81 @@ async function cobrarDesdeLista(box, alTerminar) {
       d.scrollIntoView({ block: 'nearest' });
     }
     $('#cfacs', pan).onclick = e => { const h = e.target.closest('.cfh'); if (h) abrir(+h.dataset.i); };
+    // v343: varias facturas (y otras que no están en la lista) pagadas con UN solo pago (transferencia, cheque o efectivo)
+    $('#cmv', pan).onclick = () => { const mv = $('#cmulti', pan), abierto = !mv.hidden; cerrar();
+      if (abierto) { mv.hidden = true; mv.innerHTML = ''; $('#cfacs', pan).hidden = false; $('#cmv', pan).textContent = 'Pagar varias facturas con un solo pago'; return; }
+      $('#cfacs', pan).hidden = true; mv.hidden = false; $('#cmv', pan).textContent = '‹ Volver a cobrar de a una'; varias(mv); };
+    function varias(mv) {
+      const FORMAS_C = [['EFECTIVO', 'Efectivo'], ['TRANSFERENCIA', 'Transferencia'], ['CHEQUE', 'Cheque']];
+      const sel = {}, extras = [];                       // sel[i] = monto de la factura i (si está marcada); extras = facturas que no están en la lista
+      let lineas = [{ forma: 'TRANSFERENCIA', banco: S.cat.bancos[0], monto: 0, ch: null, auto: true }];
+      const totalItems = () => Object.keys(sel).reduce((a, i) => a + (Number(sel[i]) || 0), 0) + extras.reduce((a, x) => a + (Number(x.monto) || 0), 0);
+      const totalPago = () => lineas.reduce((a, l) => a + (Number(l.monto) || 0), 0);
+      const guardarChs = () => $$('.lc', mv).forEach(bx => { const l = lineas[+bx.dataset.i], q = $('.cheque', bx); if (l && q) l.ch = leerCheque(q).datos; });
+      const estado = () => {
+        const ti = totalItems(); if (lineas.length === 1 && lineas[0].auto) { lineas[0].monto = ti; const inp = $('[data-mt="0"]', mv); if (inp && document.activeElement !== inp) inp.value = ti ? Number(ti).toLocaleString('es-CL') : ''; }
+        const tp = totalPago(), dif = ti - tp, e = $('#mvest', mv); if (!e) return;
+        e.className = 'cest ' + (ti <= 0 ? '' : dif === 0 ? 'ok' : dif > 0 ? 'abono' : 'mas');
+        e.innerHTML = ti <= 0 ? 'Marca las facturas que pagó' : `Facturas <b>${clp(ti)}</b> · Pago <b>${clp(tp)}</b>${dif === 0 ? ' · cuadra ✓' : dif > 0 ? ' · faltan ' + clp(dif) + ' por repartir en el pago' : ' · el pago tiene ' + clp(-dif) + ' de más'}`;
+        const b = $('#mvok', mv); if (b) b.textContent = 'Registrar cobro ' + clp(ti); };
+      const dibujarF = () => {
+        $('#mvf', mv).innerHTML = c.facturas.map((f, i) => { const on = sel[i] !== undefined;
+          return `<div class="mvr${on ? ' on' : ''}"><label class="grow"><input type="checkbox" data-s="${i}" ${on ? 'checked' : ''}> <b>${esc(f.tipo.replace(' Electrónica', ''))} ${esc(f.folio)}</b> <small class="muted">debe ${clp(f.saldo)}</small></label>
+            ${on ? `<input class="in n" data-m="${i}" inputmode="numeric" value="${sel[i] || ''}" aria-label="Monto que paga">` : ''}</div>`; }).join('')
+          + extras.map((x, k) => `<div class="mvr on"><span class="grow"><input class="in" data-ef="${k}" inputmode="numeric" maxlength="8" placeholder="N° de folio" value="${esc(x.folio)}" aria-label="Folio"></span><input class="in n" data-em="${k}" inputmode="numeric" placeholder="Monto" value="${x.monto || ''}"><button type="button" class="x" data-ed="${k}" aria-label="Quitar">×</button></div>`).join('')
+          + '<button type="button" class="btn ghost sm" id="mvx" style="margin-top:8px">+ Agregar otra factura que no está en la lista</button>';
+        estado(); };
+      const dibujarL = () => {
+        $('#mvl', mv).innerHTML = lineas.map((l, i) => `<div class="lc" data-i="${i}">
+          ${lineas.length > 1 ? `<div class="row" style="margin-bottom:6px"><b class="grow muted">Pago ${i + 1}</b><button type="button" class="x" data-del="${i}" aria-label="Quitar este pago">×</button></div>` : ''}
+          <div class="chips2" data-f="${i}">${FORMAS_C.map(([v, t]) => `<button type="button" data-v="${v}" class="${l.forma === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+          ${l.forma === 'TRANSFERENCIA' ? `<div style="margin-top:10px"><label class="f">Banco</label><select class="in" data-bk="${i}">${S.cat.bancos.map(b => `<option value="${esc(b)}" ${b === l.banco ? 'selected' : ''}>${esc(b.charAt(0) + b.slice(1).toLowerCase())}</option>`).join('')}</select></div>` : ''}
+          ${l.forma === 'CHEQUE' ? `<div style="margin-top:10px">${camposCheque(l.ch, 'mv' + i)}</div>` : ''}
+          <div style="margin-top:10px"><label class="f">${lineas.length > 1 ? 'Monto de este pago' : 'Monto del pago'}</label><input class="in n" data-mt="${i}" inputmode="numeric" value="${l.monto || ''}"></div></div>`).join('');
+        $$('.cheque', mv).forEach(avisoTipoCheque); estado(); };
+      mv.innerHTML = `<div class="csec" style="margin-top:12px">1 · ¿Qué facturas pagó?</div><div id="mvf"></div>
+        <div class="csec" style="margin-top:14px">2 · ¿Cómo pagó?</div><div id="mvl"></div>
+        <button type="button" class="btn ghost sm" id="mvmas" style="margin-top:10px">+ Pagó una parte de otra forma</button>
+        <div id="mvest" class="cest"></div><button class="btn cu block" id="mvok" type="button" style="margin-top:12px">Registrar cobro</button>`;
+      dibujarF(); dibujarL();
+      $('#mvf', mv).addEventListener('change', e => { const i = e.target.dataset.s; if (i === undefined) return;
+        if (e.target.checked) sel[i] = c.facturas[+i].saldo; else delete sel[i]; dibujarF(); });
+      $('#mvf', mv).addEventListener('input', e => { const d = e.target.dataset;
+        if (d.m !== undefined) sel[d.m] = soloDigitos(e.target.value); else if (d.em !== undefined) extras[+d.em].monto = soloDigitos(e.target.value); else if (d.ef !== undefined) extras[+d.ef].folio = e.target.value.replace(/\D/g, '').slice(0, 8); else return; estado(); });
+      $('#mvf', mv).addEventListener('click', e => { if (e.target.id === 'mvx') { extras.push({ folio: '', monto: 0 }); dibujarF(); const q = $$('[data-ef]', mv).pop(); if (q) q.focus(); }
+        const x = e.target.closest('[data-ed]'); if (x) { extras.splice(+x.dataset.ed, 1); dibujarF(); } });
+      $('#mvl', mv).addEventListener('click', e => { const bf = e.target.closest('.chips2 button'), del = e.target.closest('[data-del]');
+        if (bf) { guardarChs(); lineas[+bf.parentNode.dataset.f].forma = bf.dataset.v; dibujarL(); }
+        else if (del) { guardarChs(); lineas.splice(+del.dataset.del, 1); if (lineas.length === 1) lineas[0].auto = true; dibujarL(); } });
+      $('#mvl', mv).addEventListener('input', e => { const i = e.target.dataset.mt; if (i !== undefined) { lineas[+i].monto = soloDigitos(e.target.value); lineas[+i].auto = false; estado(); } });
+      $('#mvl', mv).addEventListener('change', e => { const i = e.target.dataset.bk; if (i !== undefined) lineas[+i].banco = e.target.value; });
+      $('#mvmas', mv).onclick = () => { guardarChs(); if (lineas.length >= 4) return toast('Máximo 4 formas de pago.', true);
+        const resto = Math.max(0, totalItems() - totalPago()); lineas.forEach(l => { l.auto = false; });
+        lineas.push({ forma: lineas.some(l => l.forma === 'EFECTIVO') ? 'TRANSFERENCIA' : 'EFECTIVO', banco: S.cat.bancos[0], monto: resto, ch: null, auto: false }); dibujarL(); };
+      $('#mvok', mv).onclick = async () => {
+        guardarChs();
+        const items = Object.keys(sel).map(i => { const f = c.facturas[+i]; return { folio_key: f.folio_key, folio: f.folio, monto: Number(sel[i]) || 0, saldo: f.saldo }; });
+        for (const x of extras) { if (!x.folio) return toast('Escribe el N° de folio de la factura que agregaste.', true); items.push({ folio_key: '', folio: x.folio, monto: Number(x.monto) || 0 }); }
+        if (!items.length) return toast('Marca al menos una factura.', true);
+        if (items.some(i => !(i.monto > 0))) return toast('Hay una factura sin monto.', true);
+        const ti = items.reduce((a, i) => a + i.monto, 0);
+        if (lineas.some(l => !(Number(l.monto) > 0))) return toast('Hay un pago sin monto.', true);
+        if (totalPago() !== ti) return toast('El pago (' + clp(totalPago()) + ') no coincide con las facturas (' + clp(ti) + ').', true);
+        const pasadas = items.filter(i => i.saldo !== undefined && i.monto > i.saldo);
+        if (pasadas.length && !confirm('Hay facturas con más de lo que deben (folio ' + pasadas.map(i => i.folio).join(', ') + '). ¿Registrar igual?')) return;
+        const pagos = [];
+        for (let i = 0; i < lineas.length; i++) { const l = lineas[i], p = { forma: l.forma, monto: Number(l.monto) };
+          if (l.forma === 'TRANSFERENCIA') p.banco = l.banco;
+          if (l.forma === 'CHEQUE') { const q = $('.lc[data-i="' + i + '"] .cheque', mv), ch = leerCheque(q); if (ch.error) return toast((lineas.length > 1 ? 'Pago ' + (i + 1) + ': ' : '') + ch.error, true); Object.assign(p, ch.datos); }
+          pagos.push(p); }
+        const b = $('#mvok', mv), libre = botonOcupado(b, 'Registrando cobro…'); mv.classList.add('guardando');
+        try {
+          const rr = await api('guardarCobro', S.sess.token, S.fecha, { cliente: c.cliente, rut: c.rut }, pagos, items.map(i => ({ folio_key: i.folio_key, folio: i.folio, monto: i.monto })));
+          toast((rr._pendiente ? 'Cobro guardado en el teléfono (sin conexión): ' : 'Cobro registrado: ') + clp(ti) + ' en ' + items.length + ' factura' + (items.length > 1 ? 's' : ''));
+          await alTerminar();
+        } finally { libre(); mv.classList.remove('guardando'); }
+      };
+    }
     if (folioBuscado && folioBuscado.length >= 2) { const i = c.facturas.findIndex(f => String(f.folio).indexOf(folioBuscado) >= 0); if (i >= 0) abrir(i); }
   }
 }

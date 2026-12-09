@@ -1546,3 +1546,11 @@ details.dpl .dfolio{padding:6px 0}
   .side .brand.bside img{width:56px;height:56px}
   .side .brand.bside b{font-size:22px}
 }
+
+/* v343: varias facturas con un solo pago */
+.mvr{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line,#e3e0dc);border-radius:10px;margin-top:6px;background:#fff}
+.mvr.on{border-color:var(--cu,#C2571A)}
+.mvr label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15.5px}
+.mvr input[type=checkbox]{width:22px;height:22px;accent-color:var(--cu,#C2571A)}
+.mvr .in{width:140px;min-width:0}
+#cmulti.guardando{opacity:.6;pointer-events:none}
