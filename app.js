@@ -3703,6 +3703,7 @@ const normTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 const normBus = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const fcorta = iso => { const [a, m, d] = String(iso || '').split('-'); return d ? d + '-' + m + '-' + a.slice(2) : ''; };
 /** Panel de la sección Cobranza: buscar al cliente, ver lo que debe y registrar el pago de una o varias facturas. */
+const TOL_COBRO = 500;      // v344: diferencia máxima ($) aceptada entre el pago y la suma de facturas
 async function cobrarDesdeLista(box, alTerminar) {
   box.innerHTML = '<div class="card"><div class="sk" style="height:46px;margin:0"></div></div>';
   let r; try { r = await api('porCobrar', S.sess.token); } catch (e) { box.innerHTML = ''; return; }
@@ -3824,7 +3825,9 @@ async function cobrarDesdeLista(box, alTerminar) {
         const ti = totalItems(); if (lineas.length === 1 && lineas[0].auto) { lineas[0].monto = ti; const inp = $('[data-mt="0"]', mv); if (inp && document.activeElement !== inp) inp.value = ti ? Number(ti).toLocaleString('es-CL') : ''; }
         const tp = totalPago(), dif = ti - tp, e = $('#mvest', mv); if (!e) return;
         e.className = 'cest ' + (ti <= 0 ? '' : dif === 0 ? 'ok' : dif > 0 ? 'abono' : 'mas');
-        e.innerHTML = ti <= 0 ? 'Marca las facturas que pagó' : `Facturas <b>${clp(ti)}</b> · Pago <b>${clp(tp)}</b>${dif === 0 ? ' · cuadra ✓' : dif > 0 ? ' · faltan ' + clp(dif) + ' por repartir en el pago' : ' · el pago tiene ' + clp(-dif) + ' de más'}`;
+        const peq = dif !== 0 && Math.abs(dif) <= TOL_COBRO && tp > 0;       // v344: margen de $500 de más o de menos
+        if (peq) e.className = 'cest ok';
+        e.innerHTML = ti <= 0 ? 'Marca las facturas que pagó' : `Facturas <b>${clp(ti)}</b> · Pago <b>${clp(tp)}</b>${dif === 0 ? ' · cuadra ✓' : peq ? ' · cuadra con diferencia de ' + clp(Math.abs(dif)) + ' (se ajusta) ✓' : dif > 0 ? ' · faltan ' + clp(dif) + ' por repartir en el pago' : ' · el pago tiene ' + clp(-dif) + ' de más'}`;
         const b = $('#mvok', mv); if (b) b.textContent = 'Registrar cobro ' + clp(ti); };
       const dibujarF = () => {
         $('#mvf', mv).innerHTML = c.facturas.map((f, i) => { const on = sel[i] !== undefined;
@@ -3868,7 +3871,7 @@ async function cobrarDesdeLista(box, alTerminar) {
         if (items.some(i => !(i.monto > 0))) return toast('Hay una factura sin monto.', true);
         const ti = items.reduce((a, i) => a + i.monto, 0);
         if (lineas.some(l => !(Number(l.monto) > 0))) return toast('Hay un pago sin monto.', true);
-        if (totalPago() !== ti) return toast('El pago (' + clp(totalPago()) + ') no coincide con las facturas (' + clp(ti) + ').', true);
+        if (Math.abs(ti - totalPago()) > TOL_COBRO) return toast('El pago (' + clp(totalPago()) + ') no coincide con las facturas (' + clp(ti) + ').', true);
         const pasadas = items.filter(i => i.saldo !== undefined && i.monto > i.saldo);
         if (pasadas.length && !confirm('Hay facturas con más de lo que deben (folio ' + pasadas.map(i => i.folio).join(', ') + '). ¿Registrar igual?')) return;
         const pagos = [];
@@ -3876,6 +3879,8 @@ async function cobrarDesdeLista(box, alTerminar) {
           if (l.forma === 'TRANSFERENCIA') p.banco = l.banco;
           if (l.forma === 'CHEQUE') { const q = $('.lc[data-i="' + i + '"] .cheque', mv), ch = leerCheque(q); if (ch.error) return toast((lineas.length > 1 ? 'Pago ' + (i + 1) + ': ' : '') + ch.error, true); Object.assign(p, ch.datos); }
           pagos.push(p); }
+        { const d = ti - pagos.reduce((x, q) => x + q.monto, 0);        // diferencia dentro del margen: se ajusta el pago más grande para que sume lo mismo que las facturas
+          if (d !== 0) { const mayor = pagos.reduce((m, q) => q.monto > m.monto ? q : m, pagos[0]); mayor.monto += d; } }
         const b = $('#mvok', mv), libre = botonOcupado(b, 'Registrando cobro…'); mv.classList.add('guardando');
         try {
           const rr = await api('guardarCobro', S.sess.token, S.fecha, { cliente: c.cliente, rut: c.rut }, pagos, items.map(i => ({ folio_key: i.folio_key, folio: i.folio, monto: i.monto })));
