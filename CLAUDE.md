@@ -1373,3 +1373,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v349 — Cabecera en celular: logo y calendario (solo frontend: style.css, sw.js)
 - El logo de la cabecera de oficina se aplastaba (flex lo encogía): ahora `flex:none` y `object-fit:contain`. El calendario del día (`.fpop`, anclado a la derecha de la píldora) se cortaba por la izquierda en celular: en <900 px es `position:fixed`, centrado y con ancho máximo del 100 % menos 24 px. Solo CSS; sin probar en el teléfono.
+
+## v350 — Menos peticiones por usuario (solo frontend: app.js, sw.js)
+- App lenta con varios usuarios: el límite es Apps Script (≈30 ejecuciones simultáneas, lectura de hoja 0,3–0,9 s). Refresco automático de 15 s → 45 s; `FRESCURA` 20 s → 30 s; la precarga de oficina baja de 7 a 3 pantallas vecinas y ya no pide `historial` ni `cheques`. Vendedor/bodega conservan su precarga completa (para trabajar sin conexión). Solo sintaxis verificada; no medido con usuarios reales.

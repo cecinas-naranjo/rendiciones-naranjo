@@ -212,7 +212,7 @@ function purgarListas() {
   guardarCache();
   if (enLinea && S.sess && (S.sess.rol === 'VENDEDOR' || S.sess.rol === 'BODEGA')) setTimeout(() => { try { precargar(S.sess.rol === 'VENDEDOR' ? ['COBRANZA', 'GASTOS', 'folios', 'depositos', 'devoluciones'] : ['devoluciones']); } catch (e) {} }, 1500);
 }
-const FRESCURA = 20e3;      // si lo guardado tiene menos de 20 s no se vuelve a pedir al servidor
+const FRESCURA = 30e3;      // si lo guardado tiene menos de 20 s no se vuelve a pedir al servidor
 
 // indicador "trabajando": barra arriba + aviso abajo con el mensaje; el botón tocado muestra su propio "Guardando…"
 let ultimoClic = null;
@@ -680,7 +680,7 @@ async function refrescoAuto() {
   } catch (e) { /* sin red o servidor viejo: se intenta en el próximo ciclo */ }
   finally { AUTO_BUSY = false; }
 }
-setInterval(refrescoAuto, 15000);
+setInterval(refrescoAuto, 45000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(refrescoAuto, 600); });
 /** Pide por detrás la versión nueva de algo que se mostró desde la memoria del teléfono. */
 function revalidar(fn, args, key) {
@@ -1097,7 +1097,7 @@ function ir(t, silencioso) {
       // primero las otras pestañas de la misma sección; después la primera pestaña de cada una de las demás secciones
       const delGrupo = S.grupos ? (S.grupos.find(x => x[2].indexOf(t) >= 0) || [0, 0, []])[2] : tabs.map(x => x[0]);
       const otras = S.grupos ? S.grupos.filter(g => g[2].indexOf(t) < 0).map(g => g[2][0]) : [];
-      precargar(delGrupo.filter(x => x !== t).concat(otras).filter(x => x !== 'saldos').slice(0, 7));
+      precargar(delGrupo.filter(x => x !== t).concat(otras).filter(x => x !== 'saldos' && x !== 'historial' && x !== 'cheques').slice(0, 3));
     }, 250);
   });  };
   if (salir && !(window.matchMedia && matchMedia('(min-width:900px)').matches)) { m.classList.add('sale'); setTimeout(arrancar, 60); } else arrancar();
