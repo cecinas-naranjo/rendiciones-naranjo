@@ -1376,3 +1376,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v350 — Menos peticiones por usuario (solo frontend: app.js, sw.js)
 - App lenta con varios usuarios: el límite es Apps Script (≈30 ejecuciones simultáneas, lectura de hoja 0,3–0,9 s). Refresco automático de 15 s → 45 s; `FRESCURA` 20 s → 30 s; la precarga de oficina baja de 7 a 3 pantallas vecinas y ya no pide `historial` ni `cheques`. Vendedor/bodega conservan su precarga completa (para trabajar sin conexión). Solo sintaxis verificada; no medido con usuarios reales.
+
+## v351 — «Sin conexión · N cambios por enviar» se queda pegado (solo frontend: app.js, sw.js)
+- Caso: vendedor con wifi y 4 folios anotados, barra «Sin conexión» sin enviarlos (fallas del servidor ponen `EN_LINEA` en false y pausan lo automático 1–5 min). Ahora tocar la barra con cambios pendientes llama `reintentarYa()` (borra la pausa, hace ping y `sincronizar()`; si falla muestra el motivo `ULTIMO_FALLO`; si el servidor rechaza algo abre «Cambios por enviar»). El texto dice «toca para reintentar». El intervalo de 20 s sigue enviando pendientes aunque haya pausa, y «Actualizar» también borra la pausa. Solo sintaxis verificada.

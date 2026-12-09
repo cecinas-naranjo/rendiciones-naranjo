@@ -604,9 +604,9 @@ function pintarRed() {
   const n = pendActivos().length, err = pendDe().filter(p => p.error).length, plural = k => k + ' cambio' + (k > 1 ? 's' : '');
   let txt = '', cls = '';
   if (VENCIDA && S.sess) { txt = 'Tu sesión venció · toca aquí para ingresar de nuevo' + (n ? ' (' + plural(n) + ' por enviar)' : ''); cls = 'err'; }
-  else if (!EN_LINEA) { txt = 'Sin conexión' + (n ? ' · ' + plural(n) + ' por enviar' : ' · puedes seguir trabajando'); cls = 'off'; }
+  else if (!EN_LINEA) { txt = 'Sin conexión' + (n ? ' · ' + plural(n) + ' por enviar · toca para reintentar' : ' · puedes seguir trabajando'); cls = 'off'; }
   else if (sincronizando) { txt = 'Enviando ' + plural(n) + '…'; cls = 'sync'; }
-  else if (n) { txt = plural(n) + ' por enviar'; cls = 'sync'; }
+  else if (n) { txt = plural(n) + ' por enviar · toca para reintentar'; cls = 'sync'; }
   else if (err) { txt = plural(err) + ' no se pudo enviar · tocar para revisar'; cls = 'err'; }
   el.hidden = !txt; el.className = 'redbar ' + cls; el.textContent = txt;
 }
@@ -645,7 +645,7 @@ function calentar() {
 calentar();
 setInterval(calentar, 240e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { calentar(); if (pendActivos().length) sincronizar(); else if (!EN_LINEA) llamar('ping', []).catch(() => {}); } });
-setInterval(() => { if (!S.sess || Date.now() < FRIO) return; if (pendActivos().length) sincronizar(); else if (!EN_LINEA) llamar('ping', []).catch(() => {}); }, 20000);
+setInterval(() => { if (!S.sess || (Date.now() < FRIO && !pendActivos().length)) return; if (pendActivos().length) sincronizar(); else if (!EN_LINEA) llamar('ping', []).catch(() => {}); }, 20000);
 /* ---------- refresco automático (v107) ----------
    Cada 15 s, con la app a la vista, se vuelve a pedir (UNA sola llamada) lo que muestra la pantalla actual. Si algo cambió porque otra
    persona registró algo, la pantalla se redibuja sola. No lo hace mientras alguien escribe, con una ventana abierta, con cambios sin enviar o en Importar. */
@@ -998,7 +998,7 @@ async function iniciar() {
   }
   $('#refr').onclick = () => actualizarTodo();
   $('#letra').onclick = cambiarLetra; aplicarLetra();
-  $('#out').onclick = () => salir(); $('#mclv').onclick = abrirMiClave; if ($('#sbOut')) { $('#sbOut').onclick = () => salir(); $('#sbClv').onclick = abrirMiClave; } $('#redbar').onclick = () => VENCIDA ? abrirReingreso() : abrirPendientes(); pintarRed();
+  $('#out').onclick = () => salir(); $('#mclv').onclick = abrirMiClave; if ($('#sbOut')) { $('#sbOut').onclick = () => salir(); $('#sbClv').onclick = abrirMiClave; } $('#redbar').onclick = () => VENCIDA ? abrirReingreso() : (pendActivos().length ? reintentarYa() : abrirPendientes()); pintarRed();
   let tFecha = 0;
   const cambiarFecha = f => {       // la fecha y la pantalla cambian juntas: al instante se ve "cargando" y las respuestas del día anterior se descartan
     S.fecha = f; pintarDia();
@@ -1027,9 +1027,20 @@ async function iniciar() {
   else setTimeout(() => cargarXLSX(true).catch(() => {}), 3000);       // oficina: el lector de Excel queda listo antes de importar (si no, la primera importación espera su descarga)
 }
 /** Botón "Actualizar": envía lo pendiente, olvida lo guardado en el teléfono y vuelve a pedir todo al servidor (por ejemplo, tras importar de Mi DTE). */
+/** v351: el botón de la barra roja / «reintentar»: borra la pausa automática y envía lo pendiente al tiro. */
+async function reintentarYa() {
+  if (sincronizando) { abrirPendientes(); return; }
+  FALLOS = 0; FRIO = 0; EN_LINEA = navigator.onLine !== false; pintarRed();
+  toast('Reintentando…');
+  try { await llamar('ping', []); } catch (e) { toast('Todavía no se puede conectar con el servidor' + (ULTIMO_FALLO ? ' (' + ULTIMO_FALLO + ')' : '') + '. Tus cambios siguen guardados en el equipo.', true); pintarRed(); return; }
+  EN_LINEA = true; pintarRed();
+  await sincronizar();
+  if (pendDe().some(p => p.error)) abrirPendientes(true);
+}
 async function actualizarTodo() {
   const b = $('#refr');
   if (b) { if (b.classList.contains('girando')) return; b.classList.add('girando'); b.disabled = true; }
+  FALLOS = 0; FRIO = 0;
   try {
     if (!EN_LINEA) {                          // no se rinde al tiro: hace el intento de conectarse (puede que el aviso de red esté atrasado)
       toast('Conectando…');
