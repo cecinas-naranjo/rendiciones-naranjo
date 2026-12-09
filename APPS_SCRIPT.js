@@ -309,7 +309,7 @@ function setup() {
 const API = {
   listarPrecios, guardarPrecios, getAvance, batch, ping, login, cambiarClaveInicial, cambiarMiClave, listarUsuariosAdmin, guardarUsuario, restablecerClave, logout, catalogo, getDespacho, saveDespacho, importarDTE, asignarVendedor,
   misDocumentos, guardarDetalle, guardarDetalleVarios, guardarVarios, reasignarSinVendedor, getCanal, importarDetalle, listarTerminales, asignarTerminal, listarMov, guardarMov,
-  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, datosNubox, marcarNotaEmitida, cargarSuperCreditos, getSuperCreditos, listarBoletasSinCliente, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, fijarPlantillaInforme, plantillaInforme, reabrirRendicion, historial, getKpis, getSugerido,
+  aplicarNominaInventario, getConfigInventario, guardarConfigInventario, editarCobranza, getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica, getPozoMonedas, guardarDepositoMonedas, borrarDepositoMonedas, getHelados, guardarHelados, borrarHelados, listarNotasCredito, datosNubox, marcarNotaEmitida, cargarSuperCreditos, getSuperCreditos, listarBoletasSinCliente, aplicarAdelantoConNC, asignarClienteDoc, listarClientes, listarDevoluciones, guardarDevolucion, borrarDevolucion, asignarDevolucionCliente, completarDevolucion, getConteoEfectivo, guardarConteoEfectivo, cargarCreditos, guardarInformeOrdenado, entrarComo, vendedoresReemplazo, reemplazarA, adelantarFolio, adelantarVarios, listarAdelantos, borrarAdelanto, editarAdelanto, reintentarAdelantos, solicitarAnulacion, listarAnulaciones, anulacionesPendientes, resolverAnulacion, borrarAnulacion, porCobrar, guardarCobro, vincularRut, reintentarRut, generarPlanillaPorCobrar, sincronizarPlanillaCreditos, listarCheques, marcarCheque, borrarMov, getInventario, guardarInventario, getSaldosClientes, historialCreditos, agregarProductoInv, generarPlanillaInventario, subirAdjunto, borrarAdjunto, efectivoParaDepositar, guardarDeposito, borrarDeposito, getResumen, getInspeccion, cerrarRendicion, vistaPreviaRendicion, archivoRendicion, informeVentaDiario, fijarPlantillaInforme, plantillaInforme, reabrirRendicion, historial, getKpis, getSugerido,
 };
 
 function doGet() { return json_({ ok: true, app: CFG.APP_NAME }); }
@@ -371,7 +371,7 @@ function ping() { return true; }
 
 // Consultas que no modifican datos: se pueden pedir juntas (batch) y usan la caché por día.
 const LECTURAS_ = { ping: 1, getCanal: 1, getCajaChica: 1, getPozoMonedas: 1, listarClientes: 1, getAvance: 1, listarAdelantos: 1, listarAnulaciones: 1, anulacionesPendientes: 1, catalogo: 1, getDespacho: 1, misDocumentos: 1, listarTerminales: 1, listarMov: 1, listarDevoluciones: 1, listarCheques: 1, getConteoEfectivo: 1, porCobrar: 1, getInventario: 1,
-  getSaldosClientes: 1, efectivoParaDepositar: 1, getResumen: 1, getInspeccion: 1, historial: 1, getKpis: 1, getSugerido: 1, batch: 1 };
+  getSaldosClientes: 1, historialCreditos: 1, efectivoParaDepositar: 1, getResumen: 1, getInspeccion: 1, historial: 1, getKpis: 1, getSugerido: 1, batch: 1 };
 
 /** Varias consultas en una sola petición: [[fn, args], …] → [{ok, data} | {ok:false, error}, …]. Comparten las lecturas de la planilla. */
 function batch(llamadas) {
@@ -2633,6 +2633,38 @@ function getSaldosClientes(token) {
   auth_(token, ['RENDICION','SUPERVISOR','GERENCIA']);
   return conCache_('saldos', ['DOCUMENTOS', 'PAGOS', 'COBRANZA', 'USUARIOS', 'CREDITOS_CARGA', 'CLIENTES', 'CHEQUES_ESTADO'], () => saldosClientes_());
 }
+/** v347: historial de créditos para la encargada: cada factura/boleta a crédito (pagadas y pendientes) con sus pagos, y la comparación
+ *  con la planilla de control (CREDITOS_CARGA). Solo lectura, sale de lo mismo que Saldos de clientes. */
+function historialCreditos(token) {
+  auth_(token, ['RENDICION','SUPERVISOR','GERENCIA']);
+  return conCache_('histcred', ['DOCUMENTOS', 'PAGOS', 'COBRANZA', 'USUARIOS', 'CREDITOS_CARGA', 'CLIENTES', 'CHEQUES_ESTADO'], () => historialCreditos_());
+}
+function historialCreditos_() {
+  const r = conCache_('saldos', ['DOCUMENTOS', 'PAGOS', 'COBRANZA', 'USUARIOS', 'CREDITOS_CARGA', 'CLIENTES', 'CHEQUES_ESTADO'], () => saldosClientes_());
+  const plan = {}; let cargado = '';
+  read_('CREDITOS_CARGA').forEach(x => { plan[x.folio_key] = x; const c = x.cargado instanceof Date ? normFecha_(x.cargado) : String(x.cargado || ''); if (c > cargado) cargado = c; });
+  const filas = [], vistos = {};
+  const add = (lista, canal) => (lista || []).forEach(c => c.facturas.forEach(f => {
+    const px = plan[f.folio_key]; vistos[f.folio_key] = 1;
+    filas.push({ cliente: c.cliente, rut: c.rut, canal, folio_key: f.folio_key, tipo: f.tipo, folio: f.folio, fecha: f.fecha, dias: f.dias, vendedor: f.vendedorNombre,
+      credito: Math.round(f.credito), pagado: Math.round(f.pagado), saldo: f.saldo, cheque: !!f.cheque, origen: f.origen === 'CARGA' ? 'CARGA' : 'APP',
+      enPlanilla: !!px, montoPlanilla: px ? Math.round(num_(px.monto)) : 0, estadoPlanilla: px ? String(px.estado || '') : '', obs: f.obs || (px && px.obs) || '',
+      pagos: (f.pagos || []).map(p => ({ fecha: p.fecha, monto: Math.round(p.monto), forma: p.forma })) });
+  }));
+  add(r.clientes, 'C'); add(r.supermercados, 'S'); add(r.distribuidores, 'D');
+  // filas de la planilla que la app ya no ve como deuda (marcadas pagadas o cheque cobrado)
+  const soloPlan = [];
+  Object.keys(plan).forEach(k => { if (vistos[k]) return; const x = plan[k];
+    soloPlan.push({ cliente: String(x.cliente_excel || ''), rut: x.rut || '', canal: 'C', folio_key: k, tipo: x.tipo, folio: String(x.folio), fecha: String(x.fecha), dias: 0, vendedor: String(x.vendedor || ''),
+      credito: Math.round(num_(x.monto)), pagado: Math.round(num_(x.monto)), saldo: 0, cheque: false, origen: 'CARGA', enPlanilla: true, montoPlanilla: Math.round(num_(x.monto)),
+      estadoPlanilla: String(x.estado || ''), obs: x.obs || '', pagos: [], soloPlanilla: true }); });
+  const abonos = [r.clientes, r.supermercados, r.distribuidores].reduce((a, l) => a + (l || []).reduce((b, c) => b + c.abonos.reduce((d, x) => d + x.monto, 0), 0), 0);
+  const enP = filas.filter(f => f.enPlanilla).concat(soloPlan);
+  const plAbierta = enP.filter(f => String(f.estadoPlanilla) !== 'PAGADO');
+  return { hoy: r.hoy, cargado, filas: filas.concat(soloPlan), abonos,
+    planilla: { documentos: plAbierta.length, monto: plAbierta.reduce((a, f) => a + f.montoPlanilla, 0), saldoApp: plAbierta.reduce((a, f) => a + f.saldo, 0) } };
+}
+
 function saldosClientes_() {
   const docs = {}; read_('DOCUMENTOS').forEach(d => docs[d.folio_key] = d);
   const nombres = {}; vendedores_().forEach(v => nombres[v.usuario] = v.nombre);
@@ -5112,7 +5144,7 @@ function unaVez_(clave, fn) {
   fn(); UNA_VEZ_[clave] = 1;
   try { c.put('ok_' + BUILD_ + clave, '1', 21600); } catch (e) {}
 }
-const UNA_VEZ_ = {}, BUILD_ = 'v330';
+const UNA_VEZ_ = {}, BUILD_ = 'v347';
 function asegurarColsProductos_() { unaVez_('asegurarColsProductos_', asegurarColsProductosRaw_); }
 function asegurarColsDespacho_() { unaVez_('asegurarColsDespacho_', asegurarColsDespachoRaw_); }
 function asegurarAdelantos_() { unaVez_('asegurarAdelantos_', asegurarAdelantosRaw_); }

@@ -174,11 +174,11 @@ function enlazarCampoArchivos(id) {
    Velocidad: las consultas (no los guardados) se guardan en el teléfono. Al volver a una pantalla se muestra
    al instante lo último que se vio y, por detrás, se pide lo nuevo; si cambió, la pantalla se actualiza sola
    (salvo que la persona ya esté escribiendo). Cualquier guardado borra lo guardado para no mostrar datos viejos. */
-const LECTURA = new Set(['getCanal', 'getCajaChica', 'getPozoMonedas', 'listarClientes', 'getAvance', 'listaUsuarios', 'catalogo', 'misDocumentos', 'getDespacho', 'getInventario', 'getSaldosClientes', 'listarTerminales',
+const LECTURA = new Set(['getCanal', 'getCajaChica', 'getPozoMonedas', 'listarClientes', 'getAvance', 'listaUsuarios', 'catalogo', 'misDocumentos', 'getDespacho', 'getInventario', 'getSaldosClientes', 'historialCreditos', 'listarTerminales',
   'getResumen', 'getInspeccion', 'efectivoParaDepositar', 'historial', 'listarMov', 'listarDevoluciones', 'getConteoEfectivo', 'porCobrar', 'listarCheques', 'listarUsuariosAdmin', 'getKpis', 'getSugerido', 'listarAdelantos', 'listarAnulaciones', 'anulacionesPendientes']);
 const MSG = { login: 'Ingresando…', catalogo: 'Preparando la app…', importarDTE: 'Importando ventas de Mi DTE…', importarDetalle: 'Importando detalle de productos…',
   cerrarRendicion: 'Generando el archivo de rendición…', vistaPreviaRendicion: 'Armando el borrador…', informeVentaDiario: 'Armando el reporte de venta diario…', generarPlanillaInventario: 'Armando la planilla de inventario…',
-  subirAdjunto: 'Subiendo archivo…', getResumen: 'Calculando la rendición…', getInventario: 'Calculando el inventario…', getSaldosClientes: 'Calculando saldos…',
+  subirAdjunto: 'Subiendo archivo…', getResumen: 'Calculando la rendición…', getInventario: 'Calculando el inventario…', getSaldosClientes: 'Calculando saldos…', historialCreditos: 'Armando el historial de créditos…',
   misDocumentos: 'Cargando folios…', getInspeccion: 'Preparando el detalle…', xlsx: 'Preparando el lector de Excel…', getDespacho: 'Cargando despacho…', listarMov: 'Cargando…', listarDevoluciones: 'Cargando devoluciones…', getConteoEfectivo: 'Cargando el conteo…', porCobrar: 'Buscando lo que hay por cobrar…', listarCheques: 'Cargando los cheques…', listarUsuariosAdmin: 'Cargando usuarios…', listarPrecios: 'Cargando los precios…', guardarPrecios: 'Guardando los precios…', guardarUsuario: 'Guardando el usuario…', restablecerClave: 'Generando la clave…', marcarCheque: 'Guardando…', cargarCreditos: 'Cargando la lista de créditos…', generarPlanillaPorCobrar: 'Armando la planilla por cobrar…', reintentarRut: 'Buscando RUT…', historial: 'Cargando historial…', getKpis: 'Calculando los indicadores…', getSugerido: 'Calculando la carga sugerida…' };
 const textoBoton = fn => /^(guardar|save|resolver|asignar)/.test(fn) ? 'Guardando…' : /^importar/.test(fn) ? 'Importando…' : /^borrar/.test(fn) ? 'Borrando…'
   : /^cerrar/.test(fn) ? 'Cerrando…' : /^(generar|vista)/.test(fn) ? 'Generando…' : /^subir/.test(fn) ? 'Subiendo…' : fn === 'login' ? 'Ingresando…' : 'Procesando…';
@@ -735,17 +735,17 @@ const TABS = {
   BODEGA: [['despacho', 'Despacho', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Helados', 'stack']],
   RENDICION: [['resumen', 'Resumen del día', 'home'], ['efectivo', 'Conteo de efectivo', 'cash'], ['importar', 'Importar Mi DTE', 'upload'], ['folios', 'Detallar ventas', 'list'],
     ['despacho', 'Despacho y kilos', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'],
-    ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['COBRANZA', 'Cobranza', 'cash'], ['deudores', 'Deudores', 'users'], ['saldos', 'Política de créditos', 'users'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'],
+    ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['COBRANZA', 'Cobranza', 'cash'], ['deudores', 'Deudores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'],
     ['depositos', 'Depósitos', 'bank'], ['GASTOS', 'Gastos', 'receipt'], ['cajachica', 'Caja chica', 'cash'], ['pozo', 'Pozo de monedas', 'cash'], ['PROVEEDORES', 'Proveedores', 'store'], ['CONSUMO', 'Consumo', 'box'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']]
 };
 TABS.SUPERVISOR = TABS.RENDICION.slice();
 TABS.ADMIN = TABS.SUPERVISOR.concat([['datos', 'Indicadores de gestión', 'chart'], ['usuarios', 'Usuarios', 'users']]);
 
 TABS.STOCK = [['inventario', 'Stock', 'box']];
-TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Política de créditos', 'users'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
+TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
 // En oficina, las pantallas se agrupan por tarea (barra lateral en computador, barra inferior en el celular)
 const GRUPOS = [['g-hoy', 'Hoy', ['importar', 'resumen', 'efectivo'], 'home'], ['g-ventas', 'Ventas', ['folios', 'super', 'distrib'], 'upload'],
-  ['g-cobro', 'Créditos', ['COBRANZA', 'deudores', 'saldos', 'cheques', 'notascred'], 'cash'],
+  ['g-cobro', 'Créditos', ['COBRANZA', 'deudores', 'saldos', 'histcred', 'cheques', 'notascred'], 'cash'],
   ['g-caja', 'Caja', ['depositos', 'GASTOS', 'cajachica', 'pozo', 'PROVEEDORES', 'CONSUMO'], 'bank'], ['g-bodega', 'Bodega', ['despacho', 'devoluciones', 'inventario', 'helados'], 'box'], ['g-mas', 'Informes', ['datos', 'informes', 'historial', 'usuarios'], 'dots']];
 const ICO_GRUPO = { 'g-hoy': 'home', 'g-ventas': 'receipt', 'g-cobro': 'cash', 'g-caja': 'bank', 'g-bodega': 'box', 'g-mas': 'chart' };
 const grupoDe = t => GRUPOS.find(g => g[2].indexOf(t) >= 0);
@@ -1079,7 +1079,7 @@ function ir(t, silencioso) {
   let m = main.firstElementChild;          // cada carga tiene su propio contenedor: si llega tarde, no pisa la pantalla nueva
   const nuevo = !silencioso || !m || !m.classList.contains('vm');
   const salir = nuevo && m && m.classList.contains('vm') && m._tab !== t && !m.querySelector('.sk');
-  const v = { hoy: vHoy, folios: vFolios, despacho: vDespacho, resumen: vResumen, importar: vImportar, depositos: vDepositos, inventario: vInventario, saldos: vSaldos, deudores: vDeudores, cheques: vCheques, notascred: vNotasCredito, super: m => vCanal(m, 'SUPERMERCADOS'), distrib: m => vCanal(m, 'DISTRIBUIDORES'), cajachica: vCajaChica, pozo: vPozo, usuarios: vUsuarios, datos: vDatos, devoluciones: vDevoluciones, helados: vHelados, efectivo: vEfectivo, historial: vHistorial, informes: vInformes }[t] || vMov;
+  const v = { hoy: vHoy, folios: vFolios, despacho: vDespacho, resumen: vResumen, importar: vImportar, depositos: vDepositos, inventario: vInventario, saldos: vSaldos, deudores: vDeudores, histcred: vHistCred, cheques: vCheques, notascred: vNotasCredito, super: m => vCanal(m, 'SUPERMERCADOS'), distrib: m => vCanal(m, 'DISTRIBUIDORES'), cajachica: vCajaChica, pozo: vPozo, usuarios: vUsuarios, datos: vDatos, devoluciones: vDevoluciones, helados: vHelados, efectivo: vEfectivo, historial: vHistorial, informes: vInformes }[t] || vMov;
   const arrancar = () => {
     if (id !== S.vistaId) return;           // la persona ya fue a otra parte durante la salida
     if (nuevo) { m = document.createElement('div'); m.className = 'vm'; main.replaceChildren(m); m.innerHTML = skeleton(4); if (!silencioso) window.scrollTo({ top: 0, behavior: 'instant' }); }
@@ -2855,6 +2855,74 @@ function armarDeudores(pc) {
     return { vendedor: v, clientes: cl, deuda: cl.reduce((a, c) => a + c.deuda, 0), vencido: cl.reduce((a, c) => a + c.vencido, 0) };
   });
 }
+/* v347: Historial de créditos (oficina): todas las facturas a crédito con sus pagos y la comparación con la planilla de control */
+async function vHistCred(m) {
+  const r = await api('historialCreditos', S.sess.token);
+  const H = S.hc = S.hc || { est: '', cmp: '', vend: '', canal: '', q: '', lim: 150 };
+  const F = r.filas.map(f => Object.assign({}, f, {
+    est: f.soloPlanilla ? 'pagada' : f.saldo <= 0 ? 'pagada' : f.pagado > 0 ? 'parcial' : 'pendiente',
+    esp: String(f.estadoPlanilla) === 'PAGADO' ? 0 : f.montoPlanilla,
+    cmp: !f.enPlanilla ? 'solo' : (f.saldo === (String(f.estadoPlanilla) === 'PAGADO' ? 0 : f.montoPlanilla) ? 'calza' : 'dif') }));
+  const vends = [...new Set(F.map(f => f.vendedor).filter(Boolean))].sort();
+  const nom = f => (String(f.tipo || '').replace(' Electrónica', '') + ' ' + f.folio).trim();
+  const verHoja = html => { const ov = document.createElement('div'); ov.className = 'ov';
+    ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div><div class="body">${html}<div class="row" style="margin-top:14px"><span class="grow"></span><button class="btn ghost" type="button" id="hvX">Cerrar</button></div></div></div>`;
+    document.body.appendChild(ov); const cerrar = () => cerrarHoja(ov); $('#hvX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); }; };
+  const ESTL = { pagada: 'Pagada', parcial: 'Con abono', pendiente: 'Pendiente' };
+  render(m, `<h2>Historial de créditos</h2>
+    <div class="kpis" id="hck"></div>
+    <div class="card" style="margin:12px 0"><b>Comparación con la planilla de control</b>
+      <div class="muted" id="hcp" style="margin-top:4px"></div></div>
+    <details class="mas"><summary>Cómo van por mes de emisión</summary><div class="tw" id="hcm" style="margin-top:8px"></div></details>
+    <div class="row" style="margin:14px 0 8px;flex-wrap:wrap;gap:8px">
+      <input class="in grow" id="hq" placeholder="Buscar cliente, RUT o folio" style="min-width:200px" value="${esc(H.q)}">
+      <select class="in" id="he" style="width:auto"><option value="">Todos los estados</option><option value="pendiente">Pendientes</option><option value="parcial">Con abono</option><option value="pagada">Pagadas</option></select>
+      <select class="in" id="hm" style="width:auto"><option value="">Todo vs planilla</option><option value="calza">Calzan con la planilla</option><option value="dif">Distintos de la planilla</option><option value="solo">No están en la planilla</option></select>
+      <select class="in" id="hv" style="width:auto"><option value="">Todos los vendedores</option>${vends.map(v => `<option>${esc(v)}</option>`).join('')}</select>
+      <select class="in" id="hc" style="width:auto"><option value="">Clientes, super y distrib.</option><option value="C">Solo clientes</option><option value="S">Solo supermercados</option><option value="D">Solo distribuidores</option></select>
+      <button class="btn ghost sm" id="hd">Descargar CSV</button></div>
+    <div class="muted" id="hn" style="margin-bottom:6px"></div>
+    <div class="tw" id="hl"></div>`);
+  $('#he').value = H.est; $('#hm').value = H.cmp; $('#hv').value = H.vend; $('#hc').value = H.canal;
+  const suma = (xs, k) => xs.reduce((a, x) => a + x[k], 0);
+  const filtrar = () => { const q = normTxt(H.q), qd = H.q.replace(/\W/g, '').toLowerCase();
+    return F.filter(f => (!H.est || f.est === H.est) && (!H.cmp || f.cmp === H.cmp) && (!H.vend || f.vendedor === H.vend) && (!H.canal || f.canal === H.canal) &&
+      (!q || normTxt(f.cliente).indexOf(q) >= 0 || (qd && (String(f.rut).replace(/\W/g, '').toLowerCase().indexOf(qd) >= 0 || String(f.folio).indexOf(qd) >= 0)))); };
+  const resumen = () => {
+    const xs = filtrar();
+    $('#hck').innerHTML = `<div><span>Emitido a crédito</span><b>${clp(suma(xs, 'credito'))}</b></div><div><span>Ya cobrado</span><b>${clp(suma(xs, 'pagado'))}</b></div><div><span>Por cobrar</span><b>${clp(suma(xs, 'saldo'))}</b></div><div><span>% cobrado</span><b>${suma(xs, 'credito') ? Math.round(100 * suma(xs, 'pagado') / suma(xs, 'credito')) : 0}%</b></div>`;
+    const pl = r.planilla, dif = pl.monto - pl.saldoApp, nCalza = F.filter(f => f.cmp === 'calza').length, nDif = F.filter(f => f.cmp === 'dif').length, nSolo = F.filter(f => f.cmp === 'solo').length;
+    $('#hcp').innerHTML = pl.documentos ? `Planilla${r.cargado ? ' (última carga ' + esc(String(r.cargado).slice(0, 10)) + ')' : ''}: <b>${pl.documentos}</b> documentos abiertos por <b>${clp(pl.monto)}</b>. La app hoy dice que de eso se debe <b>${clp(pl.saldoApp)}</b>${dif ? ` (<b>${clp(dif)}</b> ya cobrados en la app desde la carga)` : ''}.<br>
+      <span class="chip ok">${nCalza} calzan</span> <span class="chip ${nDif ? 'warn' : 'ok'}">${nDif} distintos</span> <span class="chip cu">${nSolo} solo en la app</span>${r.abonos ? ` <span class="chip warn">Abonos sin factura: ${clp(r.abonos)}</span>` : ''}` : 'No hay una planilla de créditos cargada (Importar Mi DTE → Control de crédito).';
+    const mes = {}; F.forEach(f => { const k = String(f.fecha).slice(0, 7), o = mes[k] = mes[k] || { n: 0, c: 0, p: 0, s: 0 }; o.n++; o.c += f.credito; o.p += f.pagado; o.s += f.saldo; });
+    $('#hcm').innerHTML = `<table><thead><tr><th>Mes</th><th class="r">Docs</th><th class="r">Emitido</th><th class="r">Cobrado</th><th class="r">Por cobrar</th><th class="r">% cobrado</th></tr></thead><tbody>${Object.keys(mes).sort().reverse().map(k => { const o = mes[k]; return `<tr><td>${k.split('-').reverse().join('-')}</td><td class="r">${o.n}</td><td class="r">${clp(o.c)}</td><td class="r">${clp(o.p)}</td><td class="r">${clp(o.s)}</td><td class="r">${o.c ? Math.round(100 * o.p / o.c) : 0}%</td></tr>`; }).join('')}</tbody></table>`;
+    const orden = xs.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(a.cliente).localeCompare(String(b.cliente)));
+    $('#hn').textContent = xs.length + ' documento' + (xs.length === 1 ? '' : 's') + (orden.length > H.lim ? ' · mostrando ' + H.lim : '');
+    const cmpTxt = f => f.cmp === 'solo' ? '<span class="chip cu">Solo en la app</span>' : f.cmp === 'calza' ? '<span class="chip ok">Calza</span>' : `<span class="chip warn">Planilla ${clp(f.esp)} · app ${clp(f.saldo)}</span>`;
+    $('#hl').innerHTML = orden.length ? `<table><thead><tr><th>Fecha</th><th>Cliente</th><th>Documento</th><th>Vendedor</th><th class="r">Crédito</th><th class="r">Cobrado</th><th class="r">Por cobrar</th><th>Estado</th><th>Planilla</th></tr></thead><tbody>${orden.slice(0, H.lim).map((f, i) => `<tr data-i="${i}" style="cursor:pointer">
+      <td>${fcorta(f.fecha)}</td><td>${esc(f.cliente)}<div class="muted">${esc(f.rut || 'sin RUT')}</div></td><td>${esc(nom(f))}${f.cheque ? ' · cheque' : ''}</td><td>${esc(f.vendedor)}</td>
+      <td class="r">${clp(f.credito)}</td><td class="r">${clp(f.pagado)}</td><td class="r"><b>${clp(f.saldo)}</b></td>
+      <td><span class="chip ${f.est === 'pagada' ? 'ok' : f.est === 'parcial' ? 'warn' : f.dias > 30 ? 'bad' : 'cu'}">${ESTL[f.est]}</span>${f.est !== 'pagada' ? `<div class="muted">${f.dias} días</div>` : ''}</td><td>${cmpTxt(f)}</td></tr>`).join('')}</tbody></table>
+      ${orden.length > H.lim ? '<div style="text-align:center;margin:10px"><button class="btn ghost sm" id="hmas">Ver más</button></div>' : ''}` : '<div class="empty">No hay documentos con ese filtro.</div>';
+    if ($('#hmas')) $('#hmas').onclick = () => { H.lim += 150; resumen(); };
+    $$('#hl tbody tr').forEach(tr => tr.onclick = () => { const f = orden[+tr.dataset.i];
+      const pg = f.pagos.length ? f.pagos.map(p => `<tr><td>${fcorta(p.fecha)}</td><td>${esc(String(p.forma).replace('_', ' ').toLowerCase())}</td><td class="r">${clp(p.monto)}</td></tr>`).join('') : '<tr><td colspan="3" class="muted">Sin pagos registrados en la app.</td></tr>';
+      verHoja(`<h3>${esc(f.cliente)}</h3><div class="muted">${esc(nom(f))} · ${fcorta(f.fecha)} · ${esc(f.vendedor)}${f.origen === 'CARGA' ? ' · viene de la planilla' : ''}</div>
+        <div class="kpis" style="margin:10px 0"><div><span>Crédito</span><b>${clp(f.credito)}</b></div><div><span>Cobrado</span><b>${clp(f.pagado)}</b></div><div><span>Por cobrar</span><b>${clp(f.saldo)}</b></div></div>
+        <table><thead><tr><th>Fecha</th><th>Forma</th><th class="r">Monto</th></tr></thead><tbody>${pg}</tbody></table>
+        <p class="muted" style="margin-top:10px">${f.cmp === 'solo' ? 'No aparece en la planilla de control.' : 'Planilla: ' + (f.esp ? 'abierta por ' + clp(f.esp) : 'marcada como pagada') + (f.estadoPlanilla ? ' (' + esc(f.estadoPlanilla) + ')' : '')}${f.obs ? ' · ' + esc(f.obs) : ''}</p>`); });
+  };
+  let tq; $('#hq').oninput = () => { clearTimeout(tq); tq = setTimeout(() => { H.q = $('#hq').value; H.lim = 150; resumen(); }, 200); };
+  [['#he', 'est'], ['#hm', 'cmp'], ['#hv', 'vend'], ['#hc', 'canal']].forEach(([id, k]) => $(id).onchange = () => { H[k] = $(id).value; H.lim = 150; resumen(); });
+  $('#hd').onclick = () => {
+    const c = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"', xs = filtrar().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const filas = [['Fecha', 'Cliente', 'RUT', 'Documento', 'Vendedor', 'Crédito', 'Cobrado', 'Por cobrar', 'Estado', 'En planilla', 'Monto planilla abierto', 'Comparación']].concat(xs.map(f =>
+      [f.fecha, f.cliente, f.rut, nom(f), f.vendedor, f.credito, f.pagado, f.saldo, ESTL[f.est], f.enPlanilla ? 'Sí' : 'No', f.esp, { calza: 'Calza', dif: 'Distinto', solo: 'Solo en la app' }[f.cmp]]));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + filas.map(l => l.map(c).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'Historial de créditos ' + r.hoy + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  resumen();
+}
+
 async function vDeudores(m) {
   const pc = await api('porCobrar', S.sess.token), vend = S.sess.rol === 'VENDEDOR';
   const gr = armarDeudores(pc), sel = S.deuV && gr.some(g => g.vendedor === S.deuV) ? S.deuV : '';
