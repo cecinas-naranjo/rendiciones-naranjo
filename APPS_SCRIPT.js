@@ -2359,7 +2359,9 @@ function inventarioDia_(fecha) {
     if (pr && pr.unidad === 'UN' && pr.unidadVenta !== 'UN') {      // el inventario cuenta unidades y el despacho se pesa en kilos: se usan SOLO las unidades anotadas (sin anotar = 0; no se estima dividiendo kilos)
       const est = (un, kg) => un !== undefined && un !== '' && un !== null ? num_(un) : 0;
       sal = est(d.salida_un, sal); ret = est(d.retorno_un, ret); }
-    if (pr && pr.unidad === 'UN') { sal = Math.round(sal); ret = Math.round(ret); }   // v348: lo que se cuenta en unidades no lleva decimales (jamón ahumado salía con 2,8)
+    if (pr && pr.unidad === 'UN') {      // v348: lo que se cuenta en unidades no lleva decimales. Si llega un valor con decimales son kilos (jamón ahumado: 8,2 kg → 3 un) y se convierte con los kilos por unidad
+      const aUn = v => v === Math.round(v) ? v : (pr.kgUn > 0 ? Math.round(v / pr.kgUn) : Math.round(v));
+      sal = aUn(sal); ret = aUn(ret); }
     const dest = destinoDesp_(d.vendedor);
     if (dest) { x.otras[dest] = (x.otras[dest] || 0) + sal - ret; return; }
     x.salVend[d.vendedor] = (x.salVend[d.vendedor] || 0) + sal;
