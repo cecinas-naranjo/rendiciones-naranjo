@@ -3933,6 +3933,7 @@ async function vMov(m, tabla) {
           <details class="mas"><summary>Agregar N° de boleta u observación</summary><div class="grid g2" style="margin-top:8px">${campos.filter(extra).map(celda).join('')}</div></details></div>`; })()
       : `<div class="grid g3" id="fm">${campos.map(c => `<div><label class="f" for="m_${c[0]}">${c[1]}</label>${inp(c)}</div>`).join('')}</div>`}
       ${tabla === 'COBRANZA' ? `<div id="mch" hidden style="margin-top:12px"><div class="pregunta" style="margin-top:0">Datos del cheque</div>${camposCheque(null, 'mov')}</div>` : ''}
+      ${tabla === 'COBRANZA' ? '<div id="mxl"></div><div id="mxt" class="muted" style="margin-top:8px" hidden></div><div style="margin-top:10px"><button type="button" class="linkb" id="mxa" style="background:none;border:0;color:var(--cu,#C2571A);font-weight:700;padding:6px 0;cursor:pointer">+ Pagó una parte de otra forma</button></div>' : ''}
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn cu" id="ad">Agregar</button></div></div>
     ${tabla === 'COBRANZA' ? '</details>' : ''}
     ${simple ? '' : (tabla === 'COBRANZA' ? '<div id="mf" class="row" style="margin-top:16px;gap:8px;flex-wrap:wrap"></div>' : '') + '<div id="ml" style="margin-top:' + (tabla === 'COBRANZA' ? '8' : '16') + 'px"></div>'}`);
@@ -4015,6 +4016,26 @@ async function vMov(m, tabla) {
   if (mf && tabla === 'COBRANZA') verBanco();
   if (mf && mch) mf.onchange = () => { const ch = mf.value === 'CHEQUE'; mch.hidden = !ch; verBanco();
     if (ch) avisoTipoCheque($('.cheque', mch)); };
+  // varias formas de pago en un mismo registro a mano (factura que no está en la lista)
+  const mxl = $('#mxl'), mxt = $('#mxt');
+  const totalMx = () => { let t = soloDigitos(($('#m_monto') || {}).value || 0); $$('[data-mx] [data-x="monto"]', m).forEach(i => t += soloDigitos(i.value || 0)); return t; };
+  const verTotMx = () => { const n = $$('[data-mx]', m).length; if (mxt) { mxt.hidden = !n; mxt.innerHTML = n ? 'Total del pago: <b>' + clp(totalMx()) + '</b>' : ''; } };
+  if (mxl) {
+    $('#mxa').onclick = () => {
+      const n = $$('[data-mx]', m).length; if (n >= 3) return toast('Máximo 4 formas de pago.', true);
+      const d = document.createElement('div'); d.setAttribute('data-mx', ''); d.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #e3ded8;border-radius:12px';
+      d.innerHTML = `<div class="grid g3"><div><label class="f">Otra forma de pago</label><select class="in" data-x="forma"><option value="EFECTIVO">Efectivo</option><option value="TRANSFERENCIA">Transferencia</option><option value="CHEQUE">Cheque</option></select></div>
+        <div data-xb hidden><label class="f">Banco</label><select class="in" data-x="banco"><option value="">—</option>${S.cat.bancos.map(b => `<option>${b}</option>`).join('')}</select></div>
+        <div><label class="f">Monto</label><input class="in n" inputmode="numeric" data-x="monto"></div></div>
+        <div data-xc hidden style="margin-top:8px">${camposCheque(null, 'mx' + Date.now())}</div>
+        <div style="text-align:right;margin-top:6px"><button type="button" class="x" data-xq style="width:auto;padding:0 12px">Quitar</button></div>`;
+      mxl.appendChild(d); verTotMx();
+    };
+    mxl.onchange = e => { const d = e.target.closest('[data-mx]'); if (!d || e.target.dataset.x !== 'forma') return;
+      d.querySelector('[data-xb]').hidden = e.target.value !== 'TRANSFERENCIA'; d.querySelector('[data-xc]').hidden = e.target.value !== 'CHEQUE'; };
+    mxl.onclick = e => { const q = e.target.closest('[data-xq]'); if (q) { q.closest('[data-mx]').remove(); verTotMx(); } };
+    m.addEventListener('input', e => { if (e.target.id === 'm_monto' || (e.target.dataset && e.target.dataset.x === 'monto')) verTotMx(); });
+  }
   $('#ad').onclick = async () => {
     const o = {}; $$('[name]', $('#fm')).forEach(x => o[x.name] = x.value);
     o.monto = String(soloDigitos(o.monto));
@@ -4023,9 +4044,25 @@ async function vMov(m, tabla) {
     if (o.monto === '0') return toast('Ingresa el monto.', true);
     if (tabla === 'COBRANZA') { o.folio = String(o.folio || '').replace(/\D/g, ''); if (!o.folio) return toast('Falta el folio de la factura que paga. Es obligatorio.', true); }
     if ((o.forma === 'TRANSFERENCIA' || o.forma === 'DEP_EFECTIVO') && 'banco' in o && !o.banco) return toast('Indica el banco.', true);
+    const xs = tabla === 'COBRANZA' ? $$('[data-mx]', m) : [];
+    let multi = null;
+    if (xs.length) {
+      const pagos = [{ forma: o.forma, banco: o.banco || '', monto: Number(o.monto), vendedor: o.vendedor || '', cheque_numero: o.cheque_numero, cheque_fecha: o.cheque_fecha, cheque_titular: o.cheque_titular }];
+      for (const d of xs) {
+        const forma = d.querySelector('[data-x="forma"]').value, monto = soloDigitos(d.querySelector('[data-x="monto"]').value || 0);
+        if (!(monto > 0)) return toast('Escribe el monto de cada forma de pago.', true);
+        const pg = { forma, monto, banco: '', vendedor: o.vendedor || '' };
+        if (forma === 'TRANSFERENCIA') { pg.banco = d.querySelector('[data-x="banco"]').value; if (!pg.banco) return toast('Indica el banco de la transferencia.', true); }
+        if (forma === 'CHEQUE') { const r = leerCheque($('.cheque', d)); if (r.error) return toast(r.error, true); Object.assign(pg, r.datos); }
+        pagos.push(pg);
+      }
+      multi = { pagos, total: pagos.reduce((a, x) => a + x.monto, 0) };
+    }
     const b = $('#ad'), libre = botonOcupado(b, 'Guardando…');
     try {
-      const nuevo = await api('guardarMov', S.sess.token, tabla, S.fecha, o); toast(nuevo._pendiente ? 'Guardado en el teléfono (sin conexión)' : 'Agregado');
+      const nuevo = multi ? await api('guardarCobro', S.sess.token, S.fecha, { cliente: o.cliente, rut: o.rut || '' }, multi.pagos, [{ folio_key: '', folio: o.folio, monto: multi.total }])
+        : await api('guardarMov', S.sess.token, tabla, S.fecha, o);
+      if (mxl) { mxl.innerHTML = ''; verTotMx(); } toast(nuevo._pendiente ? 'Guardado en el teléfono (sin conexión)' : 'Agregado');
       $$('input', $('#fm')).forEach(x => x.value = ''); if (cq) cq.classList.remove('okc');
       if (mch) { $$('input:not([type=date])', mch).forEach(x => x.value = ''); $('[data-c="banco"]', mch).value = ''; }
       await recargar();
