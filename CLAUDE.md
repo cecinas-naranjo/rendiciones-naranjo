@@ -1379,3 +1379,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v351 — «Sin conexión · N cambios por enviar» se queda pegado (solo frontend: app.js, sw.js)
 - Caso: vendedor con wifi y 4 folios anotados, barra «Sin conexión» sin enviarlos (fallas del servidor ponen `EN_LINEA` en false y pausan lo automático 1–5 min). Ahora tocar la barra con cambios pendientes llama `reintentarYa()` (borra la pausa, hace ping y `sincronizar()`; si falla muestra el motivo `ULTIMO_FALLO`; si el servidor rechaza algo abre «Cambios por enviar»). El texto dice «toca para reintentar». El intervalo de 20 s sigue enviando pendientes aunque haya pausa, y «Actualizar» también borra la pausa. Solo sintaxis verificada.
+
+## v352 — `calentar` más liviano (requiere pegar APPS_SCRIPT.js COMPLETO y ejecutar `activarPrecalentamiento()` una vez desde el editor)
+- Caso: Ejecuciones mostró `calentar` de 64 s cada 5 min (más doPost de 2,4–3,8 s; ~1 consulta cada 10 s, sin saturación de concurrencia). Ahora corre cada 10 min, de 6:00 a 21:00, solo precalienta HOY (no ayer) y ya no precalcula `saldos`. `activarPrecalentamiento()` borra el disparador anterior y crea el de 10 min (hay que ejecutarla a mano una vez: `setup()` solo lo crea si no existe). `BUILD_` = v352. Solo sintaxis verificada.

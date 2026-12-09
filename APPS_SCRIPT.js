@@ -407,15 +407,15 @@ function cachePutJ_(c, k, obj) { const z = zip_(JSON.stringify(obj)); if (z.leng
    leer la planilla. No escribe nada. Se instala solo al ejecutar setup() (o ejecutando activarPrecalentamiento() una vez). */
 function calentar() {
   const h = Number(Utilities.formatDate(new Date(), CFG.TZ, 'H'));
-  if (h < 6 || h >= 23) return;
+  if (h < 6 || h >= 21) return;   // v352: fuera de horario de trabajo no se precalienta
   MEMO_ = {}; SLICE_ = {}; VER_ = {}; TOCADAS_ = {}; FRESCO_ = false; ALIAS_ = null;
   const hoy = hoy_(), ayer = Utilities.formatDate(new Date(Date.now() - 864e5), CFG.TZ, 'yyyy-MM-dd');
   try { read_('USUARIOS'); read_('PRODUCTOS'); } catch (e) {}
   const tablas = Object.keys(POR_DIA_);
-  [hoy, ayer].forEach(f => {
+  [hoy].forEach(f => {   // v352: solo hoy (ayer tardaba y casi nadie lo mira)
     try { cargarDia_(f, tablas); tablas.forEach(n => { if (!SLICE_[n + '|' + f]) byFecha_(n, f); }); } catch (e) {}
   });
-  try { conCache_('saldos', ['DOCUMENTOS', 'PAGOS', 'COBRANZA', 'USUARIOS', 'CREDITOS_CARGA', 'CLIENTES', 'CHEQUES_ESTADO'], () => saldosClientes_()); } catch (e) {}
+  // v352: ya no precalcula los saldos (era lo más lento: más de 1 minuto en total); se calculan al abrir la pantalla y quedan en caché.
   try { conCache_('inv|' + hoy, ['INVENTARIO_MOV', 'DESPACHO', 'PRODUCTOS', 'USUARIOS'], () => inventarioDia_(hoy)); } catch (e) {}
   FRESCO_ = true;
   // v160: el borrador ya no se rearma solo (hacía esperar los guardados); se actualiza con el botón «Actualizar borrador».
@@ -432,7 +432,11 @@ function actualizarArchivosAbiertos_() {
 }
 const ARCH_TABLAS_ = { DOCUMENTOS: 1, PAGOS: 1, DESCUENTOS: 1, DESPACHO: 1, VENTAS_DETALLE: 1, COBRANZA: 1, GASTOS: 1, DEPOSITOS: 1, PROVEEDORES: 1, CONSUMO: 1, DEVOLUCIONES: 1, CONTEO_EFECTIVO: 1, CAJA_CHICA: 1 };
 function activarPrecalentamiento() {
-  try { if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'calentar')) ScriptApp.newTrigger('calentar').timeBased().everyMinutes(5).create(); } catch (e) { Logger.log('No se pudo crear el disparador: ' + e); }
+  try {
+    // v352: cada 10 minutos (antes 5). Si ya había un disparador de otro intervalo, se reemplaza.
+    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'calentar').forEach(t => ScriptApp.deleteTrigger(t));
+    ScriptApp.newTrigger('calentar').timeBased().everyMinutes(10).create();
+  } catch (e) { Logger.log('No se pudo crear el disparador: ' + e); }
 }
 
 function nuevaVersion_() { return String(Date.now()) + Math.random().toString(36).slice(2, 6); }
@@ -5147,7 +5151,7 @@ function unaVez_(clave, fn) {
   fn(); UNA_VEZ_[clave] = 1;
   try { c.put('ok_' + BUILD_ + clave, '1', 21600); } catch (e) {}
 }
-const UNA_VEZ_ = {}, BUILD_ = 'v347';
+const UNA_VEZ_ = {}, BUILD_ = 'v352';
 function asegurarColsProductos_() { unaVez_('asegurarColsProductos_', asegurarColsProductosRaw_); }
 function asegurarColsDespacho_() { unaVez_('asegurarColsDespacho_', asegurarColsDespachoRaw_); }
 function asegurarAdelantos_() { unaVez_('asegurarAdelantos_', asegurarAdelantosRaw_); }
