@@ -27,7 +27,7 @@ r=api('login','NOEXISTE','1234'); chk('usuario inexistente',not r['ok'] and 'inc
 # 4 cambiar clave inicial
 r=api('cambiarClaveInicial','JAVIER','ABC234','nueva1'); chk('cambiarClaveInicial',r['ok'] and r['data'] is True,r)
 r=api('login','JAVIER','nueva1'); chk('entra con la clave nueva',r['ok'] and r['data'].get('token'),r); tj=r['data']['token'] if r['ok'] else ''
-chk('vendedor: lote sin getResumen (aún no portado) pero con catalogo',[x['fn'] for x in r['data']['lote']]==['catalogo'],r['data'].get('lote') and [x['fn'] for x in r['data']['lote']])
+chk('vendedor: lote con catalogo y misDocumentos',[x['fn'] for x in r['data']['lote']]==['catalogo','misDocumentos'],r['data'].get('lote') and [x['fn'] for x in r['data']['lote']])
 # 5 catalogo igual al original
 cat=api('catalogo',tok)['data']; esp=json.load(open('/tmp/prueba/esperado_catalogo.json'))
 cat['hoy']=esp['hoy']

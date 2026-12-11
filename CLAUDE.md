@@ -1395,3 +1395,10 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v353b — Migración por archivos (plan B)
 - El `UrlFetchApp` de Apps Script no llegó a `naranjo.lst.cl/importar.php` («Dirección no disponible», aunque el archivo abre bien en el navegador): el hosting no deja entrar a Google. Plan B sin conexión Google→servidor: `servidor-php/EXPORTAR_ARCHIVOS.js` (`exportarAArchivos`) deja un .json por tabla (partes de 3.000 filas) en la carpeta «Migracion Naranjo» del Drive; `servidor-php/cargar.html` los sube desde el navegador a `importar.php` en tandas de 400 (clave de migración escrita en la página; bloquea si faltan partes de una tabla). Probado con SQLite y Playwright (partes, clave mala, partes faltantes); no con MySQL real.
+
+## v354 — Migración a PHP, etapa 2, bloque 1: importar Mi DTE y folios del día (carpeta `servidor-php/`; la app no cambia)
+- Migración de datos reales ya hecha en MySQL (por archivos, v353b). Pasos pendientes del dueño: `migracion_activa` en false, cambiar `migracion_clave`, borrar `importar.php` y `cargar.html` del servidor y la carpeta «Migracion Naranjo» del Drive.
+- Portado a PHP (mismos nombres y respuestas que APPS_SCRIPT.js): `importarDTE`, `importarDetalle`, `listarTerminales`, `asignarTerminal`, `reasignarSinVendedor`, `misDocumentos` (en `$API`; `misDocumentos` y `listarTerminales` también en `$LECTURAS`). Archivos nuevos: `lib/dias.php` (lectura por día con la regla «rinde con el día anterior», clasificación de clientes `CLI_TIPO` —ahora en `config_negocio.json`, generado por `generar.js`—, `vendedor_rend`, `no_rend`) y `lib/importar.php`.
+- `cruzar_adelantos()` es un STUB (no cruza nada) hasta el bloque 2, donde se porta con los adelantos de folio. `guardarInformeOrdenado` (sube Excel a Drive) NO se porta todavía: decidir si esos archivos van al hosting.
+- Para el login de un VENDEDOR, el lote inicial ya incluye `misDocumentos`.
+- Pruebas: `bash servidor-php/herramientas/correr_pruebas.sh` (SQLite limpia + php -S; 40 comprobaciones de etapa 1 y `probar_bloque1.py`). NO probado en MySQL real ni con datos reales.

@@ -806,5 +806,166 @@
   "JU",
   "VI",
   "SA"
- ]
+ ],
+ "CLI_TIPO": {
+  "6467072": [
+   "B",
+   "JAIME ULISES PARADA CANCINO"
+  ],
+  "8571343": [
+   "B",
+   "LUIS ANDRES SAEZ THIELEMANN"
+  ],
+  "10240346": [
+   "B",
+   "JUAN GATICA VEGA"
+  ],
+  "10594880": [
+   "D",
+   "JUAN CARLOS SILVA AYALA",
+   "JUAN CARLOS"
+  ],
+  "10967967": [
+   "D",
+   "CESAR RICARDO CAMPOS MORA",
+   "CESAR"
+  ],
+  "11603891": [
+   "B",
+   "RODRIGO ROLANDO FIGUEROA MANRIQUEZ"
+  ],
+  "12990206": [
+   "B",
+   "MIGUEL FERNANDEZ SAEZ"
+  ],
+  "14076345": [
+   "B",
+   "SIMON ZAPATA SANHUEZA"
+  ],
+  "14219974": [
+   "B",
+   "JOEL LEIVA VARAS"
+  ],
+  "14299882": [
+   "B",
+   "MANUEL ALBERTO CAMPOMANES GUTIERREZ"
+  ],
+  "15651662": [
+   "D",
+   "OSCAR ELADIO LAGOS LAGOS",
+   "OSCAR"
+  ],
+  "16389061": [
+   "B",
+   "ELICEO ANDRES RIOS BRIONES"
+  ],
+  "16707893": [
+   "B",
+   "MARIA TERESA TRONCOSO RIVERA"
+  ],
+  "18727612": [
+   "B",
+   "LEONARDO ANDRES SAN MARTIN PEREZ"
+  ],
+  "19198892": [
+   "B",
+   "JAVIER ROBLES CANARIO"
+  ],
+  "19923028": [
+   "B",
+   "CARLA LEIVA"
+  ],
+  "20645043": [
+   "B",
+   "ADRIELA ESCARLETH CÁRDENAS RODRÍGUEZ"
+  ],
+  "20872678": [
+   "B",
+   "SAMUEL BENJAMIN RUBILAR MUÑOZ"
+  ],
+  "20947573": [
+   "B",
+   "RODOLFO ISLA"
+  ],
+  "21143098": [
+   "B",
+   "SERGIO CERNA ARANCIBIA"
+  ],
+  "21255436": [
+   "B",
+   "CARLOS GONZALES ISLA"
+  ],
+  "27004862": [
+   "B",
+   "YORMAN RAFAEL MORENO DIAZ"
+  ],
+  "27038200": [
+   "B",
+   "JUAN MEJIA"
+  ],
+  "27531771": [
+   "B",
+   "BRIAN JOSE DIAZ FLORES"
+  ],
+  "76062357": [
+   "S",
+   "DISTRIBUIDORA Y MAYORISTA CRISTIAN MORENO SPA"
+  ],
+  "76128330": [
+   "S",
+   "COMERCIAL SUPERUNICO STA BARBARA LTDA"
+  ],
+  "76278969": [
+   "S",
+   "COMERCIAL SUPERUNICO LAJA LTDA"
+  ],
+  "76279855": [
+   "S",
+   "COMERCIAL SUPERUNICO ANGOL LTDA"
+  ],
+  "76965456": [
+   "D",
+   "SOCIEDAD CECINAS PICHIHUILLINCO LIMITADA",
+   "PICHIHUILLINCO"
+  ],
+  "77180289": [
+   "S",
+   "DISTRIBUIDORA Y SUPERMERCADOS SUPEROFERTA SPA"
+  ],
+  "77228386": [
+   "D",
+   "COMERCIALIZADORA PATRICIO MONTES INOSTROZA E.I.R.L",
+   "PATRICIO"
+  ],
+  "77349320": [
+   "S",
+   "COMERCIAL AMAR HERMANOS Y COMPAÑIA LTDA"
+  ],
+  "77759355": [
+   "B",
+   "SCHNEEBERGER EVENTOS Y PRODUCCIONES SPA"
+  ],
+  "77822839": [
+   "B",
+   "INVERSIONES Y COMERCIALIZADORA LUCAR SPA"
+  ],
+  "78006381": [
+   "S",
+   "OPERADORA DE COMERCIO"
+  ],
+  "78007363": [
+   "D",
+   "ANBA SPA",
+   "ANBA"
+  ],
+  "78390639": [
+   "D",
+   "COMERCIALIZADORA AAMF SUR SPA",
+   "AAMF"
+  ],
+  "81096600": [
+   "S",
+   "KUNCAR Y CIA LTDA."
+  ]
+ }
 }

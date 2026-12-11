@@ -7,7 +7,7 @@ const toma = (nombre) => { const i = src.indexOf('const ' + nombre + ' ='); let 
 const SCHEMA = vm.runInNewContext('(' + toma('SCHEMA') + ')');
 const CFG = vm.runInNewContext('(' + toma('CFG') + ')');
 const SECC = vm.runInNewContext('(' + toma('SECCIONES_INV') + ')');
-const extra = {}; ['FORMAS_APP','BANCOS','BANCOS_CHEQUE','DIAS_RA_'].forEach(n => extra[n] = vm.runInNewContext('(' + toma(n) + ')'));
+const extra = {}; ['FORMAS_APP','BANCOS','BANCOS_CHEQUE','DIAS_RA_','CLI_TIPO_'].forEach(n => extra[(n==='DIAS_RA_'?n:n.replace(/_$/,''))] = vm.runInNewContext('(' + toma(n) + ')'));
 const NUM = new Set(['precio','orden','salida','retorno','salida_un','retorno_un','total','cantidad','neto','monto','intentos','orden_inv','b20000','b10000','b5000','b2000','b1000','monedas','m500','m100','m50','m10','caja_chica','pagadas_n','pagadas_monto','dias_prom']);
 const TEXTO = new Set(['obs','lineas','pagos','resumen_json','nota','motivo','adjuntos','folios','cobranzas','alias','archivo_url','respaldo','terminales','documento','reemplazo','cliente_excel','metodo','recepcion']);
 const IDX = ['fecha','folio_key','vendedor','usuario','token','codigo','fecha_gasto','rut','clave','op','lote'];
