@@ -1,0 +1,810 @@
+{
+ "CFG": {
+  "TZ": "America/Santiago",
+  "RENDICIONES_FOLDER_ID": "",
+  "RESPALDOS_FOLDER_ID": "",
+  "APP_NAME": "Rendiciones Naranjo",
+  "TOLERANCIA_KG": 1,
+  "TOLERANCIA_ADELANTO": 500,
+  "KG_POR_UNIDAD": {
+   "porDefecto": 3,
+   "porCodigo": {
+    "7": 1.8
+   }
+  },
+  "SOLO_KILOS": [
+   "1",
+   "1.1",
+   "3"
+  ],
+  "ALIAS_PRODUCTOS": [],
+  "KILOS_EXACTO": [
+   "PECHUGA DE POLLO"
+  ],
+  "VENTA_EN_KILOS": [
+   "COSTILLAR",
+   "CHULETA"
+  ],
+  "NO_VIGENTES": [
+   "P.LAM-CERVECERO 150G"
+  ],
+  "CAMARA_EN_DESPACHO": [
+   "TRUTRO CUARTO"
+  ],
+  "DESPACHO_PLANILLA": [
+   [
+    "Productos terminados",
+    [
+     "LONGANIZA",
+     "LONGANIZA LARGA",
+     "PATE DE CERDO",
+     "ARROLLADO C/AJI",
+     "ARROLLADO",
+     "ARROLLADO CON CUERO",
+     "QUESO DE CABEZA",
+     "SALCHICHON CERVECERO",
+     "MORTADELA LISA",
+     "MORTADELA JAMONADA",
+     "JAMON SANDWICH",
+     "JAMON ACARAMELADO",
+     "JAMON AHUMADO"
+    ]
+   ],
+   [
+    "Cárnicos",
+    [
+     "CHULETA VETADA",
+     "COSTILLAR DE CERDO AHUMADO ENV.",
+     "TRUTRO CUARTO",
+     "FILETE DE PECHIGA DE POLLO 4X1 KG SADIA",
+     "PECHUGA DE POLLO 4X1 KG SADIA",
+     "PECHUGA DE POLLO",
+     "CAZUELA AHUMADA",
+     "CARNE DE VACUNO DESMECHADO CAMESTRE 1KG",
+     "CERDO BBQ DESMECHADA 1KG",
+     "CARNE MOLIDA VACUNO 500G - 10 PORCIENTO",
+     "CARNE MOLIDA DE VACUNO 500G- 5 PORCIENTO"
+    ]
+   ],
+   [
+    "Congelados y verduras",
+    [
+     "CHOCLO 10X200G M. VERDE",
+     "ARVEJAS 10X200G M. VERDE",
+     "PRIMAVERA 10X200G M. VERDE",
+     "POROTO VERDE 10X150G M. VERDE",
+     "SOFRITO CON AJO 12X150G M. VERDE",
+     "CHOCLO TROCITO M. VERDE 20X180G",
+     "EMP QUESO MED LUNA 8X600G",
+     "EMP PINO VACUNO MED LUNA 8X600G BOLSA",
+     "EMP QUESO CAMARON PACK 8",
+     "SOPAIPILLA 5X12X420G",
+     "SOPAIPILLA 5X48X500G",
+     "PASTA CHOCLO 1 KILO",
+     "EMP MED LUNA QUESO GRANEL 1X3KG",
+     "EMP QUESO 1X24X25G ESTUCHE",
+     "EMP RAVIOLERA GRANEL 120 UND 3KG"
+    ]
+   ],
+   [
+    "Quesos y otros",
+    [
+     "PAPAS PRE FRITAS 4X2.5KG SUPER CAPITAN",
+     "PAPA PRE FRITA MINUTO VERDE 2.5 X 4  CAJA 10K",
+     "PAPAS FRITAS 9MM BEM BRASIL 6X2.5 KG",
+     "PAPAS PREFRITAS EUROP FRITE 4X2.5 KL",
+     "CHEDDAR TONADITA FETAS 160 FETAS 3.84 KG 2 U",
+     "QUESO CREMA TONADITA TRIPA NATURAL 10X200G",
+     "MANTEQUILLA PAN. HUILCO 5X250G",
+     "QUESO CREMA 190G HUILCO",
+     "Q. LAM GAUDA 3X500G HUILCO",
+     "QUESO CREMA TONADITA CHEDDAER 200 GR 2KG 10 U",
+     "MANTEQUILLA TONADITA 12X125G",
+     "QUESO POTE TONADITA UNTABLE CLASICO 6X180G",
+     "QUESO CREMA TONADITA TRIPA NATURAL 10X100G",
+     "MANTEQUILLA TONADITA 6X250G",
+     "PACK ENVASADO ARROLLADO HUASO 150G",
+     "PACK ENVASADO ARROLLADO CON AJI 150G",
+     "PACK ENVASADO MORTADELA JAMONADA 150G",
+     "PACK ENVASADO MORTADELA LISA 150G",
+     "PACK ENVASADO QUESO CABEZA 150G",
+     "PACK ENVASADO SALCHICHON CERVECERO 150G"
+    ]
+   ]
+  ],
+  "RENOMBRAR": {},
+  "CARNICOS": [
+   "TRUTRO CUARTO",
+   "CHULETA VETADA",
+   "CAZUELA AHUMADA",
+   "COSTILLAR DE CERDO AHUMADO ENV.",
+   "FILETE DE PECHIGA DE POLLO 4X1 KG SADIA",
+   "PECHUGA DE POLLO 4X1 KG SADIA",
+   "PECHUGA DE POLLO",
+   "CARNE MOLIDA VACUNO 500G - 10 PORCIENTO",
+   "CARNE MOLIDA DE VACUNO 500G- 5 PORCIENTO",
+   "CARNE DE VACUNO DESMECHADO CAMESTRE 1KG",
+   "CERDO BBQ DESMECHADA 1KG"
+  ],
+  "UNIDADES": {
+   "ARROLLADO C/AJI": {
+    "kgUn": 3
+   },
+   "ARROLLADO": {
+    "kgUn": 3
+   },
+   "ARROLLADO CON CUERO": {
+    "kgUn": 3
+   },
+   "QUESO DE CABEZA": {
+    "kgUn": 3
+   },
+   "SALCHICHON CERVECERO": {
+    "kgUn": 1.5
+   },
+   "MORTADELA LISA": {
+    "kgUn": 2.8
+   },
+   "MORTADELA JAMONADA": {
+    "kgUn": 2.8
+   },
+   "JAMON SANDWICH": {
+    "kgUn": 3
+   },
+   "JAMON ACARAMELADO": {
+    "kgUn": 2.5
+   },
+   "JAMON AHUMADO": {
+    "kgUn": 2.5
+   },
+   "EMP QUESO MED LUNA 8X600G": {
+    "modo": "PACK_ANOTA",
+    "pack": 8
+   },
+   "EMP PINO VACUNO MED LUNA 8X600G BOLSA": {
+    "modo": "PACK_ANOTA",
+    "pack": 8
+   },
+   "EMP QUESO CAMARON PACK 8": {
+    "modo": "PACK_ANOTA",
+    "pack": 8
+   },
+   "SOPAIPILLA 5X12X420G": {
+    "modo": "PACK_ANOTA",
+    "pack": 5
+   },
+   "SOPAIPILLA 5X48X500G": {
+    "modo": "PACK_ANOTA",
+    "pack": 5
+   },
+   "PAPAS PRE FRITAS 4X2.5KG SUPER CAPITAN": {
+    "modo": "CAJA",
+    "pack": 4
+   },
+   "FILETE DE PECHIGA DE POLLO 4X1 KG SADIA": {
+    "modo": "PACK_VENTA",
+    "pack": 4
+   },
+   "PECHUGA DE POLLO 4X1 KG SADIA": {
+    "modo": "PACK_VENTA",
+    "pack": 4
+   },
+   "PACK ENVASADO MORTADELA JAMONADA 150G": {
+    "modo": "CAJA",
+    "pack": 10
+   },
+   "PACK ENVASADO MORTADELA LISA 150G": {
+    "modo": "CAJA",
+    "pack": 10
+   },
+   "PACK ENVASADO ARROLLADO CON AJI 150G": {
+    "modo": "CAJA",
+    "pack": 10
+   },
+   "PACK ENVASADO ARROLLADO HUASO 150G": {
+    "modo": "CAJA",
+    "pack": 10
+   },
+   "PACK ENVASADO QUESO CABEZA 150G": {
+    "modo": "CAJA",
+    "pack": 10
+   },
+   "PACK ENVASADO SALCHICHON CERVECERO 150G": {
+    "modo": "CAJA",
+    "pack": 10
+   },
+   "CHEDDAR TONADITA FETAS 160 FETAS 3.84 KG 2 U": {
+    "modo": "PACK_VENTA",
+    "pack": 10
+   },
+   "QUESO CREMA TONADITA TRIPA NATURAL 10X200G": {
+    "modo": "PACK_VENTA",
+    "pack": 10
+   },
+   "QUESO POTE TONADITA UNTABLE CLASICO 6X180G": {
+    "modo": "PACK_VENTA",
+    "pack": 6
+   },
+   "Q. LAM GAUDA 3X500G HUILCO": {
+    "modo": "PACK_VENTA",
+    "pack": 3
+   },
+   "QUESO CREMA TONADITA CHEDDAER 200 GR 2KG 10 U": {
+    "modo": "PACK_VENTA",
+    "pack": 10
+   },
+   "MANTEQUILLA TONADITA 6X250G": {
+    "modo": "PACK_VENTA",
+    "pack": 6
+   },
+   "QUESO CREMA TONADITA TRIPA NATURAL 10X100G": {
+    "modo": "PACK_VENTA",
+    "pack": 10
+   },
+   "MANTEQUILLA TONADITA 12X125G": {
+    "modo": "PACK_VENTA",
+    "pack": 12
+   },
+   "CHOCLO 10X200G M. VERDE": {
+    "modo": "CAJA"
+   },
+   "ARVEJAS 10X200G M. VERDE": {
+    "modo": "CAJA"
+   },
+   "PRIMAVERA 10X200G M. VERDE": {
+    "modo": "CAJA"
+   },
+   "POROTO VERDE 10X150G M. VERDE": {
+    "modo": "CAJA"
+   },
+   "SOFRITO CON AJO 12X150G M. VERDE": {
+    "modo": "CAJA"
+   },
+   "CHOCLO TROCITO M. VERDE 20X180G": {
+    "modo": "CAJA"
+   }
+  },
+  "INV_EN_KILOS": [
+   "LONGANIZA",
+   "LONGANIZA LARGA",
+   "PATE DE CERDO",
+   "COSTILLAR DE CERDO AHUMADO ENV.",
+   "CHULETA VETADA",
+   "CAZUELA AHUMADA",
+   "PECHUGA DE POLLO"
+  ],
+  "INFORMES_FOLDER_ID": "",
+  "INVENTARIO_FOLDER_ID": "",
+  "DESTINO_DE_VENDEDOR": {
+   "DISTRIBUIDOR": "SUPERMERCADO",
+   "SUPERMERCADOS": "SUPERMERCADO",
+   "SALA": "CONSUMO EXTERNO",
+   "CONSUMO": "CONSUMO"
+  },
+  "DESTINOS": [
+   "REPROCESO",
+   "CONSUMO",
+   "CONSUMO EXTERNO",
+   "LAMINADO",
+   "MERMA",
+   "DEGUSTACION",
+   "MUESTRA",
+   "OTRAS SALIDAS CON GUIA",
+   "SUPERMERCADO"
+  ],
+  "SUG_DIAS": 8,
+  "SUG_COLCHON": 0.2,
+  "DISTRIBUIDORES": [
+   "PATRICIO",
+   "CESAR",
+   "JUAN CARLOS",
+   "AMIR",
+   "OSCAR",
+   "CHILOE",
+   "ANBA",
+   "AAMF",
+   "PICHIHUILLINCO"
+  ],
+  "DEST_SECCION": {
+   "TERMINADOS": [
+    "REPROCESO",
+    "CONSUMO",
+    "CONSUMO EXTERNO",
+    "LAMINADO",
+    "PATRICIO",
+    "OSCAR",
+    "AMIR"
+   ],
+   "CONGELADOS": [
+    "OTRAS SALIDAS CON GUIA",
+    "CONSUMO",
+    "REPROCESO",
+    "LAMINADO",
+    "PATRICIO",
+    "CESAR",
+    "JUAN CARLOS"
+   ],
+   "LAMINADOS": [
+    "OTRAS SALIDAS CON GUIA",
+    "CONSUMO",
+    "REPROCESO",
+    "LAMINADO",
+    "PATRICIO",
+    "CESAR",
+    "JUAN CARLOS"
+   ]
+  }
+ },
+ "SCHEMA": {
+  "USUARIOS": [
+   "usuario",
+   "nombre",
+   "rol",
+   "pin",
+   "terminales",
+   "activo",
+   "rut",
+   "correo",
+   "clave_hash",
+   "sal",
+   "cambiar_clave",
+   "intentos",
+   "bloqueado_hasta",
+   "emite_antes",
+   "deposita"
+  ],
+  "PRODUCTOS": [
+   "codigo",
+   "nombre",
+   "categoria",
+   "unidad",
+   "precio",
+   "orden",
+   "activo",
+   "seccion",
+   "nombre_inv",
+   "orden_inv",
+   "inv_oculto",
+   "nombre_vis"
+  ],
+  "INVENTARIO_MOV": [
+   "key",
+   "fecha",
+   "codigo",
+   "tipo",
+   "destino",
+   "cantidad",
+   "obs",
+   "registrado_por",
+   "registrado"
+  ],
+  "DESPACHO": [
+   "id",
+   "fecha",
+   "vendedor",
+   "codigo",
+   "producto",
+   "unidad",
+   "salida",
+   "retorno",
+   "obs",
+   "actualizado_por",
+   "actualizado",
+   "salida_un",
+   "retorno_un"
+  ],
+  "DOCUMENTOS": [
+   "folio_key",
+   "fecha",
+   "tipo",
+   "folio",
+   "rut",
+   "cliente",
+   "total",
+   "condicion_dte",
+   "terminal",
+   "vendedor",
+   "estado",
+   "importado"
+  ],
+  "VENTAS_DETALLE": [
+   "linea_key",
+   "fecha",
+   "folio_key",
+   "tipo",
+   "folio",
+   "codigo",
+   "producto",
+   "cantidad",
+   "precio",
+   "total",
+   "neto",
+   "terminal",
+   "vendedor",
+   "categoria",
+   "pago",
+   "es_guia",
+   "importado"
+  ],
+  "PAGOS": [
+   "id",
+   "folio_key",
+   "fecha",
+   "vendedor",
+   "forma",
+   "banco",
+   "monto",
+   "referencia",
+   "registrado_por",
+   "registrado",
+   "cheque_numero",
+   "cheque_fecha",
+   "cheque_titular"
+  ],
+  "DESCUENTOS": [
+   "id",
+   "folio_key",
+   "fecha",
+   "vendedor",
+   "cliente",
+   "monto",
+   "motivo",
+   "estado",
+   "solicitado_por",
+   "autorizado_por",
+   "resuelto"
+  ],
+  "COBRANZA": [
+   "id",
+   "fecha",
+   "vendedor",
+   "cliente",
+   "folio",
+   "monto",
+   "forma",
+   "banco",
+   "referencia",
+   "registrado_por",
+   "registrado",
+   "adjuntos",
+   "cheque_numero",
+   "cheque_fecha",
+   "cheque_titular",
+   "rut",
+   "folio_key"
+  ],
+  "PROVEEDORES": [
+   "id",
+   "fecha",
+   "proveedor",
+   "documento",
+   "folio",
+   "monto",
+   "forma",
+   "obs",
+   "registrado_por",
+   "registrado",
+   "adjuntos"
+  ],
+  "CONSUMO": [
+   "id",
+   "fecha",
+   "cliente",
+   "folio",
+   "monto",
+   "forma",
+   "obs",
+   "registrado_por",
+   "registrado"
+  ],
+  "CONTEO_EFECTIVO": [
+   "key",
+   "fecha",
+   "vendedor",
+   "b20000",
+   "b10000",
+   "b5000",
+   "b2000",
+   "b1000",
+   "monedas",
+   "m500",
+   "m100",
+   "m50",
+   "m10",
+   "caja_chica",
+   "obs",
+   "registrado_por",
+   "registrado"
+  ],
+  "CLIENTES": [
+   "rut",
+   "razon_social",
+   "condicion",
+   "vendedor",
+   "alias",
+   "actualizado"
+  ],
+  "CREDITOS_CARGA": [
+   "folio_key",
+   "rut",
+   "cliente_excel",
+   "tipo",
+   "folio",
+   "fecha",
+   "monto",
+   "condicion",
+   "vendedor",
+   "estado",
+   "recepcion",
+   "metodo",
+   "obs",
+   "cargado"
+  ],
+  "DEVOLUCIONES": [
+   "id",
+   "fecha",
+   "tipo",
+   "origen",
+   "cliente",
+   "codigo",
+   "producto",
+   "unidad",
+   "cantidad",
+   "nota_credito",
+   "motivo",
+   "obs",
+   "registrado_por",
+   "registrado",
+   "adjuntos",
+   "monto",
+   "rut"
+  ],
+  "GASTOS": [
+   "id",
+   "fecha",
+   "responsable",
+   "concepto",
+   "monto",
+   "respaldo",
+   "obs",
+   "registrado_por",
+   "registrado",
+   "adjuntos"
+  ],
+  "DEPOSITOS": [
+   "id",
+   "fecha",
+   "vendedor",
+   "banco",
+   "monto",
+   "referencia",
+   "folios",
+   "cobranzas",
+   "obs",
+   "registrado_por",
+   "registrado",
+   "adjuntos"
+  ],
+  "OPERACIONES": [
+   "op",
+   "fn",
+   "fecha"
+  ],
+  "CHEQUES_ESTADO": [
+   "clave",
+   "estado",
+   "fecha",
+   "registrado_por",
+   "registrado",
+   "obs"
+  ],
+  "NC_EMITIDAS": [
+   "clave",
+   "nc_folio",
+   "fecha",
+   "registrado_por",
+   "registrado"
+  ],
+  "SUPER_CREDITOS": [
+   "tipo",
+   "cliente",
+   "rut",
+   "folio",
+   "fecha",
+   "total",
+   "nota",
+   "pagadas_n",
+   "pagadas_monto",
+   "dias_prom",
+   "cargado",
+   "cargado_por",
+   "hasta"
+  ],
+  "CAJA_CHICA": [
+   "id",
+   "fecha",
+   "tipo",
+   "fecha_gasto",
+   "vendedor",
+   "monto",
+   "obs",
+   "registrado_por",
+   "registrado",
+   "b20000",
+   "b10000",
+   "b5000",
+   "b2000",
+   "b1000"
+  ],
+  "POZO_MONEDAS": [
+   "id",
+   "fecha",
+   "tipo",
+   "monto",
+   "banco",
+   "operacion",
+   "obs",
+   "registrado_por",
+   "registrado"
+  ],
+  "HELADOS_MOV": [
+   "id",
+   "lote",
+   "fecha",
+   "tipo",
+   "codigo",
+   "cantidad",
+   "documento",
+   "obs",
+   "registrado_por",
+   "registrado"
+  ],
+  "RENDICIONES": [
+   "fecha",
+   "estado",
+   "cerrado_por",
+   "cerrado",
+   "archivo_url",
+   "resumen_json"
+  ],
+  "SESIONES": [
+   "token",
+   "usuario",
+   "creado"
+  ],
+  "REEMPLAZOS": [
+   "id",
+   "fecha",
+   "reemplazo",
+   "vendedor",
+   "inicio"
+  ],
+  "ADELANTOS": [
+   "id",
+   "fecha",
+   "vendedor",
+   "tipo",
+   "folio",
+   "folio_key",
+   "monto",
+   "forma",
+   "banco",
+   "estado",
+   "nota",
+   "registrado",
+   "resuelto",
+   "pagos",
+   "cliente",
+   "rut"
+  ],
+  "ANULACIONES": [
+   "id",
+   "fecha",
+   "vendedor",
+   "tipo",
+   "folio",
+   "folio_key",
+   "cliente",
+   "modo",
+   "lineas",
+   "monto",
+   "motivo",
+   "reemplazo",
+   "vuelve",
+   "estado",
+   "nc_folio",
+   "nota",
+   "registrado_por",
+   "registrado",
+   "resuelto_por",
+   "resuelto"
+  ]
+ },
+ "SECCIONES_INV": [
+  [
+   "TERMINADOS",
+   "Productos terminados",
+   "KG"
+  ],
+  [
+   "CAMARA",
+   "Cámara de carnes",
+   "KG"
+  ],
+  [
+   "CONGELADOS",
+   "Congelados y cárnicos",
+   "UN"
+  ],
+  [
+   "LAMINADOS",
+   "Laminados, quesos y verduras",
+   "UN"
+  ]
+ ],
+ "NUM": [
+  "precio",
+  "orden",
+  "salida",
+  "retorno",
+  "salida_un",
+  "retorno_un",
+  "total",
+  "cantidad",
+  "neto",
+  "monto",
+  "intentos",
+  "orden_inv",
+  "b20000",
+  "b10000",
+  "b5000",
+  "b2000",
+  "b1000",
+  "monedas",
+  "m500",
+  "m100",
+  "m50",
+  "m10",
+  "caja_chica",
+  "pagadas_n",
+  "pagadas_monto",
+  "dias_prom"
+ ],
+ "FORMAS_APP": [
+  "EFECTIVO",
+  "TRANSFERENCIA",
+  "CHEQUE",
+  "CREDITO",
+  "NOTA_CREDITO"
+ ],
+ "BANCOS": [
+  "BICE",
+  "ESTADO",
+  "SANTANDER"
+ ],
+ "BANCOS_CHEQUE": [
+  "BANCO DE CHILE",
+  "BANCOESTADO",
+  "SANTANDER",
+  "BCI",
+  "ITAU",
+  "SCOTIABANK",
+  "BICE",
+  "SECURITY",
+  "FALABELLA",
+  "RIPLEY",
+  "CONSORCIO",
+  "INTERNACIONAL",
+  "COOPEUCH",
+  "OTRO"
+ ],
+ "DIAS_RA_": [
+  "DO",
+  "LU",
+  "MA",
+  "MI",
+  "JU",
+  "VI",
+  "SA"
+ ]
+}
