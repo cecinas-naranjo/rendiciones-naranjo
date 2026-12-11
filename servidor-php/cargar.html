@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cargar datos — Rendiciones Naranjo</title>
+<style>
+body{font:16px system-ui,Segoe UI,Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#2A1F1A;background:#F2F1EF}
+h1{font-size:22px} label{display:block;margin:14px 0 4px;font-weight:600}
+input[type=password],input[type=file]{width:100%;box-sizing:border-box;padding:10px;border:1px solid #bbb;border-radius:8px;background:#fff}
+button{margin-top:16px;padding:12px 20px;border:0;border-radius:10px;background:#C2571A;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+#bar{height:10px;background:#ddd;border-radius:6px;margin-top:16px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#C2571A}
+pre{background:#fff;border:1px solid #ddd;border-radius:8px;padding:12px;white-space:pre-wrap;max-height:360px;overflow:auto;font-size:14px}
+.ok{color:#1a7a33}.mal{color:#b00020;font-weight:600}
+</style></head><body>
+<h1>Cargar datos de la planilla</h1>
+<p>1) Escribe la clave de migración (la de <code>migracion_clave</code> del config.php). 2) Elige <b>todos</b> los archivos .json de la carpeta «Migracion Naranjo» (Ctrl+A en la ventana de selección). 3) Toca Subir.</p>
+<label for="k">Clave de migración</label><input id="k" type="password" autocomplete="off">
+<label for="f">Archivos .json</label><input id="f" type="file" accept=".json,application/json,text/plain" multiple>
+<button id="go">Subir</button>
+<div id="bar"><i></i></div>
+<pre id="log">Esperando…</pre>
+<script>
+const $=id=>document.getElementById(id), TANDA=400;
+const log=(t,c)=>{const l=$('log'); if(l.textContent==='Esperando…')l.textContent=''; const s=document.createElement('div'); if(c)s.className=c; s.textContent=t; l.appendChild(s); l.scrollTop=l.scrollHeight;};
+async function enviar(clave,tabla,cols,filas,reemplazar){
+  const r=await fetch('importar.php',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({clave,tabla,cols,filas,reemplazar})});
+  const txt=await r.text(); let j; try{j=JSON.parse(txt);}catch(e){throw new Error('El servidor respondió algo raro ('+r.status+'): '+txt.slice(0,150));}
+  if(!j.ok) throw new Error(j.error); return j;
+}
+$('go').onclick=async()=>{
+  const clave=$('k').value, fs=[...$('f').files];
+  if(!clave){alert('Falta la clave de migración.');return;}
+  if(!fs.length){alert('Elige los archivos .json.');return;}
+  $('go').disabled=true; $('log').textContent='';
+  try{
+    const items=[];
+    for(const f of fs){ const o=JSON.parse(await f.text()); if(!o.tabla||!o.cols)throw new Error('Archivo no válido: '+f.name); items.push(o); }
+    items.sort((a,b)=>a.tabla<b.tabla?-1:a.tabla>b.tabla?1:a.parte-b.parte);
+    // Si de una tabla con varias partes falta alguna, no se sube (quedaría incompleta).
+    const cuenta={}; items.forEach(o=>{(cuenta[o.tabla]=cuenta[o.tabla]||{n:0,p:o.partes}).n++;});
+    const incompletas=Object.keys(cuenta).filter(t=>cuenta[t].n!==cuenta[t].p);
+    if(incompletas.length) throw new Error('Faltan archivos de: '+incompletas.join(', ')+'. Elige todos los archivos de la carpeta.');
+    const total=items.reduce((s,o)=>s+Math.max(1,Math.ceil(o.filas.length/TANDA)),0); let hecho=0;
+    for(const o of items){
+      let i=0, primera=(o.parte===1), subidas=0;
+      do{
+        const lote=o.filas.slice(i,i+TANDA);
+        await enviar(clave,o.tabla,o.cols,lote,primera);
+        subidas+=lote.length; i+=TANDA; primera=false; hecho++;
+        $('bar').firstChild.style.width=Math.round(hecho*100/total)+'%';
+      }while(i<o.filas.length);
+      log(o.tabla+(o.partes>1?' (parte '+o.parte+'/'+o.partes+')':'')+': '+subidas+' filas','ok');
+    }
+    log('LISTO. Ya puedes poner migracion_activa en false en config.php.','ok');
+  }catch(e){log('ERROR: '+e.message,'mal');}
+  $('go').disabled=false;
+};
+</script></body></html>

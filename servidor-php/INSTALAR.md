@@ -32,3 +32,9 @@ Etapa 1: solo funcionan el ingreso (login, claves, usuarios) y el catálogo. El 
 ## Pruebas automáticas (para quien desarrolla)
 `node herramientas/generar.js` regenera `schema.sql` y `config_negocio.json` desde `APPS_SCRIPT.js`.
 `node herramientas/datos_prueba.js /tmp/prueba` + `python3 herramientas/probar_servidor.py` prueban el servidor con SQLite y comparan el catálogo con el del Apps Script original.
+
+## Plan B de la migración: por archivos (si Google no puede conectarse al servidor)
+1. En el Apps Script de la planilla, agregar `EXPORTAR_ARCHIVOS.js` como archivo nuevo y ejecutar `exportarAArchivos`. Deja los datos en la carpeta «Migracion Naranjo» de tu Drive (un .json por tabla; las grandes en varias partes).
+2. Descargar la carpeta desde Drive (se baja como ZIP) y descomprimirla en el computador.
+3. Subir `cargar.html` a `naranjo.lst.cl` junto a `api.php`, abrir `https://naranjo.lst.cl/cargar.html`, escribir la clave de migración, elegir TODOS los .json y tocar Subir.
+4. Al terminar: `migracion_activa` en false (o borrar `importar.php` y `cargar.html`).
