@@ -1,0 +1,221 @@
+<?php
+// Bloque 6: créditos de la planilla de control, RUT de clientes, cheques en cartera, notas de crédito por emitir,
+// historial de créditos y boletas sin cliente. Port de cargarCreditos, vincularRut, reintentarRut, listarCheques, marcarCheque,
+// listarNotasCredito, marcarNotaEmitida, historialCreditos, listarBoletasSinCliente y asignarVendedor.
+// La «planilla única de créditos» y la «planilla por cobrar» (Google Sheets) NO se portan.
+
+function tipo_doc_txt($t): string { return preg_match('/bol/i', (string)$t) ? 'Boleta Electrónica' : 'Factura Electrónica'; }
+function clave_credito(string $tipo, string $folio, $cliente): string {
+    return folio_key($tipo, preg_match('/^\d+$/', $folio) ? $folio : $folio . '·' . substr(norm_txt($cliente), 0, 24));
+}
+function dv_rut(string $n): string { $s = 0; $m = 2; foreach (array_reverse(str_split($n)) as $ch) { $s += (int)$ch * $m; $m = $m === 7 ? 2 : $m + 1; } $r = 11 - ($s % 11); return $r === 11 ? '0' : ($r === 10 ? 'K' : (string)$r); }
+
+/** Pone RUT a los créditos cargados que no lo tienen: por folio en los documentos del DTE y por nombre (alias / razón social). */
+function resolver_rut(): int {
+    $docs = []; foreach (leer('DOCUMENTOS') as $d) if (rut_norm($d['rut'])) $docs[$d['folio_key']] = $d;
+    $cl = []; $alias = []; $clientes = leer('CLIENTES');
+    foreach ($clientes as $c) { $k = rut_norm($c['rut']); if (!$k) continue; $cl[$k] = $c; $alias[norm_txt($c['razon_social'])] = $k; foreach (lista_alias($c['alias']) as $a) $alias[$a] = $k; }
+    $nuevos = []; $n = 0;
+    $aprender = function ($x, $k) use (&$alias, &$nuevos) { $a = norm_txt($x['cliente_excel']); if ($a !== '' && ($alias[$a] ?? null) !== $k) { $alias[$a] = $k; $nuevos[$k][$a] = 1; } };
+    foreach (leer('CREDITOS_CARGA') as $x) {
+        if (rut_norm($x['rut'])) { if (isset($cl[rut_norm($x['rut'])])) $aprender($x, rut_norm($x['rut'])); continue; }
+        $d = $docs[$x['folio_key']] ?? null; $porNombre = $alias[norm_txt($x['cliente_excel'])] ?? null;
+        $k = $d ? rut_norm($d['rut']) : $porNombre; if (!$k) continue;
+        cambiar('CREDITOS_CARGA', $x['_row'], ['rut' => rut_fmt($k)]); $n++; $aprender($x, $k);
+    }
+    foreach ($nuevos as $k => $as) { $c = $cl[$k] ?? null; if (!$c) continue;
+        $al = array_values(array_unique(array_merge(lista_alias($c['alias']), array_keys($as))));
+        cambiar('CLIENTES', $c['_row'], ['alias' => implode('|', $al)]); }
+    return $n;
+}
+function sin_rut_clientes(array $sin): array {
+    $m = []; foreach ($sin as $x) { $k = norm_txt($x['cliente_excel']); if (!isset($m[$k])) $m[$k] = ['alias' => $k, 'cliente' => $x['cliente_excel'], 'docs' => 0, 'monto' => 0]; $m[$k]['docs']++; $m[$k]['monto'] += num($x['monto']); }
+    $o = array_values($m); usort($o, fn($a, $b) => $b['monto'] <=> $a['monto']); return $o;
+}
+function cargarCreditos($token, $filas = []) {
+    auth($token, ['RENDICION', 'SUPERVISOR']);
+    return con_candado(function () use ($filas) {
+        $ex = []; foreach (leer('CREDITOS_CARGA') as $x) $ex[$x['folio_key']] = $x;
+        $docs = []; foreach (leer('DOCUMENTOS') as $d) $docs[$d['folio_key']] = $d;
+        $nuevos = []; $vistos = []; $actualizados = 0; $saltados = 0; $duplicados = 0;
+        foreach ((array)$filas as $f) {
+            $tipo = tipo_doc_txt($f['tipo'] ?? ''); $folio = trim((string)($f['folio'] ?? '')); $monto = (int)round(num($f['monto'] ?? 0));
+            if ($folio === '' || !($monto > 0)) { $saltados++; continue; }
+            $key = clave_credito($tipo, $folio, $f['cliente'] ?? ''); $d = $docs[$key] ?? null;
+            if (isset($vistos[$key])) { $duplicados++; continue; }
+            $vistos[$key] = true;
+            $o = ['folio_key' => $key, 'rut' => $d && rut_norm($d['rut']) ? rut_fmt($d['rut']) : '', 'cliente_excel' => trim((string)($f['cliente'] ?? '')), 'tipo' => $tipo, 'folio' => $folio,
+                'fecha' => (string)($f['fecha'] ?? ''), 'monto' => $monto, 'condicion' => num($f['condicion'] ?? 0) ?: '', 'vendedor' => trim((string)($f['vendedor'] ?? '')),
+                'estado' => ($f['estado'] ?? '') === 'CHEQUE' ? 'CHEQUE' : 'CREDITO', 'recepcion' => substr((string)($f['recepcion'] ?? ''), 0, 10), 'metodo' => (string)($f['metodo'] ?? ''),
+                'obs' => (string)($f['obs'] ?? ''), 'cargado' => ahora()];
+            $p = $ex[$key] ?? null;
+            if ($p) { if (rut_norm($p['rut'])) $o['rut'] = $p['rut']; if ((string)$p['estado'] === 'PAGADO') continue; $o['cargado'] = $p['cargado']; actualizar('CREDITOS_CARGA', $p['_row'], $o); $actualizados++; }
+            else { $nuevos[] = $o; $ex[$key] = $o; }
+        }
+        if ($nuevos) agregar('CREDITOS_CARGA', $nuevos);
+        $resueltos = resolver_rut();
+        $todos = leer('CREDITOS_CARGA'); $sin = array_values(array_filter($todos, fn($x) => !rut_norm($x['rut']) && (string)$x['estado'] !== 'PAGADO'));
+        return ['nuevos' => count($nuevos), 'actualizados' => $actualizados, 'saltados' => $saltados, 'duplicados' => $duplicados, 'conRut' => count($todos) - count($sin),
+            'sinRut' => count($sin), 'resueltos' => $resueltos, 'sinRutClientes' => sin_rut_clientes($sin)];
+    });
+}
+function vincularRut($token, $alias = '', $rut = '', $razon = '') {
+    auth($token, ['RENDICION', 'SUPERVISOR']);
+    $k = rut_norm($rut); if (strlen($k) < 8) falla('El RUT no parece válido.');
+    return con_candado(function () use ($alias, $k, $razon) {
+        $a = norm_txt($alias); $c = null; foreach (leer('CLIENTES') as $x) if (rut_norm($x['rut']) === $k) { $c = $x; break; }
+        if (!$c) agregar('CLIENTES', [['rut' => rut_fmt($k), 'razon_social' => trim((string)($razon ?: $alias)), 'condicion' => '', 'vendedor' => '', 'alias' => $a, 'actualizado' => ahora()]]);
+        else cambiar('CLIENTES', $c['_row'], ['alias' => implode('|', array_values(array_unique(array_merge(lista_alias($c['alias']), [$a]))))]);
+        $n = 0; foreach (leer('CREDITOS_CARGA') as $x) if (!rut_norm($x['rut']) && norm_txt($x['cliente_excel']) === $a) { cambiar('CREDITOS_CARGA', $x['_row'], ['rut' => rut_fmt($k)]); $n++; }
+        return ['documentos' => $n];
+    });
+}
+function reintentarRut($token) {
+    auth($token, ['RENDICION', 'SUPERVISOR']);
+    return con_candado(function () {
+        $n = resolver_rut(); $sin = array_values(array_filter(leer('CREDITOS_CARGA'), fn($x) => !rut_norm($x['rut']) && (string)$x['estado'] !== 'PAGADO'));
+        return ['resueltos' => $n, 'sinRut' => count($sin), 'sinRutClientes' => sin_rut_clientes($sin)];
+    });
+}
+function asignarVendedor($token, $folio_key = '', $vendedor = '') {
+    auth($token, ['RENDICION', 'SUPERVISOR']);
+    return con_candado(function () use ($folio_key, $vendedor) {
+        $d = null; foreach (consultar('DOCUMENTOS', ['folio_key' => (string)$folio_key]) as $x) { $d = $x; break; }
+        if (!$d) falla('Documento no encontrado');
+        cambiar('DOCUMENTOS', $d['_row'], ['vendedor' => (string)$vendedor]); return true;
+    });
+}
+
+/* ---------- cheques en cartera ---------- */
+function cheques_todos(): array {
+    $hoy = hoy(); $est = []; foreach (leer('CHEQUES_ESTADO') as $e) $est[$e['clave']] = $e;
+    $docs = []; foreach (leer('DOCUMENTOS') as $d) $docs[$d['folio_key']] = $d;
+    $maestro = []; foreach (leer('CLIENTES') as $c) $maestro[rut_norm($c['rut'])] = $c;
+    $nom = []; foreach (leer('USUARIOS') as $u) $nom[$u['usuario']] = $u['nombre'];
+    $razon = function ($rut, $otro) use ($maestro) { $m = $rut ? ($maestro[rut_norm($rut)] ?? null) : null; return $m ? $m['razon_social'] : ($otro ?: ''); };
+    $out = [];
+    $poner = function ($clave, array $o) use (&$out, $est, $hoy) {
+        $e = $est[$clave] ?? []; $o['clave'] = $clave; $o['estado'] = $e['estado'] ?? 'CARTERA'; $o['fechaEstado'] = $e['fecha'] ?? ''; $o['obsEstado'] = $e['obs'] ?? '';
+        $o['fechaCheque'] = !empty($o['fechaCheque']) ? substr((string)$o['fechaCheque'], 0, 10) : ''; $o['monto'] = (int)round(num($o['monto']));
+        $o['aFecha'] = (bool)($o['fechaCheque'] && $o['fechaCheque'] > $hoy); $out[] = $o; };
+    foreach (leer('PAGOS') as $x) { if ($x['forma'] !== 'CHEQUE') continue; $d = $docs[$x['folio_key']] ?? [];
+        $poner('V|' . $x['id'], ['origen' => 'Venta', 'rut' => !empty($d['rut']) ? rut_fmt($d['rut']) : '', 'cliente' => $razon($d['rut'] ?? '', $d['cliente'] ?? ''),
+            'documento' => trim(str_replace(' Electrónica', '', $d['tipo'] ?? '') . ' ' . ($d['folio'] ?? '')), 'monto' => $x['monto'], 'numero' => $x['cheque_numero'] ?: '', 'banco' => $x['banco'] ?: '',
+            'recibido' => (string)$x['fecha'], 'fechaCheque' => $x['cheque_fecha'], 'vendedor' => $nom[$x['vendedor']] ?? $x['vendedor'], 'titular' => $x['cheque_titular'] ?: '']); }
+    foreach (leer('COBRANZA') as $x) { if ($x['forma'] !== 'CHEQUE') continue; $d = $docs[$x['folio_key']] ?? []; $rut = $x['rut'] ?: ($d['rut'] ?? '');
+        $poner('C|' . $x['id'], ['origen' => 'Cobranza', 'rut' => $rut ? rut_fmt($rut) : '', 'cliente' => $razon($rut, $x['cliente']), 'documento' => $x['folio'] ? 'Folio ' . $x['folio'] : 'Cobranza',
+            'monto' => $x['monto'], 'numero' => $x['cheque_numero'] ?: '', 'banco' => $x['banco'] ?: '', 'recibido' => (string)$x['fecha'], 'fechaCheque' => $x['cheque_fecha'],
+            'vendedor' => $nom[$x['vendedor']] ?? $x['vendedor'], 'titular' => $x['cheque_titular'] ?: '']); }
+    foreach (leer('CREDITOS_CARGA') as $x) { if ((string)$x['estado'] !== 'CHEQUE') continue;
+        $poner('P|' . $x['folio_key'], ['origen' => 'Planilla de control', 'rut' => $x['rut'] ? rut_fmt($x['rut']) : '', 'cliente' => $razon($x['rut'], $x['cliente_excel']),
+            'documento' => trim(str_replace(' Electrónica', '', (string)$x['tipo']) . ' ' . $x['folio']), 'monto' => $x['monto'], 'numero' => '', 'banco' => '', 'recibido' => (string)$x['recepcion'],
+            'fechaCheque' => '', 'vendedor' => $x['vendedor'] ?: '', 'titular' => '', 'obs' => $x['metodo'] ?: '']); }
+    return $out;
+}
+function listarCheques($token) {
+    auth($token, ['RENDICION', 'SUPERVISOR', 'GERENCIA']);
+    $hoy = hoy(); $desde = suma_dias($hoy, -45);
+    $xs = array_values(array_filter(cheques_todos(), fn($c) => $c['estado'] !== 'COBRADO' || (string)$c['fechaEstado'] >= $desde));
+    usort($xs, fn($p, $q) => strcmp($p['fechaCheque'] ?: $p['recibido'] ?: '', $q['fechaCheque'] ?: $q['recibido'] ?: ''));
+    return ['hoy' => $hoy, 'cheques' => $xs];
+}
+function marcarCheque($token, $claves = [], $estado = '', $fecha = '', $obs = '') {
+    $u = auth($token, ['RENDICION', 'SUPERVISOR']);
+    $estado = strtoupper((string)$estado); if (!in_array($estado, ['COBRADO', 'PROTESTADO', 'CARTERA'], true)) falla('Estado de cheque no válido.');
+    $claves = array_values(array_filter(array_map('strval', (array)$claves), fn($x) => $x !== '')); if (!$claves) falla('Marca al menos un cheque.');
+    return con_candado(function () use ($u, $claves, $estado, $fecha, $obs) {
+        $ex = []; foreach (leer('CHEQUES_ESTADO') as $e) $ex[$e['clave']] = $e;
+        $nuevos = []; $borrar = [];
+        foreach ($claves as $k) {
+            $fila = ['clave' => $k, 'estado' => $estado, 'fecha' => $fecha ?: hoy(), 'registrado_por' => $u['usuario'], 'registrado' => ahora(), 'obs' => (string)$obs];
+            if ($estado === 'CARTERA') { if (isset($ex[$k])) $borrar[] = $ex[$k]['_row']; continue; }
+            if (isset($ex[$k])) actualizar('CHEQUES_ESTADO', $ex[$k]['_row'], $fila); else $nuevos[] = $fila;
+        }
+        if ($nuevos) agregar('CHEQUES_ESTADO', $nuevos);
+        if ($borrar) borrar('CHEQUES_ESTADO', $borrar);
+        return ['ok' => true, 'cantidad' => count($claves)];
+    });
+}
+
+/* ---------- notas de crédito por emitir ---------- */
+function listarNotasCredito($token, $desde = '', $hasta = '') {
+    auth($token, ['RENDICION', 'SUPERVISOR', 'ADMIN', 'GERENCIA']);
+    $desde = norm_fecha($desde); $hasta = norm_fecha($hasta);
+    if (!$desde || !$hasta || $desde > $hasta) falla('Elige un período válido.');
+    if (suma_dias($desde, 400) < $hasta) falla('El período puede ser de hasta 13 meses.');
+    $docs = []; foreach (leer('DOCUMENTOS') as $d) $docs[$d['folio_key']] = $d;
+    $nom = []; foreach (leer('USUARIOS') as $u) $nom[$u['usuario']] = $u['nombre'] ?: $u['usuario'];
+    $em = []; foreach (leer('NC_EMITIDAS') as $e) $em[$e['clave']] = $e;
+    $rep = []; $filas = [];
+    foreach (leer('PAGOS') as $p) {
+        if ($p['forma'] !== 'NOTA_CREDITO') continue;
+        $f = norm_fecha($p['fecha']); $monto = (int)round(num($p['monto']));
+        $base = $p['folio_key'] . '|' . $monto; $rep[$base] = ($rep[$base] ?? 0) + 1; $n = $rep[$base];
+        if ($f < $desde || $f > $hasta) continue;
+        $d = $docs[$p['folio_key']] ?? []; $clave = 'NC|' . $base . '|' . $n; $e = $em[$clave] ?? null;
+        $filas[] = ['clave' => $clave, 'fecha' => $f, 'vendedor' => $nom[$p['vendedor']] ?? ($p['vendedor'] ?: ''), 'documento' => $d['tipo'] ?? '', 'folio' => $d['folio'] ?? '', 'rut' => $d['rut'] ?? '',
+            'cliente' => $d['cliente'] ?? '(sin cliente)', 'monto' => $monto, 'nota' => $p['referencia'] ?: '', 'estado' => $e ? 'EMITIDA' : 'POR_EMITIR',
+            'ncFolio' => $e ? (string)$e['nc_folio'] : '', 'fechaEmision' => $e ? norm_fecha($e['fecha']) : ''];
+    }
+    usort($filas, fn($a, $b) => strcmp((string)$a['cliente'], (string)$b['cliente']) ?: strcmp($a['fecha'], $b['fecha']) ?: strcmp((string)$a['folio'], (string)$b['folio']));
+    return ['desde' => $desde, 'hasta' => $hasta, 'filas' => $filas];
+}
+function marcarNotaEmitida($token, $claves = [], $ncFolio = '', $fecha = '') {
+    $u = auth($token, ['RENDICION', 'SUPERVISOR', 'ADMIN']);
+    $claves = array_values(array_filter(array_map('strval', (array)$claves), fn($x) => $x !== '')); if (!$claves) falla('Marca al menos una nota de crédito.');
+    $ncFolio = ltrim(preg_replace('/\D/', '', (string)$ncFolio), '0');
+    return con_candado(function () use ($u, $claves, $ncFolio, $fecha) {
+        $ex = []; foreach (leer('NC_EMITIDAS') as $e) $ex[$e['clave']] = $e;
+        $nuevos = []; $borrar = [];
+        foreach ($claves as $k) {
+            if ($ncFolio === '') { if (isset($ex[$k])) $borrar[] = $ex[$k]['_row']; continue; }
+            $fila = ['clave' => $k, 'nc_folio' => $ncFolio, 'fecha' => norm_fecha($fecha) ?: hoy(), 'registrado_por' => $u['usuario'], 'registrado' => ahora()];
+            if (isset($ex[$k])) actualizar('NC_EMITIDAS', $ex[$k]['_row'], $fila); else $nuevos[] = $fila;
+        }
+        if ($nuevos) agregar('NC_EMITIDAS', $nuevos);
+        if ($borrar) borrar('NC_EMITIDAS', $borrar);
+        return ['ok' => true, 'cantidad' => count($claves)];
+    });
+}
+
+/* ---------- historial de créditos (cruce con la planilla de control) ---------- */
+function historialCreditos($token) {
+    auth($token, ['RENDICION', 'SUPERVISOR', 'GERENCIA']);
+    $r = saldos_clientes(); $plan = []; $cargado = '';
+    foreach (leer('CREDITOS_CARGA') as $x) { $plan[$x['folio_key']] = $x; $c = (string)$x['cargado']; if ($c > $cargado) $cargado = $c; }
+    $filas = []; $vistos = [];
+    $add = function ($lista, $canal) use (&$filas, &$vistos, $plan) {
+        foreach ((array)$lista as $c) foreach ($c['facturas'] as $f) {
+            $f = (array)$f; $px = $plan[$f['folio_key']] ?? null; $vistos[$f['folio_key']] = 1;
+            $filas[] = ['cliente' => $c['cliente'], 'rut' => $c['rut'], 'canal' => $canal, 'folio_key' => $f['folio_key'], 'tipo' => $f['tipo'], 'folio' => $f['folio'], 'fecha' => $f['fecha'],
+                'dias' => $f['dias'], 'vendedor' => $f['vendedorNombre'] ?? '', 'credito' => (int)round($f['credito']), 'pagado' => (int)round($f['pagado']), 'saldo' => $f['saldo'], 'cheque' => !empty($f['cheque']),
+                'origen' => ($f['origen'] ?? '') === 'CARGA' ? 'CARGA' : 'APP', 'enPlanilla' => (bool)$px, 'montoPlanilla' => $px ? (int)round(num($px['monto'])) : 0,
+                'estadoPlanilla' => $px ? (string)$px['estado'] : '', 'obs' => ($f['obs'] ?? '') ?: ($px['obs'] ?? ''),
+                'pagos' => array_map(fn($p) => ['fecha' => $p['fecha'], 'monto' => (int)round($p['monto']), 'forma' => $p['forma']], (array)($f['pagos'] ?? []))];
+        }
+    };
+    $add($r['clientes'], 'C'); $add($r['supermercados'] ?? [], 'S'); $add($r['distribuidores'] ?? [], 'D');
+    $soloPlan = [];
+    foreach ($plan as $k => $x) { if (isset($vistos[$k])) continue;
+        $soloPlan[] = ['cliente' => (string)$x['cliente_excel'], 'rut' => $x['rut'] ?: '', 'canal' => 'C', 'folio_key' => $k, 'tipo' => $x['tipo'], 'folio' => (string)$x['folio'], 'fecha' => (string)$x['fecha'], 'dias' => 0,
+            'vendedor' => (string)($x['vendedor'] ?: ''), 'credito' => (int)round(num($x['monto'])), 'pagado' => (int)round(num($x['monto'])), 'saldo' => 0, 'cheque' => false, 'origen' => 'CARGA', 'enPlanilla' => true,
+            'montoPlanilla' => (int)round(num($x['monto'])), 'estadoPlanilla' => (string)$x['estado'], 'obs' => $x['obs'] ?: '', 'pagos' => [], 'soloPlanilla' => true]; }
+    $abonos = 0; foreach ([$r['clientes'], $r['supermercados'] ?? [], $r['distribuidores'] ?? []] as $l) foreach ($l as $c) foreach ($c['abonos'] as $a) $abonos += $a['monto'];
+    $enP = array_merge(array_values(array_filter($filas, fn($f) => $f['enPlanilla'])), $soloPlan);
+    $plAbierta = array_values(array_filter($enP, fn($f) => $f['estadoPlanilla'] !== 'PAGADO'));
+    return ['hoy' => $r['hoy'], 'cargado' => $cargado, 'filas' => array_merge($filas, $soloPlan), 'abonos' => $abonos,
+        'planilla' => ['documentos' => count($plAbierta), 'monto' => array_sum(array_column($plAbierta, 'montoPlanilla')), 'saldoApp' => array_sum(array_column($plAbierta, 'saldo'))]];
+}
+
+/* ---------- boletas «CLIENTE BOLETA» por asignar (distribuidores) ---------- */
+function listarBoletasSinCliente($token) {
+    auth($token, ['RENDICION', 'SUPERVISOR', 'ADMIN', 'GERENCIA']);
+    $desde = suma_dias(hoy(), -30); $boletas = [];
+    foreach (leer('DOCUMENTOS') as $d) {
+        if ((string)$d['fecha'] < $desde || !preg_match('/bol/i', (string)$d['tipo']) || es_guia($d['tipo']) || !es_oficina($d) || !es_boleta_generica($d) || tipo_cliente($d)) continue;
+        $boletas[] = ['folio_key' => $d['folio_key'], 'fecha' => $d['fecha'], 'folio' => (string)$d['folio'], 'total' => (int)round(num($d['total'])), 'cliente' => $d['cliente'] ?: '', 'rut' => $d['rut'] ?: ''];
+    }
+    usort($boletas, fn($a, $b) => strcmp((string)$b['fecha'], (string)$a['fecha']) ?: ((int)$b['folio'] <=> (int)$a['folio']));
+    $dist = []; foreach (cli_tipo() as $k => $v) if ($v[0] === 'D') $dist[] = ['tarjeta' => $v[2] ?? $v[1], 'nombre' => $v[1], 'rut' => $k . '-' . dv_rut((string)$k)];
+    return ['boletas' => $boletas, 'distribuidores' => $dist];
+}

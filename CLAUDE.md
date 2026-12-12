@@ -1438,3 +1438,9 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v361 — El Excel de la rendición trae las fórmulas ya calculadas (servidor PHP: lib/xlsx.php)
 - Pedido tras ver el archivo en Vista protegida de Excel (cifras vacías: no calcula fórmulas). `XlsxLibro` evalúa cada fórmula (SUM, ROUND, IF, HYPERLINK, + − × ÷, comparaciones, referencias y rangos de la misma hoja) y guarda el resultado junto a la fórmula (`<f>` + `<v>`); si una fórmula no se puede evaluar queda solo la fórmula. `fullCalcOnLoad` se mantiene. Probado: 121 fórmulas del archivo de prueba, todas con valor (las 2 «vacías» son `IF(...,"")` legítimos) y la suite SQLite completa en verde. Requiere desplegar en cPanel.
+
+## v362 — Migración a PHP, etapa 3, bloque 6: créditos y cheques (carpeta `servidor-php/`; la app no cambia)
+- Portado (`lib/creditos.php`, mismos nombres y respuestas): `cargarCreditos` (por `folio_key`; folio no numérico incluye cliente; recarga no duplica ni toca PAGADOS), `vincularRut`, `reintentarRut` (+ `resolver_rut`: por folio en DOCUMENTOS, luego alias/razón social, y aprende alias), `asignarVendedor`, `listarCheques`, `marcarCheque`, `listarNotasCredito`, `marcarNotaEmitida`, `historialCreditos` (usa `saldos_clientes()`), `listarBoletasSinCliente`. Lecturas en `$LECTURAS`: listarCheques, listarNotasCredito, historialCreditos, listarBoletasSinCliente.
+- NO portado: planilla única de créditos y planilla por cobrar (Google Sheets), `sincronizarPlanillaCreditos`.
+- Prueba: `herramientas/probar_bloque6.py` (corre al final de `correr_pruebas.sh`; limpia sus NC de prueba). Nota: `adelantarVarios` del bloque 2 es intermitente (REVISAR/ESPERANDO según el segundo); pasó en la repetición. Solo SQLite.
+- Siguiente: inventario (bloque 7), caja chica/pozo, anulaciones, adjuntos, supermercados/distribuidores, KPIs, historial, Nubox.
