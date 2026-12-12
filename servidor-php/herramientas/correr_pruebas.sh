@@ -9,5 +9,6 @@ python3 -c "import sqlite3;sqlite3.connect('/tmp/prueba/naranjo.sqlite').execute
 (php -S 127.0.0.1:8099 >/tmp/prueba/php.log 2>&1 &); sleep 1
 python3 herramientas/probar_servidor.py | grep -v "^OK" ; python3 herramientas/probar_bloque1.py | grep -v "^OK"; python3 herramientas/probar_bloque2.py | grep -v "^OK"; python3 herramientas/probar_bloque3.py | grep -v "^OK"; python3 herramientas/probar_bloque4.py | grep -v "^OK"; [ -f herramientas/probar_bloque5.py ] && python3 herramientas/probar_bloque5.py | grep -v "^OK"
 python3 herramientas/probar_bloque6.py | grep -v "^OK"
+python3 herramientas/probar_bloque7.py | grep -v "^OK"
 [ -f herramientas/probar_archivo.py ] && python3 herramientas/probar_archivo.py | grep -v "^OK"
 pkill -f "php -S 127.0.0.1:8099"; rm -f config.php

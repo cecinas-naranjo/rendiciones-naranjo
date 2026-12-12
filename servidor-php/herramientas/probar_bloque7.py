@@ -1,0 +1,51 @@
+# Prueba del bloque 7 (inventario). Corre al final; usa fechas de 2027 para no mezclar con otros bloques.
+import json, urllib.request
+B='http://127.0.0.1:8099/'
+def post(url,obj):
+    r=urllib.request.Request(B+url,data=json.dumps(obj).encode(),headers={'Content-Type':'text/plain'})
+    try: return json.loads(urllib.request.urlopen(r).read())
+    except urllib.error.HTTPError as e: return {'http':e.code,'body':e.read().decode()[:300]}
+def api(fn,*a): return post('api.php',{'fn':fn,'args':list(a)})
+ok=True
+def chk(n,c,x=''):
+    global ok; print('OK   ' if c else 'FALLA',n,'' if c else x); ok&=bool(c)
+tok=api('login','ADMIN','Clave2026')['data']['token']; tb=api('login','BODEGA1','bodega')['data']['token']; tiv=api('login','IVAN','1234')['data']['token']
+D1,D2='2027-01-05','2027-01-06'
+r=api('getInventario',tb,D1); chk('getInventario bodega',r['ok'] and len(r['data']['filas'])>5 and not r['data']['nominaPendiente'],r)
+d=r['data']; f0=[x for x in d['filas'] if not x['conHistoria'] and x['seccion']=='TERMINADOS'][0]; cod=f0['codigo']; sec=f0['seccion']
+chk('vendedor no entra',not api('getInventario',tiv,D1)['ok'])
+chk('secciones y destinos',len(d['secciones'])==4 and 'SUPERMERCADO' in d['destinos'] and d['destinosSec']['TERMINADOS'][0]=='REPROCESO',d['destinosSec'])
+chk('fila con objetos vacíos serializados como {}',f0['salVend']=={} and f0['otras']=={},f0)
+# guardar: inicial + ingreso + salida + conteo
+r=api('guardarInventario',tok,D1,[{'codigo':cod,'inicial':100,'ingreso':20,'ingreso2':5,'cuad':-2,'otras':{'CONSUMO':3,'MERMA':''},'conteo':''}])
+fl=[x for x in r['data']['filas'] if x['codigo']==cod][0] if r['ok'] else {}
+chk('inicial 100 +20 +5 −2 −3 = 120',r['ok'] and fl.get('inicial')==100 and fl.get('teorico')==120 and fl['otras']=={'CONSUMO':3},r if not r['ok'] else fl)
+# bodega no puede fijar inicial si viene del día anterior
+r=api('getInventario',tb,D2)['data']; f2=[x for x in r['filas'] if x['codigo']==cod][0]
+chk('día siguiente parte con el final',f2['inicial']==120 and f2['conHistoria'] and not f2['inicialManual'],f2)
+r=api('guardarInventario',tb,D2,[{'codigo':cod,'inicial':50}]); chk('bodega no cambia inicial heredado',not r['ok'] and 'viene del día anterior' in r['error'],r)
+r=api('guardarInventario',tok,D2,[{'codigo':cod,'inicial':50,'conteo':48}]); fl=[x for x in r['data']['filas'] if x['codigo']==cod][0]
+chk('admin corrige inicial y conteo (ajuste −2)',r['ok'] and fl['inicial']==50 and fl['final']==48 and fl['ajuste']==-2,fl)
+# reemplaza lo del día
+r=api('guardarInventario',tb,D1,[{'codigo':cod,'ingreso':10,'otras':{},'conteo':''}]); fl=[x for x in r['data']['filas'] if x['codigo']==cod][0]
+chk('guardar reemplaza el día, conserva inicial',r['ok'] and fl['inicial']==100 and fl['teorico']==110,fl)
+# stock: solo TERMINADOS y CAMARA
+r=api('getInventario',api('login','ADMIN','Clave2026')['data']['token'],D1)['data']
+# agregar producto
+r=api('agregarProductoInv',tb,{'seccion':'ZZZ','nombre':'x'}); chk('sección inválida',not r['ok'])
+r=api('agregarProductoInv',tb,{'seccion':'CONGELADOS','nombre':'Helado de prueba'}); chk('agregar producto',r['ok'] and r['data'] is True,r)
+fl=[x for x in api('getInventario',tb,D1)['data']['filas'] if x['nombre']=='HELADO DE PRUEBA']; chk('aparece en su sección',fl and fl[0]['seccion']=='CONGELADOS' and fl[0]['codigo'].startswith('?'),fl)
+# config: ocultar y ordenar
+c=api('getConfigInventario',tb)['data']; chk('config con productos y destinos',len(c['productos'])>5 and 'CONGELADOS' in c['destinos'])
+vs=set(); ps=[]
+for p in c['productos']:
+    if p['codigo'] in vs: continue
+    vs.add(p['codigo']); ps.append(dict(p,oculto=(p['codigo']==fl[0]['codigo'])))
+dest=dict(c['destinos']); dest['TERMINADOS']=['REPROCESO','NUEVO DESTINO','SUPERMERCADO']
+r=api('guardarConfigInventario',tb,{'productos':ps,'destinos':dest}); chk('guardar config',r['ok'],r)
+d=api('getInventario',tb,D1)['data']; chk('producto oculto ya no sale',not [x for x in d['filas'] if x['codigo']==fl[0]['codigo']])
+chk('destino nuevo guardado y SUPERMERCADO fuera',d['destinosSec']['TERMINADOS']==['REPROCESO','NUEVO DESTINO'],d['destinosSec'])
+chk('config oculto visible en config',[p for p in api('getConfigInventario',tb)['data']['productos'] if p['codigo']==fl[0]['codigo']][0]['oculto'])
+r=api('aplicarNominaInventario',tb); chk('nómina ya aplicada',r['ok'] and r['data']['yaAplicada'])
+r=api('batch',[['getInventario',[tb,D1]]]); chk('batch',r['ok'] and r['data'][0]['ok'] if isinstance(r['data'][0],dict) and 'ok' in r['data'][0] else r['ok'],r)
+print('TODO OK' if ok else 'HAY FALLAS')

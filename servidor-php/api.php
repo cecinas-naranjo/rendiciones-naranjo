@@ -21,6 +21,7 @@ require __DIR__ . '/lib/xlsx.php';
 require __DIR__ . '/lib/resumen.php';
 require __DIR__ . '/lib/archivo.php';
 require __DIR__ . '/lib/creditos.php';
+require __DIR__ . '/lib/inventario.php';
 
 // Permite que la app (GitHub Pages) llame a este servidor desde otro dominio.
 $origen = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -51,11 +52,13 @@ $API = [
     'cargarCreditos' => 'cargarCreditos', 'vincularRut' => 'vincularRut', 'reintentarRut' => 'reintentarRut', 'asignarVendedor' => 'asignarVendedor',
     'listarCheques' => 'listarCheques', 'marcarCheque' => 'marcarCheque', 'listarNotasCredito' => 'listarNotasCredito', 'marcarNotaEmitida' => 'marcarNotaEmitida',
     'historialCreditos' => 'historialCreditos', 'listarBoletasSinCliente' => 'listarBoletasSinCliente',
+    'getInventario' => 'getInventario', 'guardarInventario' => 'guardarInventario', 'agregarProductoInv' => 'agregarProductoInv', 'getConfigInventario' => 'getConfigInventario',
+    'guardarConfigInventario' => 'guardarConfigInventario', 'aplicarNominaInventario' => 'aplicarNominaInventario',
 ];
 $LECTURAS = ['ping' => 1, 'catalogo' => 1, 'listarUsuariosAdmin' => 1, 'vendedoresReemplazo' => 1, 'listarTerminales' => 1, 'misDocumentos' => 1, 'listarAdelantos' => 1,
     'listarMov' => 1, 'listarClientes' => 1, 'porCobrar' => 1, 'getSaldosClientes' => 1, 'efectivoParaDepositar' => 1, 'getDespacho' => 1, 'getSugerido' => 1, 'listarDevoluciones' => 1,
     'getResumen' => 1, 'getInspeccion' => 1, 'archivoRendicion' => 1, 'getConteoEfectivo' => 1, 'getAvance' => 1,
-    'listarCheques' => 1, 'listarNotasCredito' => 1, 'historialCreditos' => 1, 'listarBoletasSinCliente' => 1];
+    'listarCheques' => 1, 'listarNotasCredito' => 1, 'historialCreditos' => 1, 'listarBoletasSinCliente' => 1, 'getInventario' => 1, 'getConfigInventario' => 1];
 // Guardados que agregan filas: si la app los reenvía (se cortó internet), se reconocen por su `op` y no se duplican.
 $NO_REPETIR = ['guardarMov' => 1, 'guardarCobro' => 1, 'guardarDeposito' => 1, 'guardarDevolucion' => 1];
 
