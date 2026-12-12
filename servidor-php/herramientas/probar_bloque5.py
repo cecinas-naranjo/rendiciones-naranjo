@@ -64,7 +64,7 @@ chk('estado CERRADA en resumen y en el registro',api('getResumen',tok,F)['data']
 r=api('cerrarRendicion',tok,F,True); chk('no se cierra dos veces',not r['ok'] and 'ya está cerrada' in r['error'],r)
 r=api('guardarConteoEfectivo',tok,F,{'filas':[]}); chk('día cerrado bloquea el conteo',not r['ok'] and 'cerrada' in r['error'],r)
 r=api('archivoRendicion',tok,F); chk('archivoRendicion informa que está cerrada',r['ok'] and r['data']['cerrada'] is True,r)
-r=api('vistaPreviaRendicion',tok,F); chk('borrador Excel: mensaje claro (aún no portado)',not r['ok'] and 'Excel' in r['error'],r)
+r=api('vistaPreviaRendicion',tok,F); chk('borrador Excel: devuelve enlace (día cerrado = definitivo)',r['ok'] and 'descargar.php' in r['data']['url'],r)
 r=api('reabrirRendicion',tiv,F); chk('vendedor no reabre',not r['ok'])
 r=api('reabrirRendicion',tok,F); chk('reabrir',r['ok'] and r['data'] is True and api('getResumen',tok,F)['data']['estado']=='REABIERTA',r)
 r=api('guardarConteoEfectivo',tok,F,{'filas':[fila],'cajaChica':0}); chk('reabierto permite contar de nuevo',r['ok'],r)

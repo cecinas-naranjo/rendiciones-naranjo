@@ -268,18 +268,27 @@ function getInspeccion($token, $fecha = null, $vendedor = '') {
     return ['fecha' => $fecha, 'vendedores' => $out, 'generado' => date('d-m-Y H:i')];
 }
 
-/* ---- cierre y reapertura (sin Excel: el archivo de Drive se arma en otra etapa) ---- */
+/* ---- cierre y reapertura; el archivo Excel se guarda en el hosting (lib/archivo.php) ---- */
 function cerrarRendicion($token, $fecha, $forzar = false) {
     $u = auth($token, ['RENDICION', 'SUPERVISOR']);
-    return con_candado(function () use ($u, $fecha, $forzar) {
+    $res = con_candado(function () use ($u, $fecha, $forzar) {
         $r = resumen($fecha);
         if ($r['estado'] === 'CERRADA') falla('Esta rendición ya está cerrada.');
         if ($r['alertas'] && !$forzar) return ['ok' => false, 'alertas' => $r['alertas']];
         $reg = consultar('RENDICIONES', ['fecha' => $fecha])[0] ?? null;
         $obj = ['fecha' => $fecha, 'estado' => 'CERRADA', 'cerrado_por' => $u['usuario'], 'cerrado' => ahora(), 'archivo_url' => $reg['archivo_url'] ?? '', 'resumen_json' => json_encode($r['totales'])];
         if ($reg) actualizar('RENDICIONES', $reg['_row'], $obj); else agregar('RENDICIONES', [$obj]);
-        return ['ok' => true, 'url' => $obj['archivo_url']];
+        return ['ok' => true, 'url' => ''];
     });
+    if (!empty($res['ok'])) {   // el Excel se arma fuera del candado (puede tardar un poco)
+        try {
+            generar_archivo($fecha, resumen($fecha), false);
+            $reg = consultar('RENDICIONES', ['fecha' => $fecha])[0] ?? null;
+            if ($reg) cambiar('RENDICIONES', $reg['_row'], ['archivo_url' => 'archivo']);
+            $res['url'] = url_archivo($fecha, 'D');
+        } catch (Throwable $e) { error_log('Excel de rendición ' . $fecha . ': ' . $e->getMessage()); $res['aviso'] = 'La rendición quedó cerrada, pero no se pudo armar el archivo Excel.'; }
+    }
+    return $res;
 }
 function reabrirRendicion($token, $fecha) {
     $u = auth($token, ['ADMIN', 'SUPERVISOR', 'RENDICION']);
@@ -293,11 +302,17 @@ function reabrirRendicion($token, $fecha) {
 function archivoRendicion($token, $fecha) {
     auth($token, ['RENDICION', 'SUPERVISOR', 'GERENCIA', 'ADMIN']);
     $reg = consultar('RENDICIONES', ['fecha' => $fecha])[0] ?? null;
-    return ['url' => $reg['archivo_url'] ?? '', 'cerrada' => $reg && $reg['estado'] === 'CERRADA'];
+    $cerrada = $reg && $reg['estado'] === 'CERRADA';
+    if ($cerrada && is_file(ruta_rendicion($fecha, false))) return ['url' => url_archivo($fecha, 'D'), 'cerrada' => true];
+    if (is_file(ruta_rendicion($fecha, true))) return ['url' => url_archivo($fecha, 'B'), 'cerrada' => $cerrada];
+    return ['url' => '', 'cerrada' => $cerrada];
 }
 function vistaPreviaRendicion($token, $fecha) {
     auth($token, ['RENDICION', 'SUPERVISOR']);
-    falla('El archivo Excel de la rendición todavía no está disponible en el servidor nuevo.');
+    $reg = consultar('RENDICIONES', ['fecha' => $fecha])[0] ?? null;
+    if ($reg && $reg['estado'] === 'CERRADA' && is_file(ruta_rendicion($fecha, false))) return ['url' => url_archivo($fecha, 'D'), 'cerrada' => true];
+    generar_archivo($fecha, resumen($fecha), true);
+    return ['url' => url_archivo($fecha, 'B'), 'cerrada' => false];
 }
 
 /* ---- conteo de efectivo ---- */

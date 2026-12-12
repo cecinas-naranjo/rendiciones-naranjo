@@ -17,7 +17,9 @@ require __DIR__ . '/lib/detalle.php';
 require __DIR__ . '/lib/adelantos.php';
 require __DIR__ . '/lib/movs.php';
 require __DIR__ . '/lib/despacho.php';
+require __DIR__ . '/lib/xlsx.php';
 require __DIR__ . '/lib/resumen.php';
+require __DIR__ . '/lib/archivo.php';
 
 // Permite que la app (GitHub Pages) llame a este servidor desde otro dominio.
 $origen = $_SERVER['HTTP_ORIGIN'] ?? '';

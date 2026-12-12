@@ -5,6 +5,6 @@ deployment:
     # y NO publica importar.php ni cargar.html (eran solo para la migración).
     - export DEST=$HOME/public_html/naranjo.lst.cl
     - /bin/mkdir -p $DEST/lib
-    - /bin/cp servidor-php/api.php $DEST/
+    - /bin/cp servidor-php/api.php servidor-php/descargar.php $DEST/
     - /bin/cp servidor-php/config_negocio.json $DEST/
     - /bin/cp servidor-php/lib/*.php $DEST/lib/
