@@ -3536,7 +3536,7 @@ async function vResumen(m) {
       : r.porVendedor.length ? '<div class="alert ok">Todo cuadra. Puedes cerrar la rendición.</div>' : ''}
     <div class="row" style="margin-top:18px;justify-content:flex-end">
       ${cerrada ? (['ADMIN', 'SUPERVISOR', 'RENDICION'].includes(S.sess.rol) ? '<button class="btn ghost" id="re">Reabrir rendición</button>' : '')
-        : '<button class="btn ghost" id="pv">Actualizar borrador</button><button class="btn cu" id="cl">Cerrar y generar archivo de rendición</button>'}</div>
+        : '<button class="btn cu" id="cl">Cerrar y generar archivo de rendición</button>'}</div>
     `);
   // v181: «Documentos sin vendedor» cuyo terminal ya tiene dueño (p. ej. se editó a mano en la planilla): se asignan solos y se recarga
   if (r.sinAsignar.length && !S.reasig) { S.reasig = true; api('reasignarSinVendedor', S.sess.token).then(x => { if (x && x.asignados) { olvidarCache(false); toast('Se asignaron ' + x.asignados + ' documentos a su vendedor'); ir('resumen', true); } }).catch(() => {}).finally(() => setTimeout(() => { S.reasig = false; }, 60000)); }
@@ -3572,8 +3572,8 @@ async function vResumen(m) {
       <span class="grow">${txt}</span><a class="btn cu" href="${esc(url)}" target="_blank" rel="noopener">${txt.indexOf('borrador') >= 0 ? 'Ver borrador' : 'Abrir archivo'}</a></div>`;
     if (!quieto) $('#lnk').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
   // v180: si la planilla del día ya existe, botón para abrirla sin regenerar
-  api('archivoRendicion', S.sess.token, S.fecha).then(a => { if (a && a.url && document.body.contains(m) && !$('#lnk a', m))
-    enlace(a.url, a.cerrada ? 'La rendición de este día ya está cerrada.' : 'Ya hay un borrador de este día.', true); }).catch(() => {});
+  api('archivoRendicion', S.sess.token, S.fecha).then(a => { if (a && a.url && a.cerrada && document.body.contains(m) && !$('#lnk a', m))
+    enlace(a.url, 'La rendición de este día ya está cerrada.', true); }).catch(() => {});
   const pv = $('#pv'); if (pv) pv.onclick = async () => {
     pv.disabled = true;
     try { const r2 = await api('vistaPreviaRendicion', S.sess.token, S.fecha);

@@ -1432,3 +1432,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 - Descarga con enlace firmado de 24 h (`descargar.php?f&t&e&s`, HMAC con `clave_firma` de config.php o derivada); no hay token en la URL. Las APIs `vistaPreviaRendicion`/`archivoRendicion`/`cerrarRendicion` siguen devolviendo `url` y `cerrada`, así app.js no cambió. `.cpanel.yml` copia también descargar.php.
 - Fotos de respaldo (`subirAdjunto`) e informes de Mi DTE ordenados (`guardarInformeOrdenado`) irán en la misma carpeta (pendiente). Los «Ver» de adjuntos antiguos siguen apuntando a Drive.
 - Prueba: `herramientas/probar_archivo.py` (abre el xlsx con openpyxl, recalcula con LibreOffice, sin errores de fórmula y efectivo a entregar y venta iguales al servidor). Solo SQLite; no probado en MySQL ni en el hosting real.
+
+## v360 — Sin borrador descargable en Rendición (solo frontend: app.js, sw.js)
+- Pedido del dueño: no descargar un Excel nuevo cada vez. Se quitó «Actualizar borrador» y el enlace «Ver borrador»; el adelanto es el propio Resumen (tarjetas y ficha de cada vendedor, impresión de inspección). El Excel se descarga solo al cerrar el día («Abrir archivo»). El servidor (`vistaPreviaRendicion`) sigue existiendo sin uso.
