@@ -29,7 +29,6 @@ require __DIR__ . '/lib/helados.php';
 require __DIR__ . '/lib/adjuntos.php';
 require __DIR__ . '/lib/reporte.php';
 require __DIR__ . '/lib/kpis.php';
-require __DIR__ . '/lib/limpieza.php';
 
 // Permite que la app (GitHub Pages) llame a este servidor desde otro dominio.
 $origen = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -65,7 +64,7 @@ $API = [
     'getPozoMonedas' => 'getPozoMonedas', 'guardarDepositoMonedas' => 'guardarDepositoMonedas', 'borrarDepositoMonedas' => 'borrarDepositoMonedas',
     'solicitarAnulacion' => 'solicitarAnulacion', 'listarAnulaciones' => 'listarAnulaciones', 'anulacionesPendientes' => 'anulacionesPendientes', 'resolverAnulacion' => 'resolverAnulacion', 'borrarAnulacion' => 'borrarAnulacion',
     'historial' => 'historial', 'getCanal' => 'getCanal', 'cargarSuperCreditos' => 'cargarSuperCreditos', 'getSuperCreditos' => 'getSuperCreditos',
-    'getHelados' => 'getHelados', 'guardarHelados' => 'guardarHelados', 'borrarHelados' => 'borrarHelados', 'datosNubox' => 'datosNubox', 'reporteVenta' => 'reporteVenta', 'getKpis' => 'getKpis', 'limpiarParaEmpezar' => 'limpiarParaEmpezar',
+    'getHelados' => 'getHelados', 'guardarHelados' => 'guardarHelados', 'borrarHelados' => 'borrarHelados', 'datosNubox' => 'datosNubox', 'reporteVenta' => 'reporteVenta', 'getKpis' => 'getKpis',
     'subirAdjunto' => 'subirAdjunto', 'borrarAdjunto' => 'borrarAdjunto',
     'guardarConfigInventario' => 'guardarConfigInventario', 'aplicarNominaInventario' => 'aplicarNominaInventario',
 ];

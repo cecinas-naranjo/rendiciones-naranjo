@@ -18,5 +18,4 @@ python3 herramientas/probar_bloque9d.py | grep -v "^OK"
 python3 herramientas/probar_bloque9e.py | grep -v "^OK"
 python3 herramientas/probar_bloque9f.py | grep -v "^OK"
 [ -f herramientas/probar_archivo.py ] && python3 herramientas/probar_archivo.py | grep -v "^OK"
-python3 herramientas/probar_limpieza.py | grep -v "^OK"
 pkill -f "php -S 127.0.0.1:8099"; rm -f config.php
