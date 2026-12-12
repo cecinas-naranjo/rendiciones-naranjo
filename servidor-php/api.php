@@ -16,6 +16,7 @@ require __DIR__ . '/lib/importar.php';
 require __DIR__ . '/lib/detalle.php';
 require __DIR__ . '/lib/adelantos.php';
 require __DIR__ . '/lib/movs.php';
+require __DIR__ . '/lib/despacho.php';
 
 // Permite que la app (GitHub Pages) llame a este servidor desde otro dominio.
 $origen = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -39,11 +40,13 @@ $API = [
     'listarMov' => 'listarMov', 'guardarMov' => 'guardarMov', 'editarCobranza' => 'editarCobranza', 'borrarMov' => 'borrarMov', 'guardarCobro' => 'guardarCobro',
     'listarClientes' => 'listarClientes', 'porCobrar' => 'porCobrar', 'getSaldosClientes' => 'getSaldosClientes',
     'efectivoParaDepositar' => 'efectivoParaDepositar', 'guardarDeposito' => 'guardarDeposito', 'borrarDeposito' => 'borrarDeposito',
+    'getDespacho' => 'getDespacho', 'saveDespacho' => 'saveDespacho', 'getSugerido' => 'getSugerido', 'listarDevoluciones' => 'listarDevoluciones',
+    'guardarDevolucion' => 'guardarDevolucion', 'asignarDevolucionCliente' => 'asignarDevolucionCliente', 'completarDevolucion' => 'completarDevolucion', 'borrarDevolucion' => 'borrarDevolucion',
 ];
 $LECTURAS = ['ping' => 1, 'catalogo' => 1, 'listarUsuariosAdmin' => 1, 'vendedoresReemplazo' => 1, 'listarTerminales' => 1, 'misDocumentos' => 1, 'listarAdelantos' => 1,
-    'listarMov' => 1, 'listarClientes' => 1, 'porCobrar' => 1, 'getSaldosClientes' => 1, 'efectivoParaDepositar' => 1];
+    'listarMov' => 1, 'listarClientes' => 1, 'porCobrar' => 1, 'getSaldosClientes' => 1, 'efectivoParaDepositar' => 1, 'getDespacho' => 1, 'getSugerido' => 1, 'listarDevoluciones' => 1];
 // Guardados que agregan filas: si la app los reenvía (se cortó internet), se reconocen por su `op` y no se duplican.
-$NO_REPETIR = ['guardarMov' => 1, 'guardarCobro' => 1, 'guardarDeposito' => 1];
+$NO_REPETIR = ['guardarMov' => 1, 'guardarCobro' => 1, 'guardarDeposito' => 1, 'guardarDevolucion' => 1];
 
 function batch($llamadas = []) {
     global $API, $LECTURAS; $out = [];
