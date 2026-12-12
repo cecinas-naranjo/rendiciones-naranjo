@@ -1,0 +1,73 @@
+# Prueba del bloque 5 (resumen, inspección, conteo de efectivo, avance, cierre/reapertura). Corre después de probar_bloque4.py.
+import json, sqlite3, urllib.request
+B='http://127.0.0.1:8099/'
+def post(url,obj):
+    r=urllib.request.Request(B+url,data=json.dumps(obj).encode(),headers={'Content-Type':'text/plain'})
+    try: return json.loads(urllib.request.urlopen(r).read())
+    except urllib.error.HTTPError as e: return {'http':e.code,'body':e.read().decode()[:300]}
+def api(fn,*a): return post('api.php',{'fn':fn,'args':list(a)})
+ok=True
+def chk(n,c,x=''):
+    global ok; print('OK   ' if c else 'FALLA',n,'' if c else x); ok&=bool(c)
+import sys
+tok=api('login','ADMIN','Clave2026')['data']['token']; tiv=api('login','IVAN','1234')['data']['token']
+db=sqlite3.connect('/tmp/prueba/naranjo.sqlite')
+dias=[r[0] for r in db.execute("SELECT fecha FROM DOCUMENTOS GROUP BY fecha ORDER BY COUNT(*) DESC LIMIT 3")]
+F='2026-12-12'
+tbo=api('login','BODEGA1','bodega')['data']['token']
+r=api('getResumen',tiv,F); chk('vendedor no ve el Resumen',not r['ok'])
+r=api('getResumen',tok,F); chk('getResumen responde',r['ok'],r); R=r['data']
+iv=[v for v in R['porVendedor'] if v['vendedor']=='IVAN'][0]
+chk('hay vendedores y alertas',len(R['porVendedor'])>=2 and isinstance(R['alertas'],list))
+chk('venta = docs - NC - devoluciones',iv['venta']==iv['ventaDocs']-iv['nc']-iv['devoluciones'] and iv['nc']==30000,iv)
+chk('contado = venta - crédito - descuentos',iv['contado']==iv['venta']-iv['credito']-iv['descuentos'],iv)
+chk('a entregar = efectivo + cobranza ef - dev - gastos - depósitos',iv['efectivoEntregar']==iv['EFECTIVO']+iv['cobranzaEfectivo']-iv['devoluciones']-iv['gastos']-iv['depositos'] and iv['debeEntregar']==iv['efectivoEntregar']+iv['gastos'],iv)
+chk('totales suman los vendedores',R['totales']['venta']==sum(v['venta'] for v in R['porVendedor']) and R['totales']['efectivo']==sum(v['efectivoEntregar'] for v in R['porVendedor']))
+# kilos: salida 10, retorno 2, facturado 3,5 - 1 anulado = 2,5 (de bloque 4) → diferencia 5,5 y alerta
+api('saveDespacho',tbo,F,'IVAN',[{'codigo':'1','salida':'10','retorno':'2'}])
+R=api('getResumen',tok,F)['data']; iv=[v for v in R['porVendedor'] if v['vendedor']=='IVAN'][0]; k=iv['kilos']
+chk('kilos: salida 10, retorno 2, facturado 2,5, diferencia 5,5',k['salida']==10 and k['retorno']==2 and k['facturado']==2.5 and k['diferencia']==5.5 and k['alerta'] is True,k)
+chk('kilos en plata al precio de Mi DTE (3000/kg)',k['diferenciaPesos']==16500 and k['detalle'][0]['precio']==3000,k)
+chk('alerta de kilos con coma',any('5,50 kg' in a and 'salieron y no volvieron' in a for a in R['alertas']),R['alertas'])
+# inspección
+r=api('getInspeccion',tok,F,'IVAN'); chk('inspección de un vendedor',r['ok'] and len(r['data']['vendedores'])==1,r)
+I=r['data']['vendedores'][0]; t=I['totales']
+chk('inspección = resumen (venta, crédito, a entregar, cobranza)',t['venta']==iv['venta'] and t['credito']==iv['credito'] and t['entregar']==iv['efectivoEntregar'] and t['debeEntregar']==iv['debeEntregar'] and t['efCob']==iv['cobranzaEfectivo'],(t,iv))
+chk('inspección: contado, gastos y depósitos',t['contado']==iv['contado'] and t['gastos']==iv['gastos'] and t['depositos']==iv['depositos'])
+tr=sum(x['monto'] for b in I['transf'].values() for x in b)+sum(c['monto'] for c in I['cobranza'] if c['forma']=='TRANSFERENCIA')*0
+chk('inspección trae folios, cobranza y kilos',len(I['folios'])==I['documentos'] and len(I['cobranza'])>=1 and I['kilos']['salida']==10,I['documentos'])
+todos=api('getInspeccion',tok,F,'')['data']['vendedores']; chk('inspección de todos incluye a IVAN y JAVIER',{'IVAN','JAVIER'}<=set(x['usuario'] for x in todos),[x['usuario'] for x in todos])
+# conteo de efectivo
+esp=iv['efectivoEntregar']
+r=api('getConteoEfectivo',tok,F); chk('getConteoEfectivo lista a IVAN con lo esperado',r['ok'] and [x for x in r['data']['vendedores'] if x['usuario']=='IVAN'][0]['esperado']==esp,r)
+r=api('guardarConteoEfectivo',tiv,F,{'filas':[]}); chk('vendedor no cuenta efectivo',not r['ok'])
+fila={'vendedor':'IVAN','b20000':20,'b10000':2,'b5000':1,'b2000':0,'b1000':3,'m500':4,'m100':5,'m50':0,'m10':0}
+total=20*20000+2*10000+5000+3000+4*500+5*100
+r=api('guardarConteoEfectivo',tok,F,{'filas':[fila],'cajaChica':0,'obs':'prueba'}); chk('guardar conteo',r['ok'] and r['data'] is True,r)
+r=api('guardarConteoEfectivo',tok,F,{'filas':[fila],'cajaChica':0,'obs':'prueba'}); n=db.execute("SELECT COUNT(*) FROM CONTEO_EFECTIVO WHERE fecha=?",(F,)).fetchone()[0]
+chk('guardar dos veces no duplica filas (IVAN + GENERAL)',n==2,n)
+c=[x for x in api('getConteoEfectivo',tok,F)['data']['vendedores'] if x['usuario']=='IVAN'][0]
+chk('conteo guardado vuelve igual (billetes y monedas)',c['guardado'] and c['b20000']==20 and c['b1000']==3 and c['m500']==4 and c['monedas']==2500,c)
+R=api('getResumen',tok,F)['data']; iv=[v for v in R['porVendedor'] if v['vendedor']=='IVAN'][0]
+chk('resumen usa lo contado: contado y diferencia',iv['efectivoContado']==total and iv['efectivoDif']==total-esp,iv)
+chk('alerta FALTA/SOBRA de efectivo',any(a.startswith('IVAN: efectivo ') for a in R['alertas']) and not any('IVAN: falta contar' in a for a in R['alertas']),R['alertas'])
+ins=api('getInspeccion',tok,F,'IVAN')['data']['vendedores'][0]; chk('inspección trae efectivo contado',ins['totales']['efContado']==total)
+# avance
+r=api('getAvance',tok,F); av={v['usuario']:v for v in r['data']['vendedores']}
+chk('avance: folios y cobranza de IVAN',r['ok'] and av['IVAN']['documentos']>=1 and av['IVAN']['cobranza']>=1 and av['IVAN']['detallados']+av['IVAN']['pendientes']==av['IVAN']['documentos'],av.get('IVAN'))
+chk('avance no incluye supermercados ni bodega',not any(u in av for u in ('SUPERMERCADOS','SALA','CONSUMO')),list(av))
+# cierre
+r=api('cerrarRendicion',tiv,F,False); chk('vendedor no cierra',not r['ok'])
+r=api('cerrarRendicion',tok,F,False); chk('con alertas y sin forzar no cierra: devuelve las alertas',r['ok'] and r['data']['ok'] is False and len(r['data']['alertas'])>0,r)
+r=api('cerrarRendicion',tok,F,True); chk('forzado cierra el día',r['ok'] and r['data']['ok'] is True,r)
+chk('estado CERRADA en resumen y en el registro',api('getResumen',tok,F)['data']['estado']=='CERRADA' and db.execute("SELECT estado,cerrado_por FROM RENDICIONES WHERE fecha=?",(F,)).fetchone()[0]=='CERRADA')
+r=api('cerrarRendicion',tok,F,True); chk('no se cierra dos veces',not r['ok'] and 'ya está cerrada' in r['error'],r)
+r=api('guardarConteoEfectivo',tok,F,{'filas':[]}); chk('día cerrado bloquea el conteo',not r['ok'] and 'cerrada' in r['error'],r)
+r=api('archivoRendicion',tok,F); chk('archivoRendicion informa que está cerrada',r['ok'] and r['data']['cerrada'] is True,r)
+r=api('vistaPreviaRendicion',tok,F); chk('borrador Excel: mensaje claro (aún no portado)',not r['ok'] and 'Excel' in r['error'],r)
+r=api('reabrirRendicion',tiv,F); chk('vendedor no reabre',not r['ok'])
+r=api('reabrirRendicion',tok,F); chk('reabrir',r['ok'] and r['data'] is True and api('getResumen',tok,F)['data']['estado']=='REABIERTA',r)
+r=api('guardarConteoEfectivo',tok,F,{'filas':[fila],'cajaChica':0}); chk('reabierto permite contar de nuevo',r['ok'],r)
+# batch: lo que pide la pantalla Resumen en una sola llamada
+r=api('batch',[['getResumen',[tok,F]],['getAvance',[tok,F]]]); chk('batch del Resumen',r['ok'] and r['data'][0]['ok'] and r['data'][1]['ok'],r)
+print('TODO OK' if ok else 'HAY FALLAS'); sys.exit(0 if ok else 1)
