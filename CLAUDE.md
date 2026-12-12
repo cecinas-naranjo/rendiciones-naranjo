@@ -1458,3 +1458,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v366 — Migración a PHP, etapa 3, bloque 9b: historial, supermercados/distribuidores y cobranza de supermercados (carpeta `servidor-php/`; la app no cambia)
 - Portado (`lib/canales.php`): `historial` (el enlace del Excel de cada día cerrado sale de `descargar.php`), `getCanal` (= `canal_`), `cargarSuperCreditos`, `getSuperCreditos`. Prueba `probar_bloque9b.py`. Solo SQLite. Sin caché (`getCanal` recalcula `saldos_clientes()`).
+
+## v367 — Migración a PHP, etapa 3, bloque 9c: helados y Nubox (carpeta `servidor-php/`; la app no cambia)
+- Portado (`lib/helados.php`): `getHelados`, `guardarHelados`, `borrarHelados` (el catálogo de 27 productos va dentro del archivo, `HELADOS_ITEMS`; el stock inicial e histórico viene de los datos migrados) y `datosNubox`. Prueba `probar_bloque9c.py`. Solo SQLite.
+- Pendiente de etapa 3: `getKpis`, `subirAdjunto`/`borrarAdjunto` (fotos), `guardarInformeOrdenado`, `informeVentaDiario` y planillas de Drive (no se portarán salvo que se pidan), `listarPrecios`/`guardarPrecios` (sin uso).
