@@ -40,6 +40,8 @@ function rep_datos(string $desde, string $hasta, array $L): array {
         foreach (consultar('PAGOS', ['fecha' => $f]) as $x) { $i = $L['usr'][$x['vendedor']] ?? null; if ($i === null || !in_array($x['forma'], ['CREDITO', 'CHEQUE'], true)) continue; $dia($f); $por[$f]['credito'][$i] += num($x['monto']) / 1.19; }
         foreach (consultar('COBRANZA', ['fecha' => $f]) as $x) { $i = $L['usr'][$x['vendedor']] ?? null; if ($i === null) continue; $dia($f); $por[$f]['cobranza'][$i] += num($x['monto']); }
     }
+    // Supermercados y distribuidores: todo lo facturado es crédito (igual que en Saldos)
+    foreach ($por as $f => $x) foreach ([$n - 2, $n - 1] as $i) $por[$f]['credito'][$i] = $x['venta'][$i];
     foreach ($por as $f => $x) { $por[$f]['rutF'] = array_map('count', $x['rutF']); $por[$f]['rutB'] = array_map('count', $x['rutB']); }
     $rd = function ($v) use (&$rd) { return is_array($v) ? array_map($rd, $v) : (is_float($v) ? round($v, 2) : $v); };
     return ['por' => $rd($por), 'nc' => $rd($nc)];
