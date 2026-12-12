@@ -1435,3 +1435,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v360 — Sin borrador descargable en Rendición (solo frontend: app.js, sw.js)
 - Pedido del dueño: no descargar un Excel nuevo cada vez. Se quitó «Actualizar borrador» y el enlace «Ver borrador»; el adelanto es el propio Resumen (tarjetas y ficha de cada vendedor, impresión de inspección). El Excel se descarga solo al cerrar el día («Abrir archivo»). El servidor (`vistaPreviaRendicion`) sigue existiendo sin uso.
+
+## v361 — El Excel de la rendición trae las fórmulas ya calculadas (servidor PHP: lib/xlsx.php)
+- Pedido tras ver el archivo en Vista protegida de Excel (cifras vacías: no calcula fórmulas). `XlsxLibro` evalúa cada fórmula (SUM, ROUND, IF, HYPERLINK, + − × ÷, comparaciones, referencias y rangos de la misma hoja) y guarda el resultado junto a la fórmula (`<f>` + `<v>`); si una fórmula no se puede evaluar queda solo la fórmula. `fullCalcOnLoad` se mantiene. Probado: 121 fórmulas del archivo de prueba, todas con valor (las 2 «vacías» son `IF(...,"")` legítimos) y la suite SQLite completa en verde. Requiere desplegar en cPanel.

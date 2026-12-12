@@ -53,7 +53,65 @@ class XlsxLibro {
         }
         return $x . '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
     }
-    private function sheetXml(array $h, int $maxFila): string {
+
+    /* ---- Resultado guardado de cada fórmula (para vista protegida, correo y celular) ---- */
+    private array $memo = [];
+    private function celdaVal(array &$h, int $hi, string $col, int $fila) {
+        $k = $hi . '|' . $col . $fila; if (array_key_exists($k, $this->memo)) return $this->memo[$k];
+        $this->memo[$k] = 0; // corta ciclos
+        $ci = 0; foreach (str_split($col) as $ch) $ci = $ci * 26 + (ord($ch) - 64);
+        $v = $h['celdas'][$fila][$ci][0] ?? '';
+        if (is_string($v) && $v !== '' && $v[0] === '=') $v = $this->evalF($h, $hi, substr($v, 1));
+        return $this->memo[$k] = $v;
+    }
+    private function evalF(array &$h, int $hi, string $f) {
+        $t = []; $n = strlen($f);
+        for ($i = 0; $i < $n;) {
+            $c = $f[$i];
+            if (ctype_space($c)) { $i++; continue; }
+            if ($c === '"') { $j = $i + 1; $s = ''; while ($j < $n) { if ($f[$j] === '"') { if (($f[$j + 1] ?? '') === '"') { $s .= '"'; $j += 2; continue; } break; } $s .= $f[$j++]; } $t[] = ['s', $s]; $i = $j + 1; continue; }
+            if (preg_match('/\G[0-9]+(\.[0-9]+)?/', $f, $m, 0, $i)) { $t[] = ['n', (float)$m[0]]; $i += strlen($m[0]); continue; }
+            if (preg_match('/\G([A-Z]+)([0-9]+):([A-Z]+)([0-9]+)/', $f, $m, 0, $i)) { $t[] = ['r', $m[1], (int)$m[2], $m[3], (int)$m[4]]; $i += strlen($m[0]); continue; }
+            if (preg_match('/\G([A-Z]+)([0-9]+)(?![A-Za-z(])/', $f, $m, 0, $i)) { $t[] = ['c', $m[1], (int)$m[2]]; $i += strlen($m[0]); continue; }
+            if (preg_match('/\G[A-Z]+(?=\()/', $f, $m, 0, $i)) { $t[] = ['f', $m[0]]; $i += strlen($m[0]); continue; }
+            if (preg_match('/\G(<>|<=|>=|[-+*\/(),=<>])/', $f, $m, 0, $i)) { $t[] = ['o', $m[0]]; $i += strlen($m[0]); continue; }
+            throw new Exception('fórmula no soportada');
+        }
+        $p = 0; $num = fn($v) => is_numeric($v) ? (float)$v : 0.0;
+        $cmp = null; $expr = null; $suma = null; $term = null; $un = null; $atom = null;
+        $atom = function () use (&$t, &$p, &$cmp, &$h, $hi, $num) {
+            $k = $t[$p] ?? null; if (!$k) throw new Exception('fin');
+            $p++;
+            if ($k[0] === 'n' || $k[0] === 's') return $k[1];
+            if ($k[0] === 'c') return $this->celdaVal($h, $hi, $k[1], $k[2]);
+            if ($k[0] === 'r') { $o = []; $c0 = 0; foreach (str_split($k[1]) as $ch) $c0 = $c0 * 26 + ord($ch) - 64; $c1 = 0; foreach (str_split($k[3]) as $ch) $c1 = $c1 * 26 + ord($ch) - 64;
+                for ($r = $k[2]; $r <= $k[4]; $r++) for ($c = $c0; $c <= $c1; $c++) $o[] = $this->celdaVal($h, $hi, xl_col($c), $r); return $o; }
+            if ($k[0] === 'o' && $k[1] === '(') { $v = $cmp(); $p++; return $v; }
+            if ($k[0] === 'f') {
+                $p++; $args = [];
+                if (($t[$p] ?? [])[1] === ')') $p++; else { while (true) { $args[] = $cmp(); $x = $t[$p++]; if ($x[1] === ')') break; } }
+                switch ($k[1]) {
+                    case 'SUM': $s = 0.0; foreach ($args as $a) foreach ((array)$a as $v) if (is_numeric($v)) $s += $v; return $s;
+                    case 'ROUND': $d = (int)$num($args[1] ?? 0); $v = $num($args[0]); return round($v, $d);
+                    case 'IF': return $args[0] ? ($args[1] ?? true) : ($args[2] ?? false);
+                    case 'HYPERLINK': return (string)($args[1] ?? $args[0]);
+                }
+                throw new Exception('función no soportada');
+            }
+            throw new Exception('sintaxis');
+        };
+        $un = function () use (&$t, &$p, &$atom, &$un, $num) { $k = $t[$p] ?? null; if ($k && $k[0] === 'o' && $k[1] === '-') { $p++; return -$num($un()); } if ($k && $k[0] === 'o' && $k[1] === '+') { $p++; return $num($un()); } return $atom(); };
+        $term = function () use (&$t, &$p, &$un, $num) { $a = $un(); while (($k = $t[$p] ?? null) && $k[0] === 'o' && ($k[1] === '*' || $k[1] === '/')) { $p++; $b = $un(); $a = $k[1] === '*' ? $num($a) * $num($b) : ($num($b) == 0 ? 0 : $num($a) / $num($b)); } return $a; };
+        $suma = function () use (&$t, &$p, &$term, $num) { $a = $term(); while (($k = $t[$p] ?? null) && $k[0] === 'o' && ($k[1] === '+' || $k[1] === '-')) { $p++; $b = $term(); $a = $k[1] === '+' ? $num($a) + $num($b) : $num($a) - $num($b); } return $a; };
+        $cmp = function () use (&$t, &$p, &$suma, $num) { $a = $suma(); $k = $t[$p] ?? null;
+            if ($k && $k[0] === 'o' && in_array($k[1], ['=', '<>', '<', '>', '<=', '>='], true)) { $p++; $b = $suma();
+                if (is_string($a) || is_string($b)) { $x = (string)$a; $y = (string)$b; } else { $x = $num($a); $y = $num($b); }
+                return match ($k[1]) { '=' => $x == $y, '<>' => $x != $y, '<' => $x < $y, '>' => $x > $y, '<=' => $x <= $y, default => $x >= $y }; }
+            return $a; };
+        $r = $cmp(); if ($p < count($t)) throw new Exception('sobra');
+        return $r;
+    }
+    private function sheetXml(array $h, int $maxFila, int $hi = 0): string {
         $x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>';
         if ($h['anchos']) { $x .= '<cols>'; foreach ($h['anchos'] as $i => $w) $x .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . round($w / 7, 2) . '" customWidth="1"/>'; $x .= '</cols>'; }
         $x .= '<sheetData>';
@@ -64,7 +122,13 @@ class XlsxLibro {
                 $ref = xl_col($c) . $r; $st = $s ? ' s="' . $s . '"' : '';
                 if ($v === '' || $v === null) $x .= '<c r="' . $ref . '"' . $st . '/>';
                 elseif (is_int($v) || is_float($v)) $x .= '<c r="' . $ref . '"' . $st . '><v>' . (is_float($v) ? rtrim(rtrim(sprintf('%.6F', $v), '0'), '.') : $v) . '</v></c>';
-                elseif ($v[0] === '=') $x .= '<c r="' . $ref . '"' . $st . '><f>' . xl_esc(substr($v, 1)) . '</f></c>';
+                elseif ($v[0] === '=') {
+                    try { $rv = $this->evalF($h, $hi, substr($v, 1)); } catch (Throwable $e) { $rv = null; }
+                    if (is_bool($rv)) $rv = $rv ? 1 : 0;
+                    if ($rv === null) $x .= '<c r="' . $rvef . '"' . $st . '><f>' . xl_esc(substr($v, 1)) . '</f></c>';
+                    elseif (is_string($rv)) $x .= '<c r="' . $rvef . '"' . $st . ' t="str"><f>' . xl_esc(substr($v, 1)) . '</f><v>' . xl_esc($rv) . '</v></c>';
+                    else $x .= '<c r="' . $rvef . '"' . $st . '><f>' . xl_esc(substr($v, 1)) . '</f><v>' . rtrim(rtrim(sprintf('%.6F', $rv), '0'), '.') . '</v></c>';
+                }
                 else $x .= '<c r="' . $ref . '"' . $st . ' t="inlineStr"><is><t xml:space="preserve">' . xl_esc($v) . '</t></is></c>';
             }
             $x .= '</row>';
@@ -91,7 +155,7 @@ class XlsxLibro {
         $z->addFromString('xl/workbook.xml', $wb . '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>');
         $z->addFromString('xl/_rels/workbook.xml.rels', $rel);
         $z->addFromString('xl/styles.xml', $this->stylesXml());
-        foreach ($this->hojas as $i => $h) $z->addFromString('xl/worksheets/sheet' . ($i + 1) . '.xml', $this->sheetXml($h, 0));
+        foreach ($this->hojas as $i => $h) $z->addFromString('xl/worksheets/sheet' . ($i + 1) . '.xml', $this->sheetXml($h, 0, $i));
         $z->close();
         if (!@rename($tmp, $ruta)) { @unlink($tmp); throw new Exception('No se pudo guardar el archivo Excel.'); }
     }
