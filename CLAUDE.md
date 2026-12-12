@@ -1455,3 +1455,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v365 — Migración a PHP, etapa 3, bloque 9a: anulaciones de folio (carpeta `servidor-php/`; la app no cambia)
 - Portado (`lib/anulaciones.php`): `solicitarAnulacion` (en `$NO_REPETIR`), `listarAnulaciones`, `anulacionesPendientes`, `resolverAnulacion` (anulación completa deja el folio DETALLADO sin pagos; parcial que ya no cuadra vuelve a PENDIENTE), `borrarAnulacion`. Prueba `probar_bloque9a.py`. Solo SQLite.
+
+## v366 — Migración a PHP, etapa 3, bloque 9b: historial, supermercados/distribuidores y cobranza de supermercados (carpeta `servidor-php/`; la app no cambia)
+- Portado (`lib/canales.php`): `historial` (el enlace del Excel de cada día cerrado sale de `descargar.php`), `getCanal` (= `canal_`), `cargarSuperCreditos`, `getSuperCreditos`. Prueba `probar_bloque9b.py`. Solo SQLite. Sin caché (`getCanal` recalcula `saldos_clientes()`).
