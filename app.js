@@ -3696,37 +3696,83 @@ async function vHistorial(m) {
 }
 
 /* ============ INFORMES (v242): reportes que la app arma sola ============ */
+/* ============ REPORTE DE VENTA mensual (v370): se arma en la app, sin Google Sheets ============ */
+const REP_BLOQUES = [   // [clave, título, fila de los días de la semana, líneas, formato]
+  ['venta', 'Venta Valorizada ( todos los productos)', 1, 7, 'm'], ['ventaAnt', 'Venta Valorizada mes pasado ', 13, 7, 'm'],
+  ['kilos', 'Venta en kilos', 26, 7, 'k'], ['kilosAnt', 'Venta en kilos mes pasado ', 39, 7, 'k'],
+  ['retorno', 'Retorno kilos', 52, 5, 'k'], ['retornoPct', 'Retorno % solo cecinas', 63, 5, 'p'],
+  ['credito', 'CRÉDITO (neto)', 74, 7, 'm'], ['cobranza', 'RECAUDACION / COBRANZA', 88, 7, 'm'],
+  ['folF', 'Folios Facturas', 101, 7, 'n'], ['folB', 'Folios Boletas', 114, 7, 'n'],
+  ['propios', 'PROPIOS', 126, 7, 'm'], ['terceros', 'TERCEROS ', 138, 7, 'm'],
+  ['rutF', 'Rut  Facturas', 153, 7, 'n'], ['rutB', 'Rut Boletas', 166, 7, 'n']];
+const REP_SEM = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
+const REP_FM = { m: '$ #,##0;-$ #,##0;"-"', k: '#,##0.00;-#,##0.00;"-"', n: '#,##0;-#,##0;"-"', p: '0.0%;-0.0%;"-"' };
+function repColL(n) { let t = ''; while (n > 0) { const r = (n - 1) % 26; t = String.fromCharCode(65 + r) + t; n = Math.floor((n - 1) / 26); } return t; }
+function repDias(mes, por) {      // lunes a viernes, y sábado/domingo solo si hubo venta
+  const [a, m] = mes.split('-').map(Number), ult = new Date(a, m, 0).getDate(), out = [];
+  for (let d = 1; d <= ult; d++) { const iso = mes + '-' + String(d).padStart(2, '0'), w = new Date(a, m - 1, d).getDay(); if ((w >= 1 && w <= 5) || (por[iso] && por[iso].venta.some(x => x))) out.push(iso); }
+  return out;
+}
+/** Arma el libro del reporte a partir de `reporteVenta`. Los totales llevan fórmula y valor ya calculado. */
+function libroReporte(r) {
+  const L = r.lineas, D = r.actual, P = r.anterior, dias = repDias(r.mes, D.por), diasAnt = repDias(r.ant, P.por);
+  const ncol = Math.max(dias.length, diasAnt.length, 21), COL_AD = Math.max(30, 4 + ncol + 1), COL_AF = COL_AD + 2, filas = 177, cols = COL_AF;
+  const g = Array.from({ length: filas }, () => Array(cols).fill(null)), fmt = [];
+  const fechaD = iso => { const [y, m, d] = iso.split('-').map(Number); return { t: 'n', v: Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5), z: 'dd/mm/yy' }; };
+  const dow = iso => new Date(iso + 'T12:00:00').getDay();
+  const val = {};       // valor de cada bloque: val[clave][línea][día]
+  REP_BLOQUES.forEach(([k, titulo, fw, nl, f]) => {
+    const esAnt = k === 'ventaAnt' || k === 'kilosAnt', lista = esAnt ? diasAnt : dias, datos = esAnt ? P : D, base = k === 'ventaAnt' ? 'venta' : k === 'kilosAnt' ? 'kilos' : k;
+    const f1 = fw + 3, ftot = f1 + nl; g[fw + 1][2] = titulo;
+    lista.forEach((iso, j) => { g[fw - 1][3 + j] = REP_SEM[dow(iso)]; g[fw][3 + j] = fechaD(iso); g[fw + 1][3 + j] = j + 1; });
+    val[k] = [];
+    for (let i = 0; i < nl; i++) {
+      const fila = f1 + i - 1; g[fila][1] = (L[i] || ['', ''])[0]; g[fila][2] = (L[i] || ['', ''])[1]; val[k][i] = [];
+      lista.forEach((iso, j) => {
+        let v = 0;
+        if (k === 'terceros') v = ((val.venta[i] || [])[j] || 0) - ((val.propios[i] || [])[j] || 0);
+        else if (k !== 'retornoPct') { const x = datos.por[iso]; v = x && x[base] ? (x[base][i] || 0) : 0; }
+        val[k][i][j] = v;
+        g[fila][3 + j] = k === 'terceros' ? { t: 'n', v, f: repColL(4 + j) + (4 + i) + '-' + repColL(4 + j) + (129 + i) } : (k === 'retornoPct' ? null : v);
+      });
+      const ncv = k === 'venta' ? D.nc.venta[i] : (k === 'kilos' || k === 'propios') ? D.nc[k][i] : null, suma = val[k][i].reduce((t, x) => t + x, 0);
+      if (k !== 'retornoPct') g[fila][COL_AD - 1] = { t: 'n', v: suma - (k === 'kilos' || k === 'propios' ? (ncv || 0) : 0), f: 'SUM(D' + (f1 + i) + ':' + repColL(COL_AD - 1) + (f1 + i) + ')' + (k === 'kilos' || k === 'propios' ? '-' + repColL(COL_AF) + (f1 + i) : '') };
+      if (ncv !== null) g[fila][COL_AF - 1] = Math.round(ncv * 100) / 100;
+    }
+    if (k !== 'retornoPct') {
+      for (let j = 0; j < ncol; j++) { const c = repColL(4 + j); g[ftot - 1][3 + j] = { t: 'n', v: val[k].reduce((t, l) => t + (l[j] || 0), 0), f: 'SUM(' + c + f1 + ':' + c + (f1 + nl - 1) + ')' }; }
+      g[ftot - 1][COL_AD - 1] = { t: 'n', v: val[k].reduce((t, l, i) => t + (g[f1 + i - 1][COL_AD - 1] || { v: 0 }).v, 0), f: 'SUM(' + repColL(COL_AD) + f1 + ':' + repColL(COL_AD) + (f1 + nl - 1) + ')' };
+    }
+    g[fw + 1][COL_AD - 1] = 'Acumulado';
+    if (k === 'venta' || k === 'kilos' || k === 'propios') g[fw + 1][COL_AF - 1] = 'NOTA DE CREDITO';
+    fmt.push([f1 - 1, ftot, f]);
+  });
+  g[0][0] = 'Generado por la app el ' + hoyCL() + '.';
+  const ws = XLSX.utils.aoa_to_sheet(g, { cellDates: false });
+  fmt.forEach(([a, b, f]) => { for (let R = a; R <= b; R++) for (let C = 3; C < cols; C++) { const c = ws[XLSX.utils.encode_cell({ r: R, c: C })]; if (c && c.t === 'n' && !c.z) c.z = REP_FM[f]; } });
+  ws['!cols'] = [{ wch: 2 }, { wch: 4 }, { wch: 26 }].concat(Array(cols - 3).fill({ wch: 13 }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'BASE DE INGRESO VENDEDORES');
+  // kilos por producto y día (BASE ACUMULADO POR KILOS)
+  const prod = {}; dias.forEach((iso, j) => { const x = D.por[iso]; if (x) Object.keys(x.prod).forEach(p => { (prod[p] = prod[p] || {})[j] = x.prod[p]; }); });
+  const nombres = Object.keys(prod).sort(), cab = ['PRODUCTO'].concat(dias.map(iso => iso.slice(8) + '-' + iso.slice(5, 7)), ['TOTAL']);
+  const filasK = nombres.map(p => [p].concat(dias.map((_, j) => Math.round((prod[p][j] || 0) * 100) / 100), [Math.round(Object.values(prod[p]).reduce((t, x) => t + x, 0) * 100) / 100]));
+  const wk = XLSX.utils.aoa_to_sheet([cab].concat(filasK)); wk['!cols'] = [{ wch: 38 }].concat(Array(dias.length + 1).fill({ wch: 10 }));
+  XLSX.utils.book_append_sheet(wb, wk, 'KILOS POR PRODUCTO');
+  return wb;
+}
 async function vInformes(m) {
-  const hoy = hoyCL(), puedeBase = ['ADMIN', 'SUPERVISOR'].indexOf(S.sess.rol) >= 0;
-  let pl = {}; try { pl = await api('plantillaInforme', S.sess.token); } catch (e) { pl = {}; }
+  const hoy = hoyCL();
   render(m, `<h2>Informes</h2>
     <div class="card" id="ivd"><b style="font-size:17px">REPORTE DE VENTA</b>
-      ${pl.fijada ? `<p class="muted" style="margin:4px 0 10px">Copia la planilla base «${esc(pl.nombre)}» (mismo formato y hojas) y completa solo el día elegido: venta, kilos, folios, RUT y mix de productos desde Mi DTE. Retorno, crédito y cobranza siguen a mano por ahora.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><input type="hidden" id="ivf" value="${S.fecha}"><div class="in" style="max-width:260px;display:flex;align-items:center;font-weight:700;background:#f7f5f2" title="Es el día que está elegido arriba">${esc(fechaLarga(S.fecha))}</div><input class="in n" id="ivj" type="number" inputmode="numeric" min="1" max="26" placeholder="Día de venta (N.º)" title="Día de venta" style="max-width:220px;min-width:180px"><button class="btn" id="ivb">Generar informe del día</button></div>
-      <p class="muted" style="margin:6px 0 0">Día de venta: el número del día en el informe (el 1.º día con venta del mes es 1). Si lo dejas vacío, la app lo calcula por la fecha.</p>`
-      : `<p class="muted" style="margin:4px 0 10px">No encontré la planilla del mes anterior en el Drive. Compártela (como lector) con la cuenta que publica la app y vuelve a entrar, o pega su enlace abajo. Después la app arma sola cada mes nuevo.${puedeBase ? '' : ' Pídele a la administración que la fije.'}</p>`}
-      <div id="ivr" style="margin-top:10px"></div>
-      ${puedeBase ? `<details class="mas" style="margin-top:12px"${pl.fijada ? '' : ' open'}><summary>Planilla base</summary>
-        <p class="muted" style="margin:6px 0">Pega el enlace de la planilla de Google Sheets (debe estar compartida con la cuenta que publica la app).${pl.fijada ? ` Actual: <a href="${esc(pl.url)}" target="_blank" rel="noopener">${esc(pl.nombre)}</a>.` : ''}</p>
-        <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" id="ivu" placeholder="https://docs.google.com/spreadsheets/d/…" style="flex:1;min-width:220px"><button class="btn ghost" id="ivg">Guardar</button></div></details>` : ''}</div>
+      <p class="muted" style="margin:4px 0 10px">Venta, kilos, folios, RUT, propios y terceros por día y vendedor, con el mes pasado al lado. Se descarga como Excel.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" type="month" id="ivm" value="${hoy.slice(0, 7)}" max="${hoy.slice(0, 7)}" style="max-width:200px"><button class="btn cu" id="ivb">Descargar Excel</button></div></div>
     <div class="card" id="nbx" style="margin-top:12px"></div>`);
   nuboxCard($('#nbx', m));
-  const g = $('#ivg', m); if (g) g.onclick = async e => {
-    const u = $('#ivu', m).value.trim(); if (!u) return toast('Pega el enlace.');
-    const fin = botonOcupado(e.currentTarget, 'Revisando…');
-    try { const r = await api('fijarPlantillaInforme', S.sess.token, u); toast('Planilla base: ' + r.nombre); fin(); vInformes(m); return; } catch (er) { toast(er.message || 'No se pudo guardar.'); }
-    fin(); };
-  const pintarRep = () => { let u = null; try { u = JSON.parse(localStorage.getItem('rn_rep') || 'null'); } catch (x) {}
-    const z = $('#ivr', m); if (z && u && u.url) z.innerHTML = `<a class="btn" href="${esc(u.url)}" target="_blank" rel="noopener">Abrir reporte del ${esc(String(u.f).split('-').reverse().join('-'))}</a> <span class="muted">día ${u.dia} del mes</span>${u.sf || ''}`; };
-  pintarRep();
-  const bt = $('#ivb', m); if (bt) bt.onclick = async e => {
-    const f = $('#ivf', m).value; if (!f) return toast('Elige el día.');
+  $('#ivb', m).onclick = async e => {
+    const mes = $('#ivm', m).value; if (!mes) return toast('Elige el mes.');
     const fin = botonOcupado(e.currentTarget, 'Armando el reporte…');
-    try { const r = await api('informeVentaDiario', S.sess.token, f.slice(0, 7), f, ($('#ivj', m).value || '').trim());
-      const sf = (r.sinFila || []).length ? `<div class="muted" style="margin-top:8px"><b>Productos sin fila en la planilla</b> (no se sumaron al mix): ${r.sinFila.map(x => esc(x.producto) + ' ' + x.kilos + ' kg').join(' · ')}</div>` : '';
-      try { localStorage.setItem('rn_rep', JSON.stringify({ url: r.url, f, dia: r.dia, sf })); } catch (x) {}
-      pintarRep();
-    } catch (er) { toast(er.message || 'No se pudo armar el informe.'); }
+    try { await cargarXLSX(); const r = await api('reporteVenta', S.sess.token, mes); XLSX.writeFile(libroReporte(r), 'REPORTE DE VENTA ' + mes + '.xlsx'); toast('Excel descargado'); }
+    catch (er) { toast(er.message || 'No se pudo armar el reporte.', true); }
     fin();
   };
 }
