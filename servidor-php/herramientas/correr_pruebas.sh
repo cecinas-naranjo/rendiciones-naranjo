@@ -7,5 +7,5 @@ cat > config.php <<'X'
 X
 python3 -c "import sqlite3;sqlite3.connect('/tmp/prueba/naranjo.sqlite').executescript(open('herramientas/schema_sqlite.sql').read())"
 (php -S 127.0.0.1:8099 >/tmp/prueba/php.log 2>&1 &); sleep 1
-python3 herramientas/probar_servidor.py | grep -v "^OK" ; python3 herramientas/probar_bloque1.py | grep -v "^OK"; python3 herramientas/probar_bloque2.py | grep -v "^OK"
+python3 herramientas/probar_servidor.py | grep -v "^OK" ; python3 herramientas/probar_bloque1.py | grep -v "^OK"; python3 herramientas/probar_bloque2.py | grep -v "^OK"; python3 herramientas/probar_bloque3.py | grep -v "^OK"
 pkill -f "php -S 127.0.0.1:8099"; rm -f config.php

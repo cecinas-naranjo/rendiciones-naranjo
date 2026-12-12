@@ -68,5 +68,5 @@ r=api('adelantarVarios',tiv,[[F,'Factura','2003',100000,P('EFECTIVO',100000)],[F
 rs=r['data']['resultados'] if r['ok'] else []
 chk('adelantarVarios: aplica, rechaza y no encuentra',r['ok'] and rs[0].get('estado')=='APLICADO' and not rs[1]['ok'] and rs[2].get('estado')=='REVISAR',r)
 r=api('reintentarAdelantos',tiv); chk('reintentarAdelantos',r['ok'],r)
-r=api('batch',tiv,[['listarAdelantos',[F,'']]]); chk('listarAdelantos dentro de batch',r['ok'],r)
+r=api('batch',[['listarAdelantos',[tiv,F,'']]]); chk('listarAdelantos dentro de batch',r['ok'] and r['data'][0]['ok'],r)
 print('TODO OK' if ok else 'HAY FALLAS')

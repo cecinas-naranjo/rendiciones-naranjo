@@ -15,6 +15,7 @@ require __DIR__ . '/lib/dias.php';
 require __DIR__ . '/lib/importar.php';
 require __DIR__ . '/lib/detalle.php';
 require __DIR__ . '/lib/adelantos.php';
+require __DIR__ . '/lib/movs.php';
 
 // Permite que la app (GitHub Pages) llame a este servidor desde otro dominio.
 $origen = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -35,10 +36,14 @@ $API = [
     'guardarDetalle' => 'guardarDetalle', 'guardarDetalleVarios' => 'guardarDetalleVarios', 'guardarVarios' => 'guardarVarios', 'asignarClienteDoc' => 'asignarClienteDoc',
     'adelantarFolio' => 'adelantarFolio', 'adelantarVarios' => 'adelantarVarios', 'reintentarAdelantos' => 'reintentarAdelantos', 'listarAdelantos' => 'listarAdelantos',
     'editarAdelanto' => 'editarAdelanto', 'borrarAdelanto' => 'borrarAdelanto', 'aplicarAdelantoConNC' => 'aplicarAdelantoConNC',
+    'listarMov' => 'listarMov', 'guardarMov' => 'guardarMov', 'editarCobranza' => 'editarCobranza', 'borrarMov' => 'borrarMov', 'guardarCobro' => 'guardarCobro',
+    'listarClientes' => 'listarClientes', 'porCobrar' => 'porCobrar', 'getSaldosClientes' => 'getSaldosClientes',
+    'efectivoParaDepositar' => 'efectivoParaDepositar', 'guardarDeposito' => 'guardarDeposito', 'borrarDeposito' => 'borrarDeposito',
 ];
-$LECTURAS = ['ping' => 1, 'catalogo' => 1, 'listarUsuariosAdmin' => 1, 'vendedoresReemplazo' => 1, 'listarTerminales' => 1, 'misDocumentos' => 1, 'listarAdelantos' => 1];
+$LECTURAS = ['ping' => 1, 'catalogo' => 1, 'listarUsuariosAdmin' => 1, 'vendedoresReemplazo' => 1, 'listarTerminales' => 1, 'misDocumentos' => 1, 'listarAdelantos' => 1,
+    'listarMov' => 1, 'listarClientes' => 1, 'porCobrar' => 1, 'getSaldosClientes' => 1, 'efectivoParaDepositar' => 1];
 // Guardados que agregan filas: si la app los reenvía (se cortó internet), se reconocen por su `op` y no se duplican.
-$NO_REPETIR = [];
+$NO_REPETIR = ['guardarMov' => 1, 'guardarCobro' => 1, 'guardarDeposito' => 1];
 
 function batch($llamadas = []) {
     global $API, $LECTURAS; $out = [];
