@@ -1449,3 +1449,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 - Portado (`lib/inventario.php`): `getInventario` (STOCK solo ve TERMINADOS y CAMARA), `guardarInventario` (reemplaza el día de esos productos; BODEGA no puede fijar un inicial heredado), `agregarProductoInv`, `getConfigInventario`, `guardarConfigInventario` (orden, sección, ocultar y columnas de salida; ya no renombra, v338), `aplicarNominaInventario` (responde yaAplicada: la nómina viene en los datos migrados). Las columnas de salida personalizadas se guardan en la tabla `_config` (clave `INV_DEST`; se crea sola). `getInventario` y `getConfigInventario` en `$LECTURAS`. Sin caché por versión.
 - NO portado: `generarPlanillaInventario` / `cargarSaldoDesdePlanilla` (Excel mensual en Drive).
 - Prueba: `herramientas/probar_bloque7.py`. Solo SQLite.
+
+## v364 — Migración a PHP, etapa 3, bloque 8: caja chica y pozo de monedas (carpeta `servidor-php/`; la app no cambia)
+- Portado (`lib/caja.php`): `getCajaChica`, `guardarCajaChica` (INGRESO con billetes contados del día, REPOSICION, GASTO), `efectivoCajaChica`, `borrarCajaChica`, `getPozoMonedas`, `guardarDepositoMonedas`, `borrarDepositoMonedas`. Lecturas: getCajaChica, efectivoCajaChica, getPozoMonedas. Prueba: `probar_bloque8.py`. Solo SQLite.
