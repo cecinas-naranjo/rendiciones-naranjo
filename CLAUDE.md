@@ -1452,3 +1452,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v364 — Migración a PHP, etapa 3, bloque 8: caja chica y pozo de monedas (carpeta `servidor-php/`; la app no cambia)
 - Portado (`lib/caja.php`): `getCajaChica`, `guardarCajaChica` (INGRESO con billetes contados del día, REPOSICION, GASTO), `efectivoCajaChica`, `borrarCajaChica`, `getPozoMonedas`, `guardarDepositoMonedas`, `borrarDepositoMonedas`. Lecturas: getCajaChica, efectivoCajaChica, getPozoMonedas. Prueba: `probar_bloque8.py`. Solo SQLite.
+
+## v365 — Migración a PHP, etapa 3, bloque 9a: anulaciones de folio (carpeta `servidor-php/`; la app no cambia)
+- Portado (`lib/anulaciones.php`): `solicitarAnulacion` (en `$NO_REPETIR`), `listarAnulaciones`, `anulacionesPendientes`, `resolverAnulacion` (anulación completa deja el folio DETALLADO sin pagos; parcial que ya no cuadra vuelve a PENDIENTE), `borrarAnulacion`. Prueba `probar_bloque9a.py`. Solo SQLite.

@@ -23,6 +23,7 @@ require __DIR__ . '/lib/archivo.php';
 require __DIR__ . '/lib/creditos.php';
 require __DIR__ . '/lib/inventario.php';
 require __DIR__ . '/lib/caja.php';
+require __DIR__ . '/lib/anulaciones.php';
 
 // Permite que la app (GitHub Pages) llame a este servidor desde otro dominio.
 $origen = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -56,14 +57,15 @@ $API = [
     'getInventario' => 'getInventario', 'guardarInventario' => 'guardarInventario', 'agregarProductoInv' => 'agregarProductoInv', 'getConfigInventario' => 'getConfigInventario',
     'getCajaChica' => 'getCajaChica', 'guardarCajaChica' => 'guardarCajaChica', 'efectivoCajaChica' => 'efectivoCajaChica', 'borrarCajaChica' => 'borrarCajaChica',
     'getPozoMonedas' => 'getPozoMonedas', 'guardarDepositoMonedas' => 'guardarDepositoMonedas', 'borrarDepositoMonedas' => 'borrarDepositoMonedas',
+    'solicitarAnulacion' => 'solicitarAnulacion', 'listarAnulaciones' => 'listarAnulaciones', 'anulacionesPendientes' => 'anulacionesPendientes', 'resolverAnulacion' => 'resolverAnulacion', 'borrarAnulacion' => 'borrarAnulacion',
     'guardarConfigInventario' => 'guardarConfigInventario', 'aplicarNominaInventario' => 'aplicarNominaInventario',
 ];
 $LECTURAS = ['ping' => 1, 'catalogo' => 1, 'listarUsuariosAdmin' => 1, 'vendedoresReemplazo' => 1, 'listarTerminales' => 1, 'misDocumentos' => 1, 'listarAdelantos' => 1,
     'listarMov' => 1, 'listarClientes' => 1, 'porCobrar' => 1, 'getSaldosClientes' => 1, 'efectivoParaDepositar' => 1, 'getDespacho' => 1, 'getSugerido' => 1, 'listarDevoluciones' => 1,
     'getResumen' => 1, 'getInspeccion' => 1, 'archivoRendicion' => 1, 'getConteoEfectivo' => 1, 'getAvance' => 1,
-    'listarCheques' => 1, 'listarNotasCredito' => 1, 'historialCreditos' => 1, 'listarBoletasSinCliente' => 1, 'getInventario' => 1, 'getConfigInventario' => 1, 'getCajaChica' => 1, 'efectivoCajaChica' => 1, 'getPozoMonedas' => 1];
+    'listarCheques' => 1, 'listarNotasCredito' => 1, 'historialCreditos' => 1, 'listarBoletasSinCliente' => 1, 'getInventario' => 1, 'getConfigInventario' => 1, 'getCajaChica' => 1, 'efectivoCajaChica' => 1, 'getPozoMonedas' => 1, 'listarAnulaciones' => 1, 'anulacionesPendientes' => 1];
 // Guardados que agregan filas: si la app los reenvía (se cortó internet), se reconocen por su `op` y no se duplican.
-$NO_REPETIR = ['guardarMov' => 1, 'guardarCobro' => 1, 'guardarDeposito' => 1, 'guardarDevolucion' => 1];
+$NO_REPETIR = ['guardarMov' => 1, 'guardarCobro' => 1, 'guardarDeposito' => 1, 'guardarDevolucion' => 1, 'solicitarAnulacion' => 1];
 
 function batch($llamadas = []) {
     global $API, $LECTURAS; $out = [];
