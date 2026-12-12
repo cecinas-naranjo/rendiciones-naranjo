@@ -3301,7 +3301,7 @@ async function vImportar(m) {
         (tot ? `<li><span>Ventas de oficina separadas por cliente: <b>${o.SUPERMERCADO}</b> a Supermercado, <b>${o.DISTRIBUIDORA}</b> a Distribuidores, <b>${o.BODEGA}</b> a Bodega.</span></li>` : '') +
         (calc ? `<li><span>Agregué <b>TOTAL</b>, <b>NETO</b> y <b>PRODUCTOS</b> en ${calc} líneas del informe de kilos.</span></li>` : '') +
         (o && o.supuestos ? `<li class="warn"><span>${o.supuestos} boleta${o.supuestos > 1 ? 's' : ''} de oficina sin nombre de cliente: la${o.supuestos > 1 ? 's' : ''} dejé como distribuidor.</li>` : '') +
-        `</ul><p class="muted" style="margin:0">Al importar, los archivos ordenados se guardan solos en el Drive.</p></div>`;
+        `</ul><p class="muted" style="margin:0">Al importar, se arman los Excel ordenados para descargar.</p></div>`;
     };
     $('#pv').innerHTML = leidos.map((l, i) => {
       if (l.error) return `<div class="card fcard"><b>${esc(l.nombre)}</b><div class="alert" style="margin-bottom:0">${esc(l.error)}</div></div>`;
@@ -3349,7 +3349,7 @@ async function vImportar(m) {
             $('#res' + i).innerHTML = `<div class="alert ok" style="margin-bottom:0">Cargados <b>${r.nuevos}</b> documentos nuevos${r.actualizados ? ` y actualizados ${r.actualizados}` : ''}${r.saltados || r.duplicados ? ` (${[r.saltados ? r.saltados + ' sin folio o monto' : '', r.duplicados ? r.duplicados + ' repetidos en el archivo' : ''].filter(Boolean).join(', ')}: omitidos)` : ''}.
               <b>${r.conRut}</b> ya tienen RUT${r.sinRut ? `, <b>${r.sinRut}</b> no` : ''}.</div>${r.sinRut ? `<button class="btn ghost sm" style="margin-top:8px" data-sinrut>Completar RUT de ${r.sinRutClientes.length} cliente${r.sinRutClientes.length > 1 ? 's' : ''}</button>` : ''}`;
             const bb = $('[data-sinrut]', $('#res' + i)); if (bb) bb.onclick = () => abrirSinRut(r.sinRutClientes);
-            api('sincronizarPlanillaCreditos', S.sess.token).then(() => $('#res' + i).insertAdjacentHTML('beforeend', '<div class="muted" style="margin-top:6px">La planilla única de créditos en el Drive quedó al día.</div>')).catch(() => {});
+            
             continue;
           }
           const lotes = lotesDe(l);
@@ -3415,22 +3415,13 @@ async function vImportar(m) {
     libros.forEach(x => x.b64 = XLSX.write(x.libro, { bookType: 'xlsx', type: 'base64' }));
     const bajar = x => { const bin = atob(x.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = x.nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-    const pinta = () => { box.innerHTML = `<summary>Excel ordenados (${libros.length})${libros.every(x => x.url) ? ' · guardados en Drive ✓' : libros.some(x => x.error) ? ' · con problema' : ' · guardando…'}</summary><ul class="ordl">${libros.map((x, i) => `<li><span class="grow">${esc(x.nombre)}</span>
-      ${x.url ? `<a class="chip ok" href="${esc(x.url)}" target="_blank" rel="noopener">En Drive</a>` : x.error ? `<span class="chip bad">No se guardó</span>` : '<span class="spin"></span>'}
+    const pinta = () => { box.innerHTML = `<summary>Excel ordenados (${libros.length}) · para descargar</summary><ul class="ordl">${libros.map((x, i) => `<li><span class="grow">${esc(x.nombre)}</span>
+      
       <button class="btn ghost sm" data-b="${i}">Descargar</button></li>${x.error ? `<li class="warn">${esc(x.error)}</li>` : ''}`).join('')}</ul>
       ${libros.some(x => x.error) ? '<button class="btn sm" id="reint">Reintentar guardado en Drive</button>' : ''}`;
       $$('[data-b]', box).forEach(bt => bt.onclick = () => bajar(libros[bt.dataset.b]));
-      const r = $('#reint', box); if (r) r.onclick = subir; };
-    async function subir() {
-      libros.forEach(x => { if (!x.url) x.error = ''; }); pinta();
-      for (const x of libros) {
-        if (x.url) continue;
-        try { const r = await api('guardarInformeOrdenado', S.sess.token, { nombre: x.nombre, fecha: x.iso, data: x.b64 }); x.url = r.url; x.reemplazado = r.reemplazado; x.error = ''; }
-        catch (e) { x.error = e.red ? 'Sin conexión: no se pudo guardar en el Drive. Descárgalo o reintenta.' : e.message; }
-        pinta();
-      }
-    }
-    pinta(); subir();
+      };
+    pinta();
   }
   // días que se muestran en la tabla de terminales (S.diasTerm): los recién importados, o el día elegido
   async function cargarTerminales(resaltar = [], dias) {
