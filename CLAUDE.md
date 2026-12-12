@@ -1467,3 +1467,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 - `lib/adjuntos.php`: `subirAdjunto` y `borrarAdjunto` (mismas reglas que Apps Script: tablas GASTOS/COBRANZA/PROVEEDORES/DEPOSITOS/DEVOLUCIONES, roles VENDEDOR/BODEGA/RENDICION/SUPERVISOR, máx. 15 MB, vendedor solo en lo suyo y día abierto). Archivos en `<archivos_dir>/Respaldos/<persona>/<AAAA-MM>/<fecha Tipo detalle $monto - persona>.ext`. El id guardado en `adjuntos` es `L:` + ruta en base64 (sin comas); los ids antiguos de Drive siguen mostrándose como enlace a Drive.
 - Se ven con `descargar.php?a=<id>&e&s` (enlace firmado 24 h, solo dentro de Respaldos, rechaza `..`). `adjuntos_de()` (movs.php) arma esas URL. Prueba `probar_bloque9d.py`. Solo SQLite.
 - Pendiente: `getKpis`, `guardarInformeOrdenado`.
+
+## v369 — Los Excel se arman en la app (solo frontend: app.js, sw.js)
+- Pedido del dueño: todo lo que se armaba en Google Sheets debe vivir en la app y descargarse. Saldos/«Política de créditos»: botón «Descargar Excel» (POR CLIENTE y DETALLE de la vista actual; reemplaza la planilla única de créditos). Inventario: «Descargar Excel» (una hoja por sección con lo que se ve en pantalla; reemplaza «Planilla del día»). Se arman en el navegador con XLSX, sin servidor.
+- Pendiente: Reporte de venta (Informes), planilla por cobrar con cheques en cartera, Indicadores de gestión (`getKpis`), Excel ordenados de Mi DTE ya se descargan al importar.

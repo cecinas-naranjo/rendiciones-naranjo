@@ -2343,7 +2343,7 @@ async function vInventario(m) {
   const nombreSec = id => (inv.secciones.find(x => x.id === id) || {}).nombre || id;
   const fqU = f => v => f.unidad !== 'UN' ? (f.seccion === 'CAMARA' ? (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('es-CL', { maximumFractionDigits: 2 }) : kg(v)) : (f.modo === 'PACK_ANOTA' || f.modo === 'PACK_VENTA') && f.pack ? `${nk(v)} <small class="pkq">(${nk(Math.round(v / f.pack * 100) / 100)} packs)</small>` : nk(v);
   render(m, `<div class="row"><div class="grow"><h2>Inventario de bodega</h2><p class="lead" style="margin:0">${fechaLarga(S.fecha)}</p></div>
-      ${LEE_INV() ? '' : '<button class="btn ghost sm" id="edp">Editar planilla</button>'}${S.sess.rol === 'STOCK' ? '' : '<button class="btn ghost sm" id="plan">Planilla del día</button>'}</div>
+      ${LEE_INV() ? '' : '<button class="btn ghost sm" id="edp">Editar planilla</button>'}${S.sess.rol === 'STOCK' ? '' : '<button class="btn ghost sm" id="plan">Descargar Excel</button>'}</div>
     <p class="muted" id="invh"></p>
     <div class="invtop"><div class="seg secs" id="sec"><button data-s="TODOS">Todos</button>${inv.secciones.map(x => `<button data-s="${x.id}">${x.nombre}</button>`).join('')}</div>
       <div class="seg" id="invm"><button type="button" data-m="ver">Ver stock</button><button type="button" data-m="contar">Contar y anotar</button></div></div>
@@ -2468,12 +2468,19 @@ async function vInventario(m) {
       pintar();
     } finally { b.disabled = false; }
   };
-  if ($('#plan')) $('#plan').onclick = async () => {
-    if (Object.values(est).some(e => e.cambio) && !confirm('Hay cambios sin guardar que no saldrán en la planilla. ¿Generarla igual?')) return;
-    const r = await api('generarPlanillaInventario', S.sess.token, S.fecha);
-    $('#lnkInv').innerHTML = `<div class="alert ok fcard" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-      <span class="grow">Hoja ${esc(r.hoja)} lista en ${esc(r.nombre)} (carpeta Inventario).</span><a class="btn cu sm" href="${esc(r.url)}" target="_blank" rel="noopener">Abrir planilla</a></div>`;
-    $('#lnkInv').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if ($('#plan')) $('#plan').onclick = async () => {     // v369: planilla del día armada en la app, sin Google Sheets
+    const b = $('#plan'); b.disabled = true;
+    try {
+      await cargarXLSX(); const wb = XLSX.utils.book_new();
+      inv.secciones.forEach(sec => {
+        const fs = inv.filas.filter(f => f.seccion === sec.id); if (!fs.length) return;
+        const cols = (inv.destinosSec && inv.destinosSec[sec.id]) || inv.destinos || [];
+        const rows = fs.map(f => { const e = est[f.codigo], c = calc(e);
+          return [f.nombre_vis || f.nombre, e.inicialEditable ? dec(e.inicial) : f.inicial, sum(f.salVend), ...cols.map(k => (dec(e.otras[k]) || 0) + (e.desp[k] || 0)), dec(e.ingreso) + dec(e.ingreso2), dec(e.cuad), sum(f.retVend), Math.round(c.t * 1000) / 1000, e.conteo === '' ? '' : dec(e.conteo), Math.round(c.final * 1000) / 1000]; });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['PRODUCTO', 'INICIAL', 'SALE A VENDEDORES', ...cols, 'ENTRA', 'CUADRATURA', 'RETORNOS', 'DEBERÍA HABER', 'CONTEO', 'FINAL']].concat(rows)), String(sec.nombre).slice(0, 31).replace(/[\\\/?*\[\]:]/g, ' '));
+      });
+      XLSX.writeFile(wb, 'Inventario ' + S.fecha + '.xlsx'); toast('Excel descargado');
+    } catch (e) { toast(e.message || 'No se pudo armar el Excel.', true); } finally { b.disabled = false; }
   };
   const edp = $('#edp'); if (edp) edp.onclick = () => abrirEditorPlanilla(() => ir('inventario', true));
   $('#npA').onclick = async () => {
@@ -2627,7 +2634,7 @@ async function vSaldos(m) {
   render(m, `<h2>Política de créditos</h2>
     <div class="row" style="margin:0 0 12px;flex-wrap:wrap"><button class="btn ${vista === 'c' ? 'cu' : 'ghost'} sm" data-st="0">Clientes · ${clp(r.total)}</button><button class="btn ${vista === 's' ? 'cu' : 'ghost'} sm" data-st="1">Supermercados · ${clp(r.totalSuper || 0)}</button><button class="btn ${vista === 'd' ? 'cu' : 'ghost'} sm" data-st="d">Distribuidores · ${clp(r.totalDist || 0)}</button></div>
     
-    <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn cu sm" id="pl">Abrir planilla única de créditos</button>
+    <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn cu sm" id="pl">Descargar Excel</button>
       ${r.sinRut ? `<button class="btn ghost sm" id="sr">${r.sinRut} cliente${r.sinRut > 1 ? 's' : ''} sin RUT: completar</button>` : ''}<span class="grow"></span><span class="muted" id="plr"></span></div>
     ${tarjetaPolitica()}
     <div class="kpis"><div><span>Total adeudado</span><b>${clp(totalMostrado)}</b></div>
@@ -2641,9 +2648,18 @@ async function vSaldos(m) {
     <p class="muted" style="margin-top:14px">Todo pago en Cobranza lleva el folio de la factura que paga: se descuenta de esa factura.</p>`);
   const abiertos = {};
   m.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { S.salSup = b.dataset.st === '1' ? true : b.dataset.st === 'd' ? 'd' : false; ir('saldos', true); });
-  $('#pl').onclick = async () => { const b = $('#pl'); b.disabled = true; try { const p = await api('sincronizarPlanillaCreditos', S.sess.token);
-      $('#plr').innerHTML = `<a class="chip cu" href="${esc(p.url)}" target="_blank" rel="noopener">Planilla actualizada · ${p.documentos} documentos · ${clp(p.total)}</a>${p.actualizados || p.nuevos ? ` <span class="chip ok">Traje de la planilla: ${p.actualizados} cambiados, ${p.nuevos} nuevos</span>` : ''}`;
-      olvidarCache(true); window.open(p.url, '_blank'); } finally { b.disabled = false; } };
+  $('#pl').onclick = async () => {     // v369: el Excel se arma en la app (ya no hay planilla en Google Sheets)
+    const b = $('#pl'); b.disabled = true;
+    try {
+      await cargarXLSX(); const lista = base.filter(c => c.deuda > 0).sort((x, y) => y.deuda - x.deuda);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Cliente', 'RUT', 'Vendedor', 'Plazo (días)', 'Facturas pendientes', 'Días del más antiguo', 'Último pago', 'Deuda']]
+        .concat(lista.map(c => [c.cliente, c.rut || '', (c.vendedores || []).join(', '), c.condicion || '', c.pendientes, c.diasMax, c.ultimoPago || '', c.deuda]))
+        .concat([['TOTAL', '', '', '', '', '', '', lista.reduce((t, c) => t + c.deuda, 0)]])), 'POR CLIENTE');
+      const det = []; lista.forEach(c => (c.facturas || []).filter(f => f.saldo > 0).forEach(f => det.push([c.cliente, c.rut || '', f.vendedor || '', f.tipo || '', f.folio, f.fecha, f.dias, f.total, f.pagado, f.saldo, f.cheque ? 'CHEQUE' : ''])));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Cliente', 'RUT', 'Vendedor', 'Documento', 'Folio', 'Fecha', 'Días', 'Total', 'Pagado', 'Saldo', 'Obs.']].concat(det)), 'DETALLE');
+      XLSX.writeFile(wb, 'Por cobrar ' + (vista === 's' ? 'supermercados ' : vista === 'd' ? 'distribuidores ' : '') + hoyCL() + '.xlsx'); toast('Excel descargado');
+    } catch (e) { toast(e.message || 'No se pudo armar el Excel.', true); } finally { b.disabled = false; } };
   if ($('#sr')) $('#sr').onclick = async () => { const x = await api('reintentarRut', S.sess.token); abrirSinRut(x.sinRutClientes); };
   const pintar = () => {
     const q = normTxt($('#bq').value), v = $('#bv').value, todos = $('#bp').checked;
