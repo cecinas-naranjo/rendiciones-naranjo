@@ -1,0 +1,10 @@
+---
+deployment:
+  tasks:
+    # Publica solo el servidor PHP en naranjo.lst.cl. No toca config.php (la clave de la base vive solo en el servidor)
+    # y NO publica importar.php ni cargar.html (eran solo para la migración).
+    - export DEST=$HOME/public_html/naranjo.lst.cl
+    - /bin/mkdir -p $DEST/lib
+    - /bin/cp servidor-php/api.php $DEST/
+    - /bin/cp servidor-php/config_negocio.json $DEST/
+    - /bin/cp servidor-php/lib/*.php $DEST/lib/
