@@ -11,7 +11,7 @@ const MOV_ROLES = [
 ];
 
 function lista_ids($v): array { return array_values(array_filter(array_map('trim', explode(',', (string)$v)), fn($x) => $x !== '')); }
-function adjuntos_de(array $r): array { return array_map(fn($id) => ['id' => $id, 'url' => 'https://drive.google.com/file/d/' . $id . '/view'], lista_ids($r['adjuntos'] ?? '')); }
+function adjuntos_de(array $r): array { return array_map(fn($id) => ['id' => $id, 'url' => url_adjunto($id)], lista_ids($r['adjuntos'] ?? '')); }
 function nom_usuario(string $u): string { foreach (leer('USUARIOS') as $x) if ($x['usuario'] === $u) return $x['nombre']; return $u; }
 function roles_mov($tabla): array { if (!isset(MOV_ROLES[$tabla])) falla('Tabla no válida.'); return MOV_ROLES[$tabla]; }
 function sin_internas(array $r): array { unset($r['_row']); return $r; }

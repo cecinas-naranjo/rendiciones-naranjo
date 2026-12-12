@@ -26,6 +26,7 @@ require __DIR__ . '/lib/caja.php';
 require __DIR__ . '/lib/anulaciones.php';
 require __DIR__ . '/lib/canales.php';
 require __DIR__ . '/lib/helados.php';
+require __DIR__ . '/lib/adjuntos.php';
 
 // Permite que la app (GitHub Pages) llame a este servidor desde otro dominio.
 $origen = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -62,6 +63,7 @@ $API = [
     'solicitarAnulacion' => 'solicitarAnulacion', 'listarAnulaciones' => 'listarAnulaciones', 'anulacionesPendientes' => 'anulacionesPendientes', 'resolverAnulacion' => 'resolverAnulacion', 'borrarAnulacion' => 'borrarAnulacion',
     'historial' => 'historial', 'getCanal' => 'getCanal', 'cargarSuperCreditos' => 'cargarSuperCreditos', 'getSuperCreditos' => 'getSuperCreditos',
     'getHelados' => 'getHelados', 'guardarHelados' => 'guardarHelados', 'borrarHelados' => 'borrarHelados', 'datosNubox' => 'datosNubox',
+    'subirAdjunto' => 'subirAdjunto', 'borrarAdjunto' => 'borrarAdjunto',
     'guardarConfigInventario' => 'guardarConfigInventario', 'aplicarNominaInventario' => 'aplicarNominaInventario',
 ];
 $LECTURAS = ['ping' => 1, 'catalogo' => 1, 'listarUsuariosAdmin' => 1, 'vendedoresReemplazo' => 1, 'listarTerminales' => 1, 'misDocumentos' => 1, 'listarAdelantos' => 1,

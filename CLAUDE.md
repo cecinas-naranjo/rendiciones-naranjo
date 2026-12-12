@@ -1462,3 +1462,8 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 ## v367 — Migración a PHP, etapa 3, bloque 9c: helados y Nubox (carpeta `servidor-php/`; la app no cambia)
 - Portado (`lib/helados.php`): `getHelados`, `guardarHelados`, `borrarHelados` (el catálogo de 27 productos va dentro del archivo, `HELADOS_ITEMS`; el stock inicial e histórico viene de los datos migrados) y `datosNubox`. Prueba `probar_bloque9c.py`. Solo SQLite.
 - Pendiente de etapa 3: `getKpis`, `subirAdjunto`/`borrarAdjunto` (fotos), `guardarInformeOrdenado`, `informeVentaDiario` y planillas de Drive (no se portarán salvo que se pidan), `listarPrecios`/`guardarPrecios` (sin uso).
+
+## v368 — Migración a PHP, bloque 9d: fotos y comprobantes en el hosting (carpeta `servidor-php/`; la app no cambia)
+- `lib/adjuntos.php`: `subirAdjunto` y `borrarAdjunto` (mismas reglas que Apps Script: tablas GASTOS/COBRANZA/PROVEEDORES/DEPOSITOS/DEVOLUCIONES, roles VENDEDOR/BODEGA/RENDICION/SUPERVISOR, máx. 15 MB, vendedor solo en lo suyo y día abierto). Archivos en `<archivos_dir>/Respaldos/<persona>/<AAAA-MM>/<fecha Tipo detalle $monto - persona>.ext`. El id guardado en `adjuntos` es `L:` + ruta en base64 (sin comas); los ids antiguos de Drive siguen mostrándose como enlace a Drive.
+- Se ven con `descargar.php?a=<id>&e&s` (enlace firmado 24 h, solo dentro de Respaldos, rechaza `..`). `adjuntos_de()` (movs.php) arma esas URL. Prueba `probar_bloque9d.py`. Solo SQLite.
+- Pendiente: `getKpis`, `guardarInformeOrdenado`.
