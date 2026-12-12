@@ -40,8 +40,8 @@ function actualizar_clientes(array $docs): void {
     foreach (array_slice($cambios, 0, 60, true) as $row => $c) actualizar('CLIENTES', (int)$row, $c);
     agregar('CLIENTES', $nuevos);
 }
-/** Los adelantos de folio (bloque 2) se cruzan aquí cuando se porten; por ahora no hay nada que cruzar. */
-function cruzar_adelantos(): array { return ['aplicados' => 0, 'revisar' => 0, 'sinLlegar' => 0]; }
+/** Cruza los folios adelantados con lo recién importado. */
+function cruzar_adelantos(): array { return cruzar_adelantos_real(); }
 
 function importarDTE($token, $filas = []) {
     auth($token, ['RENDICION','SUPERVISOR']);

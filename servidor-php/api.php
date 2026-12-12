@@ -13,6 +13,8 @@ require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/catalogo.php';
 require __DIR__ . '/lib/dias.php';
 require __DIR__ . '/lib/importar.php';
+require __DIR__ . '/lib/detalle.php';
+require __DIR__ . '/lib/adelantos.php';
 
 // Permite que la app (GitHub Pages) llame a este servidor desde otro dominio.
 $origen = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -30,8 +32,11 @@ $API = [
     'catalogo' => 'catalogo',
     'importarDTE' => 'importarDTE', 'importarDetalle' => 'importarDetalle', 'listarTerminales' => 'listarTerminales', 'asignarTerminal' => 'asignarTerminal',
     'reasignarSinVendedor' => 'reasignarSinVendedor', 'misDocumentos' => 'misDocumentos',
+    'guardarDetalle' => 'guardarDetalle', 'guardarDetalleVarios' => 'guardarDetalleVarios', 'guardarVarios' => 'guardarVarios', 'asignarClienteDoc' => 'asignarClienteDoc',
+    'adelantarFolio' => 'adelantarFolio', 'adelantarVarios' => 'adelantarVarios', 'reintentarAdelantos' => 'reintentarAdelantos', 'listarAdelantos' => 'listarAdelantos',
+    'editarAdelanto' => 'editarAdelanto', 'borrarAdelanto' => 'borrarAdelanto', 'aplicarAdelantoConNC' => 'aplicarAdelantoConNC',
 ];
-$LECTURAS = ['ping' => 1, 'catalogo' => 1, 'listarUsuariosAdmin' => 1, 'vendedoresReemplazo' => 1, 'listarTerminales' => 1, 'misDocumentos' => 1];
+$LECTURAS = ['ping' => 1, 'catalogo' => 1, 'listarUsuariosAdmin' => 1, 'vendedoresReemplazo' => 1, 'listarTerminales' => 1, 'misDocumentos' => 1, 'listarAdelantos' => 1];
 // Guardados que agregan filas: si la app los reenvía (se cortó internet), se reconocen por su `op` y no se duplican.
 $NO_REPETIR = [];
 

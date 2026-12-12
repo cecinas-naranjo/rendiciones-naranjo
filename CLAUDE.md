@@ -1402,3 +1402,9 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 - `cruzar_adelantos()` es un STUB (no cruza nada) hasta el bloque 2, donde se porta con los adelantos de folio. `guardarInformeOrdenado` (sube Excel a Drive) NO se porta todavía: decidir si esos archivos van al hosting.
 - Para el login de un VENDEDOR, el lote inicial ya incluye `misDocumentos`.
 - Pruebas: `bash servidor-php/herramientas/correr_pruebas.sh` (SQLite limpia + php -S; 40 comprobaciones de etapa 1 y `probar_bloque1.py`). NO probado en MySQL real ni con datos reales.
+
+## v355 — Migración a PHP, etapa 2, bloque 2: detallar folios y folios adelantados (carpeta `servidor-php/`; la app no cambia)
+- Portado a PHP con los mismos nombres y respuestas que APPS_SCRIPT.js: `guardarDetalle`, `guardarDetalleVarios`, `guardarVarios`, `asignarClienteDoc` (`lib/detalle.php`, incluye `datos_cheque`) y `adelantarFolio`, `adelantarVarios`, `listarAdelantos` (lectura), `editarAdelanto`, `borrarAdelanto`, `reintentarAdelantos`, `aplicarAdelantoConNC` (`lib/adelantos.php`).
+- `cruzar_adelantos()` de `lib/importar.php` ya no es stub: llama `cruzar_adelantos_real()` (cruce por N° de folio, margen `TOLERANCIA_ADELANTO`, REVISAR si el día ya se importó y el folio no está, descuentos/anulaciones → REVISAR, deshacer al editar/borrar un APLICADO).
+- Diferencia con Apps Script: no hay caché por versión; `listarAdelantos` lee solo los documentos de los últimos 10 días antes del adelanto más antiguo (`indice_docs`) en vez de todo el historial.
+- Pruebas: `bash servidor-php/herramientas/correr_pruebas.sh` (SQLite) ahora corre también `probar_bloque2.py`. NO probado en MySQL real ni en el teléfono.
