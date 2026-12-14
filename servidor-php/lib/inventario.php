@@ -148,3 +148,37 @@ function guardarConfigInventario($token, $cfg = []) {
     });
 }
 function aplicarNominaInventario($token) { auth($token, ROLES_INV); return ['ok' => true, 'yaAplicada' => true]; }
+
+/**
+ * Carga única del inventario inicial de un día (p. ej. lo que quedó el viernes) desde una planilla.
+ * SOLO escribe filas SALDO_INICIAL de esa fecha: no toca Despacho, ingresos, salidas, conteos ni nada anotado ese día.
+ * items = [{codigo?, nombre?, cantidad}]. aplicar=false → solo muestra qué haría (vista previa).
+ */
+function cargarSaldoInicial($token, $fecha = '', $items = [], $aplicar = false) {
+    $u = auth($token, ['RENDICION', 'SUPERVISOR']); $fecha = norm_fecha($fecha) ?: hoy();
+    $prods = productos_inv(true); $porCod = []; $porNom = [];
+    foreach (leer_productos() as $p) { $c = code_key($p['codigo']); foreach ([$p['nombre'], $p['nombre_inv'], $p['nombre_vis']] as $n) if ($n !== '') $porNom[clave_inv($n)] = $c; }
+    foreach ($prods as $p) { $porCod[$p['codigo']] = $p; $porNom[clave_inv($p['nombre'])] = $p['codigo']; }
+    $ok = []; $sin = []; $vistos = [];
+    foreach ((array)$items as $it) {
+        $nom = trim((string)($it['nombre'] ?? '')); $cantS = $it['cantidad'] ?? '';
+        if ($cantS === '' || $cantS === null || !is_numeric(str_replace(',', '.', (string)$cantS))) { if ($nom !== '') $sin[] = ['nombre' => $nom, 'motivo' => 'sin cantidad']; continue; }
+        $c = ''; if (!empty($it['codigo']) && isset($porCod[code_key($it['codigo'])])) $c = code_key($it['codigo']);
+        elseif ($nom !== '' && isset($porNom[clave_inv($nom)])) $c = $porNom[clave_inv($nom)];
+        if ($c === '' || !isset($porCod[$c])) { $sin[] = ['nombre' => $nom ?: (string)($it['codigo'] ?? ''), 'motivo' => 'no está en el inventario']; continue; }
+        if (isset($vistos[$c])) { $sin[] = ['nombre' => $nom ?: $c, 'motivo' => 'repetido en la planilla']; continue; } $vistos[$c] = 1;
+        $ok[] = ['codigo' => $c, 'nombre' => $porCod[$c]['nombre'], 'unidad' => $porCod[$c]['unidad'], 'cantidad' => num($cantS)];
+    }
+    if (!$aplicar) return ['aplicado' => false, 'fecha' => $fecha, 'ok' => $ok, 'sinCoincidencia' => $sin];
+    if (!$ok) falla('No hay ningún producto para cargar.');
+    return con_candado(function () use ($u, $fecha, $ok, $sin) {
+        $cods = array_column($ok, 'codigo'); $quitar = [];
+        foreach (consultar('INVENTARIO_MOV', ['fecha' => $fecha]) as $m) if ($m['tipo'] === 'SALDO_INICIAL' && in_array(code_key($m['codigo']), $cods, true)) $quitar[] = $m['_row'];
+        if ($quitar) borrar('INVENTARIO_MOV', $quitar);
+        $ts = ahora(); $nuevos = [];
+        foreach ($ok as $o) $nuevos[] = ['key' => implode('|', [$fecha, $o['codigo'], 'SALDO_INICIAL', '']), 'fecha' => $fecha, 'codigo' => $o['codigo'], 'tipo' => 'SALDO_INICIAL', 'destino' => '', 'cantidad' => $o['cantidad'], 'obs' => 'Carga desde planilla', 'registrado_por' => $u['usuario'], 'registrado' => $ts];
+        agregar('INVENTARIO_MOV', $nuevos); olvidar('INVENTARIO_MOV');
+        error_log('cargarSaldoInicial ' . $fecha . ' por ' . $u['usuario'] . ': ' . count($nuevos) . ' productos');
+        return ['aplicado' => true, 'fecha' => $fecha, 'cargados' => count($nuevos), 'ok' => $ok, 'sinCoincidencia' => $sin];
+    });
+}

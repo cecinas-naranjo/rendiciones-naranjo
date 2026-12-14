@@ -48,4 +48,18 @@ chk('destino nuevo guardado y SUPERMERCADO fuera',d['destinosSec']['TERMINADOS']
 chk('config oculto visible en config',[p for p in api('getConfigInventario',tb)['data']['productos'] if p['codigo']==fl[0]['codigo']][0]['oculto'])
 r=api('aplicarNominaInventario',tb); chk('nómina ya aplicada',r['ok'] and r['data']['yaAplicada'])
 r=api('batch',[['getInventario',[tb,D1]]]); chk('batch',r['ok'] and r['data'][0]['ok'] if isinstance(r['data'][0],dict) and 'ok' in r['data'][0] else r['ok'],r)
+# carga de saldo inicial desde planilla: no debe tocar lo anotado ese día
+D3='2027-01-10'
+cods=[x for x in api('getInventario',tb,D3)['data']['filas'] if x['seccion']=='TERMINADOS'][:2]; c1,c2=cods[0],cods[1]
+api('guardarInventario',tb,D3,[{'codigo':c1['codigo'],'ingreso':30,'otras':{'CONSUMO':4},'conteo':''}])
+r=api('cargarSaldoInicial',tb,D3,[{'nombre':c1['nombre'],'cantidad':200}]); chk('bodega no carga saldo',not r['ok'])
+items=[{'nombre':c1['nombre'],'cantidad':'200,5'},{'codigo':c2['codigo'],'cantidad':80},{'nombre':'NO EXISTE XYZ','cantidad':5},{'nombre':c1['nombre'],'cantidad':9}]
+r=api('cargarSaldoInicial',tok,D3,items); chk('vista previa no escribe',r['ok'] and not r['data']['aplicado'] and len(r['data']['ok'])==2 and len(r['data']['sinCoincidencia'])==2,r)
+chk('previa sin cambios',[x for x in api('getInventario',tb,D3)['data']['filas'] if x['codigo']==c1['codigo']][0]['inicial']!=200.5)
+r=api('cargarSaldoInicial',tok,D3,items,True); chk('aplica',r['ok'] and r['data']['cargados']==2,r)
+f=[x for x in api('getInventario',tb,D3)['data']['filas'] if x['codigo']==c1['codigo']][0]
+chk('inicial 200,5 y conserva ingreso 30 y salida 4',f['inicial']==200.5 and f['ingreso']==30 and f['otras']=={'CONSUMO':4} and f['teorico']==226.5,f)
+r=api('cargarSaldoInicial',tok,D3,[{'nombre':c1['nombre'],'cantidad':100}],True); f=[x for x in r['data']['ok']][0]
+f=[x for x in api('getInventario',tb,D3)['data']['filas'] if x['codigo']==c1['codigo']][0]
+chk('recargar reemplaza solo el saldo',f['inicial']==100 and f['ingreso']==30 and f['teorico']==126,f)
 print('TODO OK' if ok else 'HAY FALLAS')
