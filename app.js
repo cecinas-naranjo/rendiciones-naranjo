@@ -2625,6 +2625,55 @@ async function vCheques(m) {
   lista();
 }
 
+/** v376: planilla de créditos como la de control, con TODOS los créditos (clientes, supermercados y distribuidores).
+    Cada abono va en sus propias columnas (monto y fecha) y el saldo pendiente se calcula con fórmula: si se anota otro abono a mano, el saldo se actualiza. */
+function descargarPlanillaCreditos(r) {
+  const grupos = [['Cliente', r.clientes || []], ['Supermercado', r.supermercados || []], ['Distribuidor', r.distribuidores || []]];
+  const serial = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000) : ''; };
+  const filas = [];
+  grupos.forEach(([canal, cs]) => cs.forEach(c => (c.facturas || []).forEach(f => filas.push({ canal, c, f }))));
+  filas.sort((x, y) => String(x.c.cliente).localeCompare(String(y.c.cliente), 'es') || String(x.f.fecha).localeCompare(String(y.f.fecha)));
+  const nAb = Math.max(1, ...filas.map(x => (x.f.pagos || []).length));
+  const col = n => { let s = ''; for (n++; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+  const head = ['Documento', 'Cliente', 'RUT', 'Condicion', 'Folio', 'Fecha', 'Monto'];
+  for (let i = 1; i <= nAb; i++) head.push('Abono ' + i, 'Fecha abono ' + i, 'Forma abono ' + i);
+  const iTot = head.length, iSal = iTot + 1;
+  head.push('Total abonado', 'SALDO PENDIENTE', '¿PAGÓ?', 'Vendedor', 'Tipo de cliente', 'Días', 'Metodo');
+  const ws = {}, n = filas.length, ult = n + 1;
+  const poner = (c, f, v) => { ws[col(c) + f] = v; };
+  head.forEach((h, i) => poner(i, 1, { t: 's', v: h }));
+  const sumAb = f => { const xs = []; for (let i = 0; i < nAb; i++) xs.push(col(7 + i * 3) + f); return xs.join('+'); };
+  filas.forEach(({ canal, c, f }, k) => {
+    const fi = k + 2, pagos = f.pagos || [], monto = Math.round(f.credito || 0);
+    poner(0, fi, { t: 's', v: f.tipo || 'Factura Electrónica' }); poner(1, fi, { t: 's', v: c.cliente || '' }); poner(2, fi, { t: 's', v: c.rut || '' });
+    poner(3, fi, c.condicion ? { t: 'n', v: c.condicion } : { t: 's', v: '' }); poner(4, fi, { t: 's', v: String(f.folio || '') });
+    const sf = serial(f.fecha); poner(5, fi, sf === '' ? { t: 's', v: '' } : { t: 'n', v: sf, z: 'dd-mm-yyyy' }); poner(6, fi, { t: 'n', v: monto, z: '#,##0' });
+    for (let i = 0; i < nAb; i++) { const p = pagos[i], c0 = 7 + i * 3;
+      poner(c0, fi, p ? { t: 'n', v: Math.round(p.monto), z: '#,##0' } : { t: 's', v: '' });
+      const sp = p ? serial(p.fecha) : ''; poner(c0 + 1, fi, sp === '' ? { t: 's', v: '' } : { t: 'n', v: sp, z: 'dd-mm-yyyy' });
+      poner(c0 + 2, fi, { t: 's', v: p ? (FL[p.forma] || p.forma || '') : '' }); }
+    const abon = pagos.reduce((t, p) => t + Math.round(p.monto), 0), saldo = monto - abon;
+    poner(iTot, fi, { t: 'n', f: sumAb(fi), v: abon, z: '#,##0' });
+    poner(iSal, fi, { t: 'n', f: col(6) + fi + '-' + col(iTot) + fi, v: saldo, z: '#,##0' });
+    const pago = saldo <= 0 ? 'SI' : f.cheque ? 'CHEQUE' : abon > 0 ? 'PARCIAL' : 'NO';
+    poner(iSal + 1, fi, { t: 's', f: f.cheque ? 'IF(' + col(iSal) + fi + '<=0,"SI","CHEQUE")' : 'IF(' + col(iSal) + fi + '<=0,"SI",IF(' + col(iTot) + fi + '>0,"PARCIAL","NO"))', v: pago });
+    poner(iSal + 2, fi, { t: 's', v: f.vendedorNombre || f.vendedor || '' }); poner(iSal + 3, fi, { t: 's', v: canal });
+    poner(iSal + 4, fi, { t: 'n', v: saldo > 0 ? (f.dias || 0) : 0 }); poner(iSal + 5, fi, { t: 's', v: f.cheque ? 'Cheque en cartera' : '' });
+  });
+  const ft = ult + 1, cols = [6]; for (let i = 0; i < nAb; i++) cols.push(7 + i * 3); cols.push(iTot, iSal);
+  poner(0, ft, { t: 's', v: 'TOTAL' });
+  cols.forEach(c => poner(c, ft, { t: 'n', f: n ? 'SUM(' + col(c) + '2:' + col(c) + ult + ')' : '0', v: filas.reduce((t, x, k) => {
+    const pg = x.f.pagos || [], ab = pg.reduce((u, p) => u + Math.round(p.monto), 0), mo = Math.round(x.f.credito || 0);
+    return t + (c === 6 ? mo : c === iTot ? ab : c === iSal ? mo - ab : (c - 7) % 3 === 0 && pg[(c - 7) / 3] ? Math.round(pg[(c - 7) / 3].monto) : 0); }, 0), z: '#,##0' }));
+  ws['!ref'] = 'A1:' + col(head.length - 1) + ft; ws['!autofilter'] = { ref: 'A1:' + col(head.length - 1) + ult };
+  ws['!cols'] = head.map((h, i) => ({ wch: i === 1 ? 38 : i === 0 ? 18 : i === 2 ? 13 : i === 6 || i === iTot || i === iSal ? 14 : /Forma/.test(h) ? 13 : /Fecha|Abono/.test(h) ? 12 : i === head.length - 1 ? 18 : 12 }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'CREDITOS');
+  // abonos que no calzaron con ninguna factura (ya descontados del total del cliente)
+  const sin = []; grupos.forEach(([canal, cs]) => cs.forEach(c => (c.abonos || []).forEach(a => sin.push([c.cliente, c.rut || '', canal, a.folio || '', a.fecha, Math.round(a.monto), FL[a.forma] || a.forma || '']))));
+  if (sin.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Cliente', 'RUT', 'Tipo de cliente', 'Folio indicado', 'Fecha', 'Monto', 'Forma']].concat(sin)), 'ABONOS SIN FACTURA');
+  XLSX.writeFile(wb, 'Planilla de creditos ' + hoyCL() + '.xlsx');
+}
+
 async function vSaldos(m) {
   const r = await api('getSaldosClientes', S.sess.token);
   const fc = iso => { const [a, mm, d] = String(iso).split('-'); return d + '-' + mm + '-' + a.slice(2); };
@@ -2636,7 +2685,7 @@ async function vSaldos(m) {
   render(m, `<h2>Política de créditos</h2>
     <div class="row" style="margin:0 0 12px;flex-wrap:wrap"><button class="btn ${vista === 'c' ? 'cu' : 'ghost'} sm" data-st="0">Clientes · ${clp(r.total)}</button><button class="btn ${vista === 's' ? 'cu' : 'ghost'} sm" data-st="1">Supermercados · ${clp(r.totalSuper || 0)}</button><button class="btn ${vista === 'd' ? 'cu' : 'ghost'} sm" data-st="d">Distribuidores · ${clp(r.totalDist || 0)}</button></div>
     
-    <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn cu sm" id="pl">Descargar Excel</button>
+    <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn cu sm" id="pl">Descargar Excel</button><button class="btn ghost sm" id="pc">Planilla de créditos (con abonos)</button>
       ${r.sinRut ? `<button class="btn ghost sm" id="sr">${r.sinRut} cliente${r.sinRut > 1 ? 's' : ''} sin RUT: completar</button>` : ''}<span class="grow"></span><span class="muted" id="plr"></span></div>
     ${tarjetaPolitica()}
     <div class="kpis"><div><span>Total adeudado</span><b>${clp(totalMostrado)}</b></div>
@@ -2662,6 +2711,10 @@ async function vSaldos(m) {
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Cliente', 'RUT', 'Vendedor', 'Documento', 'Folio', 'Fecha', 'Días', 'Total', 'Pagado', 'Saldo', 'Obs.']].concat(det)), 'DETALLE');
       XLSX.writeFile(wb, 'Por cobrar ' + (vista === 's' ? 'supermercados ' : vista === 'd' ? 'distribuidores ' : '') + hoyCL() + '.xlsx'); toast('Excel descargado');
     } catch (e) { toast(e.message || 'No se pudo armar el Excel.', true); } finally { b.disabled = false; } };
+  $('#pc').onclick = async () => {     // v376: planilla de créditos completa, con abonos y saldo en columnas
+    const b = $('#pc'); b.disabled = true;
+    try { await cargarXLSX(); descargarPlanillaCreditos(r); toast('Planilla descargada'); }
+    catch (e) { toast(e.message || 'No se pudo armar la planilla.', true); } finally { b.disabled = false; } };
   if ($('#sr')) $('#sr').onclick = async () => { const x = await api('reintentarRut', S.sess.token); abrirSinRut(x.sinRutClientes); };
   const pintar = () => {
     const q = normTxt($('#bq').value), v = $('#bv').value, todos = $('#bp').checked;
