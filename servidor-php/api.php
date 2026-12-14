@@ -57,7 +57,7 @@ $API = [
     'getResumen' => 'getResumen', 'getInspeccion' => 'getInspeccion', 'cerrarRendicion' => 'cerrarRendicion', 'reabrirRendicion' => 'reabrirRendicion', 'archivoRendicion' => 'archivoRendicion',
     'vistaPreviaRendicion' => 'vistaPreviaRendicion', 'getConteoEfectivo' => 'getConteoEfectivo', 'guardarConteoEfectivo' => 'guardarConteoEfectivo', 'getAvance' => 'getAvance',
     'cargarCreditos' => 'cargarCreditos', 'vincularRut' => 'vincularRut', 'reintentarRut' => 'reintentarRut', 'asignarVendedor' => 'asignarVendedor',
-    'listarCheques' => 'listarCheques', 'marcarCheque' => 'marcarCheque', 'listarNotasCredito' => 'listarNotasCredito', 'marcarNotaEmitida' => 'marcarNotaEmitida',
+    'listarCheques' => 'listarCheques', 'marcarCheque' => 'marcarCheque', 'cargarChequesCartera' => 'cargarChequesCartera', 'listarNotasCredito' => 'listarNotasCredito', 'marcarNotaEmitida' => 'marcarNotaEmitida',
     'historialCreditos' => 'historialCreditos', 'listarBoletasSinCliente' => 'listarBoletasSinCliente',
     'getInventario' => 'getInventario', 'guardarInventario' => 'guardarInventario', 'agregarProductoInv' => 'agregarProductoInv', 'getConfigInventario' => 'getConfigInventario',
     'getCajaChica' => 'getCajaChica', 'guardarCajaChica' => 'guardarCajaChica', 'efectivoCajaChica' => 'efectivoCajaChica', 'borrarCajaChica' => 'borrarCajaChica',

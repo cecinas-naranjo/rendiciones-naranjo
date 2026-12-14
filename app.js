@@ -2582,7 +2582,7 @@ async function vCheques(m) {
   const FIL = { listos: ['Para cobrar hoy', c => c.estado === 'CARTERA' && !c.aFecha], fecha: ['A fecha', c => c.estado === 'CARTERA' && c.aFecha], todos: ['Toda la cartera', c => c.estado === 'CARTERA'],
     cobrados: ['Cobrados', c => c.estado === 'COBRADO'], protes: ['Protestados', c => c.estado === 'PROTESTADO'] };
   let fil = 'listos', q = '';
-  render(m, `<h2>Cheques</h2><p class="lead" style="margin:0 0 12px">Márcalos cuando los cobres.</p>
+  render(m, `<div class="row" style="margin-bottom:6px"><h2 style="margin:0" class="grow">Cheques</h2>${['RENDICION', 'SUPERVISOR', 'ADMIN'].includes(S.sess.rol) ? '<button class="btn ghost" id="chcar" type="button">Cargar planilla de cheques</button>' : ''}</div><p class="lead" style="margin:0 0 12px">Márcalos cuando los cobres.</p>
     <div class="kpis"><div><span>En cartera</span><b>${clp(suma(cartera))}</b><small>${cartera.length} cheque${cartera.length === 1 ? '' : 's'}</small></div>
       <div><span>Se pueden cobrar hoy</span><b>${clp(suma(listos))}</b><small>${listos.length} al día</small></div>
       <div><span>A fecha (próximos 7 días)</span><b>${clp(suma(semana))}</b><small>${semana.length} cheque${semana.length === 1 ? '' : 's'}</small></div></div>
@@ -2608,6 +2608,7 @@ async function vCheques(m) {
   };
   const barra = () => { const xs = todos.filter(c => sel.has(c.clave)); $('#chb').hidden = !xs.length; $('#chn').textContent = xs.length; $('#cht').textContent = clp(suma(xs));
     const cartera_ = fil === 'listos' || fil === 'fecha' || fil === 'todos'; $('#chc').hidden = !cartera_; $('#chp').hidden = !cartera_; $('#chfw').hidden = !cartera_; $('#chv').hidden = cartera_; };
+  if ($('#chcar')) $('#chcar').onclick = () => cargarChequesUI(() => ir('cheques', true));
   $('#chf').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; fil = b.dataset.f; sel.clear(); $$('#chf button').forEach(x => x.classList.toggle('on', x === b)); lista(); };
   $('#chq').oninput = e => { q = e.target.value; lista(); };
   $('#chl').onchange = e => { const k = e.target.dataset.k; if (k === undefined) return; e.target.checked ? sel.add(k) : sel.delete(k); barra(); };
@@ -4637,6 +4638,54 @@ function cargarSaldoInicialUI(alTerminar) {
   $('#csOk', ov).onclick = async () => {
     const b = $('#csOk', ov), fin = botonOcupado(b, 'Cargando…');
     try { const r = await api('cargarSaldoInicial', S.sess.token, $('#csF', ov).value, items, true); olvidarCache(true); cerrar(); toast(`Saldo inicial cargado: ${r.cargados} productos ✓`); if (alTerminar) alTerminar(); }
+    catch (e) { fin(); toast(e.message || 'No se pudo cargar.', true); }
+  };
+}
+/** Lee la planilla de cheques de la empresa (hoja CALENDARIO): una fila por cheque. Cartera = sin "COBRADO"; PROTESTADO se carga como protestado; los cobrados no se cargan. */
+function leerChequesPlanilla(ws) {
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+  const hi = rows.findIndex(r => r.some(c => /^razon social/.test(norm(c))) && r.some(c => /^monto$/.test(norm(c))));
+  if (hi < 0) return [];
+  const h = rows[hi].map(c => norm(c));
+  const ix = f => h.findIndex(t => f.test(t));
+  const c = { emp: ix(/^empresa/), rec: ix(/^fecha de recepcion/), cli: ix(/^razon social/), monto: ix(/^monto$/), cobro: ix(/^fecha de cobro/), banco: ix(/^banco/), cobrado: ix(/^cobrado/), folio: ix(/^folio$/), num: ix(/^n.? ?de documento/) };
+  const fecha = v => typeof v === 'number' ? serialAFecha(v) : (m => m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : '')(String(v || '').match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/));
+  const out = [];
+  rows.slice(hi + 1).forEach(r => {
+    const monto = Number(r[c.monto]), cli = String(r[c.cli] || '').replace(/\s+/g, ' ').trim(), cob = String(r[c.cobrado] || '').trim().toUpperCase();
+    if (!(monto > 0) || !cli || cob === 'SI' || cob === 'SÍ') return;
+    out.push({ empresa: String(r[c.emp] || '').trim(), recibido: fecha(r[c.rec]), cliente: cli, monto: Math.round(monto), fechaCheque: fecha(r[c.cobro]),
+      banco: String(r[c.banco] || '').trim(), numero: String(r[c.num] || '').trim(), folios: String(r[c.folio] || '').trim(), estado: cob === 'PROTESTADO' ? 'PROTESTADO' : 'CARTERA' });
+  });
+  return out;
+}
+function cargarChequesUI(alTerminar) {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grip"></div><div class="body">
+    <div style="font-weight:700;font-size:19px;margin-bottom:4px">Cargar planilla de cheques</div>
+    <div class="muted" style="margin-bottom:8px">Sube la planilla de cheques (Excel). Se cargan los que no están cobrados y los protestados; los cobrados no. Subirla otra vez no duplica. No cambia lo que debe ningún cliente.</div>
+    <input class="in" type="file" id="ccA" accept=".xlsx,.xls">
+    <div id="ccR" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" id="ccX" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="ccOk" type="button" disabled>Cargar</button></div></div></div>`;
+  document.body.appendChild(ov);
+  const cerrar = () => cerrarHoja(ov); $('#ccX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
+  let filas = [];
+  $('#ccA', ov).onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; $('#ccR', ov).innerHTML = 'Leyendo…'; $('#ccOk', ov).disabled = true;
+    try {
+      await cargarXLSX(); const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+      const nom = wb.SheetNames.find(n => leerChequesPlanilla(wb.Sheets[n]).length) || wb.SheetNames[0]; filas = leerChequesPlanilla(wb.Sheets[nom]);
+      if (!filas.length) { $('#ccR', ov).innerHTML = '<div class="empty">No encontré cheques por cargar. Busco las columnas «Razon social», «Monto» y «Cobrado».</div>'; return; }
+      const r = await api('cargarChequesCartera', S.sess.token, filas, false);
+      $('#ccR', ov).innerHTML = `<div><b>${r.nuevos}</b> cheques nuevos por <b>${clp(r.monto)}</b>${r.yaEstaban ? ` · ${r.yaEstaban} ya estaban` : ''}${r.protestados ? ` · ${r.protestados} protestados` : ''}</div>
+        ${r.descartados.length ? `<div class="muted" style="margin-top:4px;color:#b45309">No se cargarán: ${r.descartados.map(esc).join(', ')}</div>` : ''}
+        <details class="mas" style="margin-top:6px"><summary>Ver los cheques</summary>${filas.map(x => `<div>${esc(x.cliente)} · <b>${clp(x.monto)}</b> · cobro ${esc(x.fechaCheque || '—')}${x.estado === 'PROTESTADO' ? ' · protestado' : ''}</div>`).join('')}</details>`;
+      $('#ccOk', ov).disabled = false;
+    } catch (er) { $('#ccR', ov).innerHTML = `<div class="empty">${esc(er.message || 'No se pudo leer el archivo.')}</div>`; }
+  };
+  $('#ccOk', ov).onclick = async () => {
+    const b = $('#ccOk', ov), fin = botonOcupado(b, 'Cargando…');
+    try { const r = await api('cargarChequesCartera', S.sess.token, filas, true); olvidarCache(true); cerrar(); toast(`Cheques cargados: ${r.total} ✓`); if (alTerminar) alTerminar(); }
     catch (e) { fin(); toast(e.message || 'No se pudo cargar.', true); }
   };
 }

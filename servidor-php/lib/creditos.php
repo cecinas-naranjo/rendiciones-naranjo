@@ -110,7 +110,43 @@ function cheques_todos(): array {
         $poner('P|' . $x['folio_key'], ['origen' => 'Planilla de control', 'rut' => $x['rut'] ? rut_fmt($x['rut']) : '', 'cliente' => $razon($x['rut'], $x['cliente_excel']),
             'documento' => trim(str_replace(' Electrónica', '', (string)$x['tipo']) . ' ' . $x['folio']), 'monto' => $x['monto'], 'numero' => '', 'banco' => '', 'recibido' => (string)$x['recepcion'],
             'fechaCheque' => '', 'vendedor' => $x['vendedor'] ?: '', 'titular' => '', 'obs' => $x['metodo'] ?: '']); }
+    foreach (cheques_cargados() as $k => $x) {                               // cheques cargados desde la planilla de cheques (no tocan deudas)
+        $esRut = (bool)preg_match('/^\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]$/', trim((string)($x['cliente'] ?? ''))); $rutX = $esRut ? trim($x['cliente']) : '';
+        $poner('X|' . $k, ['origen' => 'Planilla de cheques', 'rut' => $rutX ? rut_fmt($rutX) : '', 'cliente' => $esRut ? $razon($rutX, $rutX) : (string)($x['cliente'] ?? ''), 'documento' => $x['folios'] ? 'Folio ' . $x['folios'] : 'Cheque',
+            'monto' => $x['monto'], 'numero' => (string)($x['numero'] ?? ''), 'banco' => (string)($x['banco'] ?? ''), 'recibido' => (string)($x['recibido'] ?? ''),
+            'fechaCheque' => (string)($x['fechaCheque'] ?? ''), 'vendedor' => '', 'titular' => '', 'obs' => (string)($x['empresa'] ?? '')]);
+    }
     return $out;
+}
+/** Cheques cargados desde la planilla (clave => datos). Se guardan en _config; no cambian saldos ni deudas. */
+function cheques_cargados(): array { return json_decode((string)config_leer('CHEQUES_CARGADOS'), true) ?: []; }
+/** filas = [{empresa, recibido, cliente, monto, fechaCheque, banco, numero, folios, estado: CARTERA|PROTESTADO}]. Recargar no duplica (misma clave = se reemplaza).
+ *  Con aplicar=false solo cuenta. Un cheque ya marcado COBRADO en la app no se vuelve a cartera. */
+function cargarChequesCartera($token, $filas = [], $aplicar = false) {
+    $u = auth($token, ['RENDICION', 'SUPERVISOR']);
+    $filas = is_array($filas) ? $filas : []; if (count($filas) > 1500) falla('Son demasiados cheques de una vez (máximo 1.500).');
+    $nuevos = []; $prot = []; $descartados = [];
+    foreach ($filas as $f) {
+        $monto = (int)round(num($f['monto'] ?? 0)); $cli = trim((string)($f['cliente'] ?? ''));
+        if ($monto <= 0 || $cli === '') { $descartados[] = ($cli ?: 'sin nombre') . ': falta monto o cliente'; continue; }
+        $rec = norm_fecha($f['recibido'] ?? '') ?: ''; $fc = norm_fecha($f['fechaCheque'] ?? '') ?: '';
+        $x = ['empresa' => trim((string)($f['empresa'] ?? '')), 'recibido' => $rec, 'cliente' => $cli, 'monto' => $monto, 'fechaCheque' => $fc, 'banco' => strtoupper(trim((string)($f['banco'] ?? ''))),
+              'numero' => trim((string)($f['numero'] ?? '')), 'folios' => trim((string)($f['folios'] ?? ''))];
+        $k = substr(md5(implode('|', [$x['numero'], $monto, $rec, $fc, strtoupper($cli), $x['folios']])), 0, 12);
+        $nuevos[$k] = $x; if (strtoupper((string)($f['estado'] ?? '')) === 'PROTESTADO') $prot[] = 'X|' . $k;
+    }
+    $ya = cheques_cargados(); $repetidos = count(array_intersect_key($nuevos, $ya));
+    $res = ['aplicado' => false, 'total' => count($nuevos), 'nuevos' => count($nuevos) - $repetidos, 'yaEstaban' => $repetidos, 'protestados' => count($prot),
+            'monto' => array_sum(array_column($nuevos, 'monto')), 'descartados' => $descartados];
+    if (!$aplicar) return $res;
+    con_candado(function () use ($nuevos, $prot, $u) {
+        $cur = cheques_cargados(); foreach ($nuevos as $k => $x) $cur[$k] = $x; config_guardar('CHEQUES_CARGADOS', json_encode($cur, JSON_UNESCAPED_UNICODE));
+        $ex = []; foreach (leer('CHEQUES_ESTADO') as $e) $ex[$e['clave']] = true; $filasEst = [];
+        foreach ($prot as $c) if (!isset($ex[$c])) $filasEst[] = ['clave' => $c, 'estado' => 'PROTESTADO', 'fecha' => hoy(), 'registrado_por' => $u['usuario'], 'registrado' => ahora(), 'obs' => 'Según planilla de cheques'];
+        if ($filasEst) agregar('CHEQUES_ESTADO', $filasEst);
+    });
+    error_log('cargarChequesCartera por ' . $u['usuario'] . ': ' . count($nuevos) . ' cheques');
+    $res['aplicado'] = true; return $res;
 }
 function listarCheques($token) {
     auth($token, ['RENDICION', 'SUPERVISOR', 'GERENCIA']);
