@@ -2632,6 +2632,7 @@ function descargarPlanillaCreditos(r) {
   const serial = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000) : ''; };
   const filas = [];
   grupos.forEach(([canal, cs]) => cs.forEach(c => (c.facturas || []).forEach(f => filas.push({ canal, c, f }))));
+  filas.forEach(x => { x.f = Object.assign({}, x.f, { pagos: (x.f.pagos || []).slice().sort((p, q) => String(p.fecha || '').localeCompare(String(q.fecha || ''))) }); }); // abonos de más antiguo a más nuevo
   filas.sort((x, y) => String(x.c.cliente).localeCompare(String(y.c.cliente), 'es') || String(x.f.fecha).localeCompare(String(y.f.fecha)));
   const nAb = Math.max(1, ...filas.map(x => (x.f.pagos || []).length));
   const col = n => { let s = ''; for (n++; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
