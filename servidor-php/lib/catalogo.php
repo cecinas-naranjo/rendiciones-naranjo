@@ -68,7 +68,7 @@ function kg_unidad(array $p): float {
 function vendedores_activos(): array { return array_values(array_filter(leer('USUARIOS'), fn($u) => $u['rol'] === 'VENDEDOR' && activo_u($u))); }
 
 function catalogo($token = null) {
-    auth($token);
+    auth($token); asegurar_nomina_extra();
     $conDeposito = []; foreach (consultar('DEPOSITOS') as $d) $conDeposito[$d['vendedor']] = 1;   // quien ya depositó antes sigue viendo el botón
     $prods = array_values(array_filter(leer_productos(), fn($p) => strtoupper($p['activo']) !== 'FALSE' && vigente($p)));
     $pos = []; foreach ($prods as $i => $p) $pos[$i] = desp_pos($p);

@@ -77,8 +77,25 @@ function inventario_dia(string $fecha): array {
     return ['fecha' => $fecha, 'vendedores' => array_map(function ($u) use ($vend) { $n = $u; foreach ($vend as $v) if ($v['usuario'] === $u) $n = $v['nombre'] ?: $u; return ['usuario' => $u, 'nombre' => $n]; }, $colVend),
         'destinos' => CFGN('DESTINOS'), 'destinosSec' => inv_destinos(), 'distribuidores' => CFGN('DISTRIBUIDORES'), 'secciones' => array_map(fn($x) => ['id' => $x[0], 'nombre' => $x[1]], negocio()['SECCIONES_INV']), 'filas' => $filas];
 }
+/** v380: productos de la nómina de Mi DTE que faltan en PRODUCTOS (se crean una sola vez, con su código y nombre exactos). */
+const NOMINA_EXTRA = [['LAMINADOS', 'QUESO UNTABLE CHEDDAR TONADITA 10X100GR', 'PTR008', 'QUESO POTE TONADITA UNTABLE CLASICO 6X180G']];
+function asegurar_nomina_extra(): void {
+    static $hecho = false; if ($hecho) return; $hecho = true;
+    $marca = 'NOMINA_EXTRA_v1'; if (config_leer($marca) !== null) return;
+    con_candado(function () use ($marca) {
+        $prods = leer('PRODUCTOS'); $nuevos = [];
+        foreach (NOMINA_EXTRA as [$sec, $nombre, $cod, $despuesDe]) {
+            foreach ($prods as $x) if (code_key($x['codigo']) === code_key($cod)) continue 2;
+            $ord = 5000; foreach ($prods as $x) if ($x['seccion'] === $sec && $x['orden_inv'] !== '') { $ord = max($ord, 0); if (clave_inv(nombre_inv_de($x)) === clave_inv($despuesDe)) $ord = num($x['orden_inv']) + 5; }
+            if ($ord === 5000) foreach ($prods as $x) if ($x['seccion'] === $sec && $x['orden_inv'] !== '') $ord = max($ord === 5000 ? 0 : $ord, num($x['orden_inv']) + 10);
+            $nuevos[] = ['codigo' => $cod, 'nombre' => $nombre, 'categoria' => $sec, 'unidad' => 'UN', 'precio' => '', 'orden' => 900, 'activo' => 'TRUE', 'seccion' => $sec, 'nombre_inv' => $nombre, 'orden_inv' => $ord, 'inv_oculto' => ''];
+        }
+        if ($nuevos) { agregar('PRODUCTOS', $nuevos); olvidar('PRODUCTOS'); global $MEMO; unset($MEMO['__prod']); }
+        config_guardar($marca, date('c'));
+    });
+}
 function getInventario($token, $fecha = '') {
-    $u = auth($token, ['BODEGA', 'RENDICION', 'SUPERVISOR', 'GERENCIA', 'STOCK']);
+    $u = auth($token, ['BODEGA', 'RENDICION', 'SUPERVISOR', 'GERENCIA', 'STOCK']); asegurar_nomina_extra();
     $fecha = norm_fecha($fecha) ?: hoy(); $r = inventario_dia($fecha);
     if ($u['rol'] === 'STOCK') { $ok = ['TERMINADOS' => 1, 'CAMARA' => 1];
         $r['secciones'] = array_values(array_filter($r['secciones'], fn($x) => isset($ok[$x['id']]))); $r['filas'] = array_values(array_filter($r['filas'], fn($f) => isset($ok[$f['seccion']]))); }
