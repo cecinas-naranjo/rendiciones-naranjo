@@ -2574,7 +2574,7 @@ async function vCheques(m) {
   const FIL = { listos: ['Para cobrar hoy', c => c.estado === 'CARTERA' && !c.aFecha], fecha: ['A fecha', c => c.estado === 'CARTERA' && c.aFecha], todos: ['Toda la cartera', c => c.estado === 'CARTERA'],
     cobrados: ['Cobrados', c => c.estado === 'COBRADO'], protes: ['Protestados', c => c.estado === 'PROTESTADO'] };
   let fil = 'listos', q = '';
-  render(m, `<div class="row" style="margin-bottom:6px"><h2 style="margin:0" class="grow">Cheques</h2>${['RENDICION', 'SUPERVISOR', 'ADMIN'].includes(S.sess.rol) ? '<button class="btn ghost" id="chcar" type="button">Cargar planilla de cheques</button>' : ''}</div><p class="lead" style="margin:0 0 12px">Márcalos cuando los cobres.</p>
+  render(m, `<div class="row" style="margin-bottom:6px"><h2 style="margin:0" class="grow">Cheques</h2><button class="btn ghost" id="chdia" type="button">Descargar cheques por día</button>${['RENDICION', 'SUPERVISOR', 'ADMIN'].includes(S.sess.rol) ? '<button class="btn ghost" id="chcar" type="button">Cargar planilla de cheques</button>' : ''}</div><p class="lead" style="margin:0 0 12px">Márcalos cuando los cobres.</p>
     <div class="kpis"><div><span>En cartera</span><b>${clp(suma(cartera))}</b><small>${cartera.length} cheque${cartera.length === 1 ? '' : 's'}</small></div>
       <div><span>Se pueden cobrar hoy</span><b>${clp(suma(listos))}</b><small>${listos.length} al día</small></div>
       <div><span>A fecha (próximos 7 días)</span><b>${clp(suma(semana))}</b><small>${semana.length} cheque${semana.length === 1 ? '' : 's'}</small></div></div>
@@ -2601,6 +2601,17 @@ async function vCheques(m) {
   const barra = () => { const xs = todos.filter(c => sel.has(c.clave)); $('#chb').hidden = !xs.length; $('#chn').textContent = xs.length; $('#cht').textContent = clp(suma(xs));
     const cartera_ = fil === 'listos' || fil === 'fecha' || fil === 'todos'; $('#chc').hidden = !cartera_; $('#chp').hidden = !cartera_; $('#chfw').hidden = !cartera_; $('#chv').hidden = cartera_; };
   if ($('#chcar')) $('#chcar').onclick = () => cargarChequesUI(() => ir('cheques', true));
+  $('#chdia').onclick = () => hojaForm('Cheques recibidos por día', 'Baja un Excel con los cheques recibidos entre estas dos fechas, día por día, con el total de cada día.',
+    [{ id: 'd', label: 'Desde', tipo: 'fecha', valor: hoy.slice(0, 8) + '01' }, { id: 'h', label: 'Hasta', tipo: 'fecha', valor: hoy }],
+    'Descargar Excel', async v => {
+      try {
+        if (!v.d || !v.h || v.d > v.h) throw new Error('Elige un período válido (desde no puede ser después de hasta).');
+        const x = await api('listarCheques', S.sess.token, v.d, v.h);
+        const xs = (x.cheques || []).filter(c => c.recibido && String(c.recibido).slice(0, 10) >= v.d && String(c.recibido).slice(0, 10) <= v.h);
+        if (!xs.length) throw new Error('No hay cheques recibidos entre esas fechas.');
+        await cargarXLSX(); descargarChequesPorDia(xs, v.d, v.h); toast('Excel descargado');
+      } catch (e) { toast(e.message || 'No se pudo armar el Excel.', true); throw e; }
+    });
   $('#chf').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; fil = b.dataset.f; sel.clear(); $$('#chf button').forEach(x => x.classList.toggle('on', x === b)); lista(); };
   $('#chq').oninput = e => { q = e.target.value; lista(); };
   $('#chl').onchange = e => { const k = e.target.dataset.k; if (k === undefined) return; e.target.checked ? sel.add(k) : sel.delete(k); barra(); };
@@ -2615,6 +2626,43 @@ async function vCheques(m) {
   $('#chp').onclick = () => marcar('PROTESTADO', 'Marcados como protestados');
   $('#chv').onclick = () => marcar('CARTERA', 'Devueltos a la cartera');
   lista();
+}
+
+/** v379: detalle de cheques RECIBIDOS por día (hoja POR DÍA con subtotal de cada día y hoja RESUMEN). Se arma en el navegador. */
+function descargarChequesPorDia(xs, desde, hasta) {
+  const serial = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000) : ''; };
+  const dd = iso => { const [a, m, d] = String(iso).slice(0, 10).split('-'); return d + '-' + m + '-' + a; };
+  const dias = {}; xs.forEach(c => { const k = String(c.recibido).slice(0, 10); (dias[k] = dias[k] || []).push(c); });
+  const orden = Object.keys(dias).sort();
+  const head = ['Fecha recibido', 'Cliente', 'RUT', 'Documento', 'Origen', 'Vendedor', 'N° cheque', 'Banco', 'Fecha del cheque', 'Tipo', 'Estado', 'Monto'];
+  const ws = {}, put = (c, f, v) => { ws[String.fromCharCode(65 + c) + f] = v; };
+  const T = (v, st) => ({ t: 's', v: v == null ? '' : String(v) });
+  head.forEach((h, i) => put(i, 1, T(h)));
+  let f = 2; const subt = [], res = [];
+  orden.forEach(k => {
+    const cs = dias[k].slice().sort((a, b) => String(a.cliente).localeCompare(String(b.cliente), 'es')), ini = f;
+    cs.forEach(c => {
+      const aF = c.fechaCheque && c.fechaCheque > k;                        // a fecha = se puede cobrar después del día en que se recibió
+      put(0, f, { t: 'n', v: serial(k), z: 'dd-mm-yyyy' }); put(1, f, T(c.cliente || 'Sin nombre')); put(2, f, T(c.rut)); put(3, f, T(c.documento)); put(4, f, T(c.origen)); put(5, f, T(c.vendedor));
+      put(6, f, T(c.numero)); put(7, f, T(c.banco)); put(8, f, c.fechaCheque ? { t: 'n', v: serial(c.fechaCheque), z: 'dd-mm-yyyy' } : T(''));
+      put(9, f, T(c.fechaCheque ? (aF ? 'A fecha' : 'Al día') : '')); put(10, f, T(c.estado === 'COBRADO' ? 'Cobrado' : c.estado === 'PROTESTADO' ? 'Protestado' : 'En cartera'));
+      put(11, f, { t: 'n', v: c.monto, z: '#,##0' }); f++; });
+    const tot = cs.reduce((t, c) => t + c.monto, 0);
+    put(0, f, T('TOTAL ' + dd(k) + ' · ' + cs.length + ' cheque' + (cs.length === 1 ? '' : 's'))); put(11, f, { t: 'n', f: 'SUM(L' + ini + ':L' + (f - 1) + ')', v: tot, z: '#,##0' });
+    subt.push(f); res.push([k, cs.length, tot, cs.filter(c => !(c.fechaCheque && c.fechaCheque > k)).reduce((t, c) => t + c.monto, 0), cs.filter(c => c.fechaCheque && c.fechaCheque > k).reduce((t, c) => t + c.monto, 0)]);
+    f += 2; });
+  const totalG = res.reduce((t, r) => t + r[2], 0);
+  put(0, f, T('TOTAL DEL PERÍODO · ' + xs.length + ' cheque' + (xs.length === 1 ? '' : 's'))); put(11, f, { t: 'n', f: subt.map(r => 'L' + r).join('+'), v: totalG, z: '#,##0' });
+  ws['!ref'] = 'A1:L' + f; ws['!cols'] = [14, 34, 13, 22, 16, 16, 12, 14, 15, 9, 11, 13].map(w => ({ wch: w })); ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'POR DIA');
+  const rs = {}, rp = (c, r, v) => { rs[String.fromCharCode(65 + c) + r] = v; };
+  ['Día', 'Cheques', 'Total', 'Al día', 'A fecha'].forEach((h, i) => rp(i, 1, T(h)));
+  res.forEach((r, i) => { const n = i + 2; rp(0, n, { t: 'n', v: serial(r[0]), z: 'dd-mm-yyyy' }); rp(1, n, { t: 'n', v: r[1] }); [2, 3, 4].forEach(j => rp(j, n, { t: 'n', v: r[j], z: '#,##0' })); });
+  const u = res.length + 1, t = u + 1; rp(0, t, T('TOTAL')); rp(1, t, { t: 'n', f: 'SUM(B2:B' + u + ')', v: xs.length });
+  [[2, 2], [3, 3], [4, 4]].forEach(([c, j]) => rp(c, t, { t: 'n', f: 'SUM(' + String.fromCharCode(65 + c) + '2:' + String.fromCharCode(65 + c) + u + ')', v: res.reduce((a, r) => a + r[j], 0), z: '#,##0' }));
+  rs['!ref'] = 'A1:E' + t; rs['!cols'] = [14, 10, 14, 14, 14].map(w => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, rs, 'RESUMEN');
+  XLSX.writeFile(wb, 'Cheques recibidos ' + desde + ' a ' + hasta + '.xlsx');
 }
 
 /** v376: planilla de créditos como la de control, con TODOS los créditos (clientes, supermercados y distribuidores).

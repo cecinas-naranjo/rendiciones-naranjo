@@ -148,9 +148,18 @@ function cargarChequesCartera($token, $filas = [], $aplicar = false) {
     error_log('cargarChequesCartera por ' . $u['usuario'] . ': ' . count($nuevos) . ' cheques');
     $res['aplicado'] = true; return $res;
 }
-function listarCheques($token) {
+function listarCheques($token, $recDesde = '', $recHasta = '') {
     auth($token, ['RENDICION', 'SUPERVISOR', 'GERENCIA']);
-    $hoy = hoy(); $desde = suma_dias($hoy, -45);
+    $hoy = hoy();
+    if ($recDesde !== '' && $recHasta !== '') {          // v379: cheques RECIBIDOS en un período (todos los estados), para el detalle por día
+        $a = norm_fecha($recDesde); $b = norm_fecha($recHasta);
+        if (!$a || !$b || $a > $b) falla('Elige un período válido.');
+        if (suma_dias($a, 400) < $b) falla('El período puede ser de hasta 13 meses.');
+        $xs = array_values(array_filter(cheques_todos(), fn($c) => ($c['recibido'] ?? '') !== '' && substr((string)$c['recibido'], 0, 10) >= $a && substr((string)$c['recibido'], 0, 10) <= $b));
+        usort($xs, fn($p, $q) => strcmp((string)$p['recibido'], (string)$q['recibido']) ?: strcmp((string)$p['cliente'], (string)$q['cliente']));
+        return ['hoy' => $hoy, 'cheques' => $xs, 'desde' => $a, 'hasta' => $b];
+    }
+    $desde = suma_dias($hoy, -45);
     $xs = array_values(array_filter(cheques_todos(), fn($c) => $c['estado'] !== 'COBRADO' || (string)$c['fechaEstado'] >= $desde));
     usort($xs, fn($p, $q) => strcmp($p['fechaCheque'] ?: $p['recibido'] ?: '', $q['fechaCheque'] ?: $q['recibido'] ?: ''));
     return ['hoy' => $hoy, 'cheques' => $xs];
