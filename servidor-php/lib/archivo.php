@@ -13,13 +13,18 @@ function ruta_rendicion(string $fecha, bool $borrador): string {
     $nombre = 'Rendición ' . $d . '-' . $m . '-' . $a . '.xlsx';
     return $borrador ? archivos_base() . '/Rendiciones/Borradores/BORRADOR ' . $nombre : archivos_base() . '/Rendiciones/' . $a . '/' . $m . ' ' . MESES_ES[(int)$m - 1] . '/' . $nombre;
 }
+/** Excel de UN vendedor (borrador): Rendiciones/Borradores/<vendedor> dd-mm-aaaa.xlsx */
+function ruta_vendedor(string $fecha, string $vendedor): string {
+    [$a, $m, $d] = explode('-', $fecha); $v = trim(preg_replace('/[^\p{L}\p{N} .-]+/u', '_', $vendedor));
+    return archivos_base() . '/Rendiciones/Borradores/' . ($v ?: 'vendedor') . ' ' . $d . '-' . $m . '-' . $a . '.xlsx';
+}
 function clave_firma(): string { global $CONFIG; return (string)(cfg('clave_firma') ?: hash('sha256', 'naranjo|' . json_encode($CONFIG))); }
 function firma_archivo(string $fecha, string $tipo, int $exp): string { return hash_hmac('sha256', $fecha . '|' . $tipo . '|' . $exp, clave_firma()); }
 /** Enlace de descarga válido 24 horas. $tipo: 'D' definitivo, 'B' borrador. */
-function url_archivo(string $fecha, string $tipo): string {
+function url_archivo(string $fecha, string $tipo, string $vend = ''): string {
     $exp = time() + 86400; $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
     $base = cfg('url_publica') ?: (($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/\\'));
-    return rtrim($base, '/') . '/descargar.php?f=' . $fecha . '&t=' . $tipo . '&e=' . $exp . '&s=' . firma_archivo($fecha, $tipo, $exp);
+    return rtrim($base, '/') . '/descargar.php?f=' . $fecha . '&t=' . $tipo . ($vend !== '' ? '&v=' . rawurlencode($vend) : '') . '&e=' . $exp . '&s=' . firma_archivo($fecha, $tipo . $vend, $exp);
 }
 
 /* ---------- hoja en memoria (como Hoja_) ---------- */
@@ -84,11 +89,11 @@ function suma_pagos(array $d, string $forma, string $banco = ''): float { $t = 0
 /* ---------- hoja de un vendedor ---------- */
 function hoja_vendedor(XlsxLibro $L, string $fecha, array $t, ?array $u, array $datos): void {
     $v = $t['vendedor'];
-    $H = new HojaX(strpos($v, 'DIST:') === 0 ? ($t['nombre'] ?: $v) : $v, 15);
+    $H = new HojaX(strpos($v, 'DIST:') === 0 ? ($t['nombre'] ?: $v) : $v, 16);
     $fechaTxt = implode('-', array_reverse(explode('-', $fecha)));
     $H->titulo('RENDICIÓN ' . mb_strtoupper($u ? $u['nombre'] : ($t['nombre'] ?: $v)), 'Fecha: ' . $fechaTxt . ($u && $u['terminales'] ? '    Terminal Mi DTE: ' . $u['terminales'] : '') . '    Cecinas Naranjo');
     $H->seccion('CUADRATURA', 5);
-    $cuadIni = count($H->g) + 1; $CUAD = 19;
+    $cuadIni = count($H->g) + 1; $CUAD = 20;
     for ($i = 0; $i < $CUAD; $i++) $H->fila();
     $H->fila();
 
@@ -119,16 +124,16 @@ function hoja_vendedor(XlsxLibro $L, string $fecha, array $t, ?array $u, array $
     }
     $tr = function ($d, $b) { $s = 0; foreach ($d['pagos'] as $p) if (($p['forma'] === 'TRANSFERENCIA' || $p['forma'] === 'DEP_EFECTIVO') && ($p['banco'] === $b || ($b === 'BICE' && !in_array($p['banco'], BANCOS_RES, true)))) $s += $p['monto']; return $s; };
     $V = $H->tabla('VENTAS DEL DÍA', [['h' => 'CLIENTE'], ['h' => 'RUT'], ['h' => 'DOCUMENTO'], ['h' => 'FOLIO'], ['h' => 'MONTO', 't' => '$', 'sum' => 1], ['h' => 'CONDICIÓN'],
-        ['h' => 'EFECTIVO', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. BICE', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. ESTADO', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. SANTANDER', 't' => '$', 'sum' => 1],
+        ['h' => 'EFECTIVO', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. BICE', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. ESTADO', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. SANTANDER', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. ITAU', 't' => '$', 'sum' => 1],
         ['h' => 'CHEQUE', 't' => '$', 'sum' => 1], ['h' => 'CRÉDITO', 't' => '$', 'sum' => 1], ['h' => 'NOTA CRÉDITO', 't' => '$', 'sum' => 1], ['h' => 'DESCUENTO', 't' => '$', 'sum' => 1], ['h' => 'DEPOSITADO EN']],
         array_map(function ($d) use ($tr, $datos) { $cr = suma_pagos($d, 'CREDITO');
             return [$d['cliente'], $d['rut'] ?: '', str_replace(' Electrónica', '', $d['tipo']), folio_val($d['folio']), $d['total'], $cr >= $d['total'] ? 'Crédito' : ($cr ? 'Mixto' : 'Contado'),
-                suma_pagos($d, 'EFECTIVO'), $tr($d, 'BICE'), $tr($d, 'ESTADO'), $tr($d, 'SANTANDER'), suma_pagos($d, 'CHEQUE'), $cr, suma_pagos($d, 'NOTA_CREDITO'), $d['descAprob'], $datos['depDe'][$d['folio_key']] ?? '']; }, $docs), 'Sin documentos');
+                suma_pagos($d, 'EFECTIVO'), $tr($d, 'BICE'), $tr($d, 'ESTADO'), $tr($d, 'SANTANDER'), $tr($d, 'ITAU'), suma_pagos($d, 'CHEQUE'), $cr, suma_pagos($d, 'NOTA_CREDITO'), $d['descAprob'], $datos['depDe'][$d['folio_key']] ?? '']; }, $docs), 'Sin documentos');
     $cm = fn($c, $f, $b = '') => $c['forma'] === $f && ($b === '' || $c['banco'] === $b) ? num($c['monto']) : 0;
     $C = $H->tabla('COBRANZA (pagos de créditos anteriores)', [['h' => 'CLIENTE'], ['h' => 'RUT'], ['h' => 'FOLIO'], ['h' => 'EFECTIVO', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. BICE', 't' => '$', 'sum' => 1],
-        ['h' => 'TRANSF. ESTADO', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. SANTANDER', 't' => '$', 'sum' => 1], ['h' => 'CHEQUE', 't' => '$', 'sum' => 1], ['h' => 'DEPOSITADO EN'], ['h' => 'COMPROBANTE']],
+        ['h' => 'TRANSF. ESTADO', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. SANTANDER', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. ITAU', 't' => '$', 'sum' => 1], ['h' => 'CHEQUE', 't' => '$', 'sum' => 1], ['h' => 'DEPOSITADO EN'], ['h' => 'COMPROBANTE']],
         array_map(fn($c) => [$c['cliente'], $c['rut'], $c['folio'], $cm($c, 'EFECTIVO'), $cm($c, 'TRANSFERENCIA', 'BICE') + $cm($c, 'DEP_EFECTIVO', 'BICE'), $cm($c, 'TRANSFERENCIA', 'ESTADO') + $cm($c, 'DEP_EFECTIVO', 'ESTADO'),
-            $cm($c, 'TRANSFERENCIA', 'SANTANDER') + $cm($c, 'DEP_EFECTIVO', 'SANTANDER'), $cm($c, 'CHEQUE'), $datos['depDe']['C:' . $c['id']] ?? '', link_adj($c)], $cob));
+            $cm($c, 'TRANSFERENCIA', 'SANTANDER') + $cm($c, 'DEP_EFECTIVO', 'SANTANDER'), $cm($c, 'TRANSFERENCIA', 'ITAU') + $cm($c, 'DEP_EFECTIVO', 'ITAU'), $cm($c, 'CHEQUE'), $datos['depDe']['C:' . $c['id']] ?? '', link_adj($c)], $cob));
     $G = $H->tabla('GASTOS', [['h' => 'CONCEPTO'], ['h' => 'N° BOLETA'], ['h' => 'MONTO', 't' => '$', 'sum' => 1], ['h' => 'OBSERVACIÓN'], ['h' => 'FOTO / ARCHIVO']],
         array_map(fn($x) => [$x['concepto'], $x['respaldo'], num($x['monto']), $x['obs'], link_adj($x)], $gas));
     $D = $H->tabla('DEPÓSITOS DE EFECTIVO A LA EMPRESA', [['h' => 'BANCO'], ['h' => 'N° OPERACIÓN'], ['h' => 'MONTO DEPOSITADO', 't' => '$', 'sum' => 1], ['h' => 'EFECTIVO QUE INCLUYE', 't' => '$', 'sum' => 1], ['h' => 'DIFERENCIA', 't' => '$', 'sum' => 1], ['h' => 'FOLIOS INCLUIDOS'], ['h' => 'COMPROBANTE']],
@@ -142,12 +147,12 @@ function hoja_vendedor(XlsxLibro $L, string $fecha, array $t, ?array $u, array $
     // CUADRATURA con fórmulas hacia los totales de cada tabla
     $cx = $datos['conteo'][$v] ?? null; $contEf = null; if ($cx) { $contEf = num($cx['monedas']); foreach (BILLETES as $b) $contEf += $b * num($cx['b' . $b]); }
     $lineas = [
-        ['Venta documentada', '=' . col_ref($V, 4)], ['(−) Notas de crédito', '=' . col_ref($V, 12)], ['(−) Crédito y cheques de ventas', '=' . col_ref($V, 11) . '+' . col_ref($V, 10)],
-        ['(−) Descuentos autorizados', '=' . col_ref($V, 13)], ['Venta contado', '=D{0}-D{1}-D{2}-D{3}-D{11}'],
-        ['Transferencias BICE', '=' . col_ref($V, 7) . '+' . col_ref($C, 4)], ['Transferencias Estado', '=' . col_ref($V, 8) . '+' . col_ref($C, 5)], ['Transferencias Santander', '=' . col_ref($V, 9) . '+' . col_ref($C, 6)],
-        ['Cheques', '=' . col_ref($V, 10) . '+' . col_ref($C, 7)], ['Efectivo de ventas', '=' . col_ref($V, 6)], ['(+) Efectivo de cobranza', '=' . col_ref($C, 3)],
+        ['Venta documentada', '=' . col_ref($V, 4)], ['(−) Notas de crédito', '=' . col_ref($V, 13)], ['(−) Crédito y cheques de ventas', '=' . col_ref($V, 12) . '+' . col_ref($V, 11)],
+        ['(−) Descuentos autorizados', '=' . col_ref($V, 14)], ['Venta contado', '=D{0}-D{1}-D{2}-D{3}-D{12}'],
+        ['Transferencias BICE', '=' . col_ref($V, 7) . '+' . col_ref($C, 4)], ['Transferencias Estado', '=' . col_ref($V, 8) . '+' . col_ref($C, 5)], ['Transferencias Santander', '=' . col_ref($V, 9) . '+' . col_ref($C, 6)], ['Transferencias Itaú', '=' . col_ref($V, 10) . '+' . col_ref($C, 7)],
+        ['Cheques', '=' . col_ref($V, 11) . '+' . col_ref($C, 8)], ['Efectivo de ventas', '=' . col_ref($V, 6)], ['(+) Efectivo de cobranza', '=' . col_ref($C, 3)],
         ['(−) Devoluciones (merma / reproceso)', num($t['devoluciones'])], ['(−) Gastos del día (cubiertos con la plata de la ruta)', '=' . col_ref($G, 2)], ['(−) Depositado a la empresa', '=' . col_ref($D, 2)],
-        ['EFECTIVO A ENTREGAR (en mano, después de gastos)', '=D{9}+D{10}-D{11}-D{12}-D{13}'], ['Efectivo recibido', $contEf !== null ? $contEf : ''], ['DIFERENCIA', '=IF(D{15}="","",D{15}-D{14})'],
+        ['EFECTIVO A ENTREGAR (en mano, después de gastos)', '=D{10}+D{11}-D{12}-D{13}-D{14}'], ['Efectivo recibido', $contEf !== null ? $contEf : ''], ['DIFERENCIA', '=IF(D{16}="","",D{16}-D{15})'],
         ['Falta reponer gastos desde caja chica (repuesto: $' . plata($t['reposicion']) . ')', max(0, num($t['gastos']) - num($t['reposicion']))],
         ['Firma vendedor: ____________________        Firma recibe: ____________________', ''],
     ];
@@ -155,18 +160,18 @@ function hoja_vendedor(XlsxLibro $L, string $fecha, array $t, ?array $u, array $
         $f = is_numeric($l[1]) && !is_string($l[1]) ? $l[1] : preg_replace_callback('/\{(\d+)\}/', fn($m) => (string)($cuadIni + (int)$m[1]), (string)$l[1]);
         $H->g[$cuadIni - 1 + $i] = array_pad([$l[0], '', '', $f], $H->W, '');
         $r = $cuadIni + $i;
-        if ($i === 18) { $H->op($r, 1, 1, 8, ['merge' => 1, 'color' => '595959', 'valign' => 'bottom']); continue; }
+        if ($i === 19) { $H->op($r, 1, 1, 8, ['merge' => 1, 'color' => '595959', 'valign' => 'bottom']); continue; }
         $H->op($r, 1, 1, 3, ['merge' => 1]); $H->op($r, 4, 1, 1, ['fmt' => EST_DINERO]);
-        if (in_array($i, [4, 14, 16], true)) $H->op($r, 1, 1, 4, ['bold' => 1, 'bg' => $i === 14 ? EST_GRIS : EST_GRIS_CLARO]);
-        if ($i === 14) $H->op($r, 4, 1, 1, ['bg' => EST_AMARILLO]);
+        if (in_array($i, [4, 15, 17], true)) $H->op($r, 1, 1, 4, ['bold' => 1, 'bg' => $i === 15 ? EST_GRIS : EST_GRIS_CLARO]);
         if ($i === 15) $H->op($r, 4, 1, 1, ['bg' => EST_AMARILLO]);
+        if ($i === 16) $H->op($r, 4, 1, 1, ['bg' => EST_AMARILLO]);
     }
-    $H->op($cuadIni, 1, 18, 4, ['border' => 'all']);
-    $H->aLibro($L, [260, 95, 95, 70, 95, 80, 90, 95, 105, 120, 85, 90, 95, 85, 110]);
+    $H->op($cuadIni, 1, 19, 4, ['border' => 'all']);
+    $H->aLibro($L, [260, 95, 95, 70, 95, 80, 90, 95, 105, 120, 95, 85, 90, 95, 85, 110]);
 }
 
 /* ---------- el libro completo ---------- */
-function generar_archivo(string $fecha, array $r, bool $borrador): string {
+function generar_archivo(string $fecha, array $r, bool $borrador, ?string $solo = null): string {
     $f = explode('-', $fecha); $fechaTxt = $f[2] . '-' . $f[1] . '-' . $f[0];
     $docs = docs_del_dia($fecha);
     $cob = por_fecha('COBRANZA', $fecha); $gas = por_fecha('GASTOS', $fecha); $depsRaw = por_fecha('DEPOSITOS', $fecha);
@@ -200,19 +205,20 @@ function generar_archivo(string $fecha, array $r, bool $borrador): string {
     $datos = ['docs' => $docs, 'cob' => $cob, 'gas' => $gas, 'deps' => $deps, 'depDe' => $depDe, 'kilos' => $kilos, 'conteo' => $conteo];
 
     $L = new XlsxLibro();
-    foreach ($r['porVendedor'] as $t) hoja_vendedor($L, $fecha, $t, $usuarios[$t['vendedor']] ?? null, $datos);
+    foreach ($r['porVendedor'] as $t) { if ($solo !== null && $t['vendedor'] !== $solo) continue; hoja_vendedor($L, $fecha, $t, $usuarios[$t['vendedor']] ?? null, $datos); }
+    if ($solo !== null) { $ruta = ruta_vendedor($fecha, $solo); $L->guardar($ruta); return $ruta; }   // solo la hoja de ese vendedor
 
-    $R = new HojaX('RESUMEN', 17); $R->titulo('RESUMEN RENDICIÓN ' . $fechaTxt, 'Cecinas Naranjo');
+    $R = new HojaX('RESUMEN', 18); $R->titulo('RESUMEN RENDICIÓN ' . $fechaTxt, 'Cecinas Naranjo');
     $R->tabla('', [['h' => 'VENDEDOR'], ['h' => 'DOCS', 'sum' => 1], ['h' => 'VENTA', 't' => '$', 'sum' => 1], ['h' => 'CRÉDITO TOTAL (incl. cheques)', 't' => '$', 'sum' => 1], ['h' => 'DESCUENTOS', 't' => '$', 'sum' => 1],
-        ['h' => 'EFECTIVO', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. BICE', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. ESTADO', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. SANTANDER', 't' => '$', 'sum' => 1],
+        ['h' => 'EFECTIVO', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. BICE', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. ESTADO', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. SANTANDER', 't' => '$', 'sum' => 1], ['h' => 'TRANSF. ITAU', 't' => '$', 'sum' => 1],
         ['h' => '· EN CHEQUE', 't' => '$', 'sum' => 1], ['h' => 'COBRANZA', 't' => '$', 'sum' => 1], ['h' => 'GASTOS', 't' => '$', 'sum' => 1], ['h' => 'DEPÓSITOS', 't' => '$', 'sum' => 1],
         ['h' => 'EFECTIVO A ENTREGAR', 't' => '$', 'sum' => 1], ['h' => 'KG VENDIDOS', 't' => 'kg', 'sum' => 1], ['h' => 'KG FACTURADOS', 't' => 'kg', 'sum' => 1], ['h' => 'DIF. KILOS $', 't' => '$', 'sum' => 1]],
-        array_map(fn($t) => [($usuarios[$t['vendedor']]['nombre'] ?? '') ?: ($t['nombre'] ?: $t['vendedor']), $t['documentos'], $t['venta'], $t['credito'], $t['descuentos'], $t['EFECTIVO'], $t['bancos']['BICE'], $t['bancos']['ESTADO'], $t['bancos']['SANTANDER'],
+        array_map(fn($t) => [($usuarios[$t['vendedor']]['nombre'] ?? '') ?: ($t['nombre'] ?: $t['vendedor']), $t['documentos'], $t['venta'], $t['credito'], $t['descuentos'], $t['EFECTIVO'], $t['bancos']['BICE'], $t['bancos']['ESTADO'], $t['bancos']['SANTANDER'], $t['bancos']['ITAU'],
             $t['CHEQUE'], $t['cobranza'], $t['gastos'], $t['depositos'], $t['efectivoEntregar'], $t['kilos']['vendido'], $t['kilos']['facturado'], $t['kilos']['diferenciaPesos']], $r['porVendedor']));
     $sumM = fn($a) => array_sum(array_map(fn($x) => num($x['monto']), $a));
     $prov = por_fecha('PROVEEDORES', $fecha); $cons = por_fecha('CONSUMO', $fecha);
     $R->tabla('OTROS MOVIMIENTOS', [['h' => 'CONCEPTO'], ['h' => 'MONTO', 't' => '$']], [['Proveedores', $sumM($prov)], ['Consumo (venta en bodega)', $sumM($cons)], ['Gastos generales', $sumM(array_filter($gas, fn($x) => $x['responsable'] === 'GENERAL'))]]);
-    $R->aLibro($L, [150, 55, 100, 100, 90, 100, 100, 105, 120, 90, 95, 85, 95, 120, 90, 100, 130]);
+    $R->aLibro($L, [150, 55, 100, 100, 90, 100, 100, 105, 120, 100, 90, 95, 85, 95, 120, 90, 100, 130]);
 
     $P = new HojaX('PROVEEDORES', 7); $P->titulo('PROVEEDORES ' . $fechaTxt);
     $P->tabla('', [['h' => 'PROVEEDOR'], ['h' => 'DOCUMENTO'], ['h' => 'FOLIO'], ['h' => 'MONTO', 't' => '$', 'sum' => 1], ['h' => 'FORMA DE PAGO'], ['h' => 'OBSERVACIÓN'], ['h' => 'ARCHIVO']],

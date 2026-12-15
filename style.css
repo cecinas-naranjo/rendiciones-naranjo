@@ -1561,3 +1561,8 @@ details.dpl .dfolio{padding:6px 0}
 @media (max-width:899px){
   .fpop{position:fixed;left:50%;right:auto;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 62px);width:min(292px,calc(100vw - 24px))}
 }
+
+/* v383: cuatro bancos (BICE, Estado, Santander, Itaú) */
+.bancos,#dbs{grid-template-columns:repeat(4,1fr)}
+.adt.b3{grid-template-columns:repeat(4,1fr)}
+@media(max-width:380px){.adt.b3,.bancos,#dbs{grid-template-columns:1fr 1fr}}

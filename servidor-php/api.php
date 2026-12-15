@@ -55,7 +55,7 @@ $API = [
     'getDespacho' => 'getDespacho', 'saveDespacho' => 'saveDespacho', 'getSugerido' => 'getSugerido', 'listarDevoluciones' => 'listarDevoluciones',
     'guardarDevolucion' => 'guardarDevolucion', 'asignarDevolucionCliente' => 'asignarDevolucionCliente', 'completarDevolucion' => 'completarDevolucion', 'borrarDevolucion' => 'borrarDevolucion',
     'getResumen' => 'getResumen', 'getInspeccion' => 'getInspeccion', 'cerrarRendicion' => 'cerrarRendicion', 'reabrirRendicion' => 'reabrirRendicion', 'archivoRendicion' => 'archivoRendicion',
-    'vistaPreviaRendicion' => 'vistaPreviaRendicion', 'getConteoEfectivo' => 'getConteoEfectivo', 'guardarConteoEfectivo' => 'guardarConteoEfectivo', 'getAvance' => 'getAvance',
+    'vistaPreviaRendicion' => 'vistaPreviaRendicion', 'vistaPreviaVendedor' => 'vistaPreviaVendedor', 'getConteoEfectivo' => 'getConteoEfectivo', 'guardarConteoEfectivo' => 'guardarConteoEfectivo', 'getAvance' => 'getAvance',
     'cargarCreditos' => 'cargarCreditos', 'vincularRut' => 'vincularRut', 'reintentarRut' => 'reintentarRut', 'asignarVendedor' => 'asignarVendedor',
     'listarCheques' => 'listarCheques', 'marcarCheque' => 'marcarCheque', 'cargarChequesCartera' => 'cargarChequesCartera', 'listarNotasCredito' => 'listarNotasCredito', 'marcarNotaEmitida' => 'marcarNotaEmitida',
     'historialCreditos' => 'historialCreditos', 'listarBoletasSinCliente' => 'listarBoletasSinCliente',

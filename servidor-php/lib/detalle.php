@@ -2,7 +2,7 @@
 // Bloque 2a: detallar folios (forma de pago de cada documento). Port de guardarDetalle, guardarDetalleVarios, guardarVarios, asignarClienteDoc.
 
 const FORMAS = ['EFECTIVO','TRANSFERENCIA','DEP_EFECTIVO','CHEQUE','CREDITO','NOTA_CREDITO'];
-const BANCOS_EMPRESA = ['BICE','ESTADO','SANTANDER'];
+const BANCOS_EMPRESA = ['BICE','ESTADO','SANTANDER','ITAU'];
 
 /** Un cheque debe traer número, banco emisor y fecha de cobro; el titular es opcional. */
 function datos_cheque(array $p): array {

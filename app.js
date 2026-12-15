@@ -1256,7 +1256,7 @@ function abrirAdelanto(vend, alCerrar, edit) {
     $('#adPg', ov).innerHTML = lineas.map((l, i) => `<div class="adln" data-i="${i}">
       ${n > 1 ? `<div class="row" style="margin:6px 0 2px"><b>Pago ${i + 1}</b><span class="grow"></span><button type="button" class="btn ghost sm" data-q>Quitar</button></div>` : ''}
       <div class="adt" data-fs>${FORMAS_AD.map(([f, nm]) => `<button type="button" data-f="${f}" class="${l.forma === f ? 'on' : ''}">${ICO_AD[f] || ''}<span>${nm}</span></button>`).join('')}</div>
-      ${l.forma === 'TRANSFERENCIA' ? `<div class="adh sub">¿A qué banco?</div><div class="adt b3" data-bs>${['BICE', 'ESTADO', 'SANTANDER'].map(b => `<button type="button" data-b="${b}" class="${l.banco === b ? 'on' : ''}">${b.charAt(0) + b.slice(1).toLowerCase()}</button>`).join('')}</div>` : ''}
+      ${l.forma === 'TRANSFERENCIA' ? `<div class="adh sub">¿A qué banco?</div><div class="adt b3" data-bs>${['BICE', 'ESTADO', 'SANTANDER', 'ITAU'].map(b => `<button type="button" data-b="${b}" class="${l.banco === b ? 'on' : ''}">${b.charAt(0) + b.slice(1).toLowerCase()}</button>`).join('')}</div>` : ''}
       ${l.forma === 'CHEQUE' ? camposCheque(l.ch, 'ad' + i) : ''}
       ${n > 1 ? `<label class="f" style="margin:8px 0 0">Monto de este pago $<input class="in n" data-m inputmode="numeric" value="${esc(l.monto)}"></label>` : ''}</div>`).join('') + (n > 1 ? '<div id="adRest"></div>' : '');
     $$('.cheque', ov).forEach(avisoTipoCheque); resto(); pasos();
@@ -2859,9 +2859,16 @@ async function abrirVendedor(usuario) {
   };
   pintar();
   $('.foot', ov).innerHTML = `${pend.length ? '<button class="btn ghost" id="dDet">Detallar pendientes</button>' : ''}<span class="grow"></span>
-    <button class="btn ghost" id="cx">Cerrar</button><button class="btn cu" id="dImp">Imprimir inspección</button>`;
+    <button class="btn ghost" id="cx">Cerrar</button>${S.sess.rol === 'GERENCIA' ? '' : '<button class="btn ghost" id="dXls">Descargar Excel</button>'}<button class="btn cu" id="dImp">Imprimir inspección</button>`;
   $('#cx', ov).onclick = cerrar;
   $('#dImp', ov).onclick = () => imprimirInspeccion(usuario);
+  // v383: Excel (borrador) con solo la hoja de este vendedor, con lo que lleva hasta ahora
+  if ($('#dXls', ov)) $('#dXls', ov).onclick = async e => {
+    const fin = botonOcupado(e.currentTarget, 'Armando…');
+    try { const r = await api('vistaPreviaVendedor', S.sess.token, S.fecha, usuario); if (r && r.url) window.open(r.url, '_blank'); else toast('No se pudo armar el Excel.', true); }
+    catch (x) { toast(x.message || 'No se pudo armar el Excel.', true); }
+    fin();
+  };
   if ($('#dDet', ov)) $('#dDet', ov).onclick = () => { ov.remove(); S.vend = usuario; S.filtro = 'pend'; ir('folios'); };
 }
 
@@ -4847,7 +4854,7 @@ async function vCajaChica(m) {
 // v382: «Bancos» (Caja): lo que fue a los bancos del día elegido (transferencias de ventas y cobranza + depósitos de efectivo)
 async function vBancos(m) {
   const ins = await api('getInspeccion', S.sess.token, S.fecha, '');
-  const BS = ['BICE', 'ESTADO', 'SANTANDER'], bn = b => BS.includes(String(b || '').toUpperCase()) ? String(b).toUpperCase() : 'OTRO';
+  const BS = ['BICE', 'ESTADO', 'SANTANDER', 'ITAU'], bn = b => BS.includes(String(b || '').toUpperCase()) ? String(b).toUpperCase() : 'OTRO';
   const z = () => ({ venta: 0, cob: 0, dep: 0 }), tot = {}, por = [];
   [...BS, 'OTRO'].forEach(b => tot[b] = z());
   ((ins && ins.vendedores) || []).forEach(v => { const f = {}; [...BS, 'OTRO'].forEach(b => f[b] = z());
@@ -4881,7 +4888,7 @@ async function vPozo(m) {
     ${r.entradas.length ? `<table class="t"><thead><tr><th>Día</th><th class="m">Monedas contadas</th></tr></thead><tbody>${r.entradas.map(x => `<tr><td>${fcorta(x.fecha)}</td><td class="m"><b>+ ${clp(x.monto)}</b></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Todavía no se han contado monedas.</div>'}`);
   const b = $('#pzDep', m);
   if (b) b.onclick = () => hojaForm('Depósito de monedas', 'En el pozo hay ' + clp(r.saldo) + '. El monto que depositas baja el pozo.',
-    [{ id: 'm', label: 'Monto depositado', tipo: 'monto', ph: '$ 0' }, { id: 'f', label: 'Día', tipo: 'fecha', valor: hoyCL() }, { id: 'b', label: 'Banco', opciones: [['', 'Sin indicar']].concat((S.cat.bancos || ['BICE', 'ESTADO', 'SANTANDER']).map(x => [x, x])) }, { id: 'n', label: 'N° de operación (opcional)' }], 'Guardar depósito',
+    [{ id: 'm', label: 'Monto depositado', tipo: 'monto', ph: '$ 0' }, { id: 'f', label: 'Día', tipo: 'fecha', valor: hoyCL() }, { id: 'b', label: 'Banco', opciones: [['', 'Sin indicar']].concat((S.cat.bancos || ['BICE', 'ESTADO', 'SANTANDER', 'ITAU']).map(x => [x, x])) }, { id: 'n', label: 'N° de operación (opcional)' }], 'Guardar depósito',
     async v => { if (!(v.m > 0)) throw new Error('Escribe el monto.'); if (v.m > r.saldo) throw new Error('En el pozo solo hay ' + clp(r.saldo) + '.'); await llamar('guardarDepositoMonedas', { fecha: v.f, monto: v.m, banco: v.b, operacion: v.n }); toast('Depósito anotado'); ir('pozo', true); });
   $$('[data-d]', m).forEach(x => x.onclick = async () => { if (!confirm('¿Borrar este depósito? Las monedas vuelven al pozo.')) return; await llamar('borrarDepositoMonedas', x.dataset.d); toast('Depósito borrado'); ir('pozo', true); });
 }

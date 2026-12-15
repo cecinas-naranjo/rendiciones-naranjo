@@ -785,7 +785,8 @@
  "BANCOS": [
   "BICE",
   "ESTADO",
-  "SANTANDER"
+  "SANTANDER",
+  "ITAU"
  ],
  "BANCOS_CHEQUE": [
   "BANCO DE CHILE",

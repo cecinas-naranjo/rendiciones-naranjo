@@ -7,7 +7,7 @@ const RES_ROLES = ['RENDICION', 'SUPERVISOR', 'GERENCIA'];
 const BILLETES = [20000, 10000, 5000, 2000, 1000];
 const MONEDAS = [500, 100, 50, 10];
 const DIST_COB = 'DIST_COBRANZA', DIST_COB_NOMBRE = 'Cobranza de distribuidores (efectivo)';
-const BANCOS_RES = ['BICE', 'ESTADO', 'SANTANDER'];
+const BANCOS_RES = ['BICE', 'ESTADO', 'SANTANDER', 'ITAU'];
 
 function plata($n): string { return number_format(abs((float)$n), 0, ',', '.'); }
 function r0($n): int { return (int)round((float)$n); }
@@ -313,6 +313,15 @@ function vistaPreviaRendicion($token, $fecha) {
     if ($reg && $reg['estado'] === 'CERRADA' && is_file(ruta_rendicion($fecha, false))) return ['url' => url_archivo($fecha, 'D'), 'cerrada' => true];
     generar_archivo($fecha, resumen($fecha), true);
     return ['url' => url_archivo($fecha, 'B'), 'cerrada' => false];
+}
+
+/** Excel de la rendición de UN vendedor con lo que lleva hasta ahora (borrador; no cierra nada). */
+function vistaPreviaVendedor($token, $fecha, $vendedor) {
+    auth($token, ['RENDICION', 'SUPERVISOR', 'ADMIN']);
+    $r = resumen($fecha); $vendedor = (string)$vendedor;
+    if (!array_filter($r['porVendedor'], fn($t) => $t['vendedor'] === $vendedor)) falla('Ese vendedor no tiene movimientos en este día.');
+    generar_archivo($fecha, $r, true, $vendedor);
+    return ['url' => url_archivo($fecha, 'V', $vendedor)];
 }
 
 /* ---- conteo de efectivo ---- */
