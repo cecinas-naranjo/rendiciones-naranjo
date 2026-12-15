@@ -171,29 +171,45 @@ function aplicarNominaInventario($token) { auth($token, ROLES_INV); return ['ok'
  * SOLO escribe filas SALDO_INICIAL de esa fecha: no toca Despacho, ingresos, salidas, conteos ni nada anotado ese día.
  * items = [{codigo?, nombre?, cantidad}]. aplicar=false → solo muestra qué haría (vista previa).
  */
-function cargarSaldoInicial($token, $fecha = '', $items = [], $aplicar = false) {
+function cargarSaldoInicial($token, $fecha = '', $items = [], $aplicar = false, $conSalidas = false) {
     $u = auth($token, ['RENDICION', 'SUPERVISOR']); $fecha = norm_fecha($fecha) ?: hoy();
-    $prods = productos_inv(true); $porCod = []; $porNom = [];
+    $prods = productos_inv(true); $porCod = []; $porNom = []; $porNomSec = [];
     foreach (leer_productos() as $p) { $c = code_key($p['codigo']); foreach ([$p['nombre'], $p['nombre_inv'], $p['nombre_vis']] as $n) if ($n !== '') $porNom[clave_inv($n)] = $c; }
-    foreach ($prods as $p) { $porCod[$p['codigo']] = $p; $porNom[clave_inv($p['nombre'])] = $p['codigo']; }
+    foreach ($prods as $p) { $porCod[$p['codigo']] = $p; $porNom[clave_inv($p['nombre'])] = $p['codigo']; $porNomSec[clave_inv($p['nombre']) . '|' . $p['seccion']] = $p['codigo']; }
+    // v384: con la planilla «Nómina» (kilos / unidades / packs) la cantidad se elige según la unidad en que el inventario cuenta el producto
+    $secDe = ['PRODUCTOS TERMINADOS' => 'TERMINADOS', 'CAMARA DE CARNES' => 'CAMARA', 'CONGELADOS Y CARNICOS' => 'CONGELADOS', 'LAMINADOS, QUESOS Y VERDURAS' => 'LAMINADOS'];
+    $dia = $conSalidas ? array_column(inventario_dia($fecha)['filas'], null, 'codigo') : [];
     $ok = []; $sin = []; $vistos = [];
     foreach ((array)$items as $it) {
-        $nom = trim((string)($it['nombre'] ?? '')); $cantS = $it['cantidad'] ?? '';
-        if ($cantS === '' || $cantS === null || !is_numeric(str_replace(',', '.', (string)$cantS))) { if ($nom !== '') $sin[] = ['nombre' => $nom, 'motivo' => 'sin cantidad']; continue; }
+        $nom = trim((string)($it['nombre'] ?? ''));
+        $sec = $secDe[strtoupper(strtr(trim((string)($it['seccion'] ?? '')), ['Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'á' => 'A', 'é' => 'E', 'í' => 'I', 'ó' => 'O', 'ú' => 'U']))] ?? '';
         $c = ''; if (!empty($it['codigo']) && isset($porCod[code_key($it['codigo'])])) $c = code_key($it['codigo']);
-        elseif ($nom !== '' && isset($porNom[clave_inv($nom)])) $c = $porNom[clave_inv($nom)];
+        if ($c === '' && $nom !== '') $c = ($sec !== '' ? ($porNomSec[clave_inv($nom) . '|' . $sec] ?? '') : '') ?: ($porNom[clave_inv($nom)] ?? '');
         if ($c === '' || !isset($porCod[$c])) { $sin[] = ['nombre' => $nom ?: (string)($it['codigo'] ?? ''), 'motivo' => 'no está en el inventario']; continue; }
+        $p = $porCod[$c];
+        if (array_key_exists('kilos', $it) || array_key_exists('unidades', $it) || array_key_exists('packs', $it)) {
+            $kg = $it['kilos'] ?? ''; $un = $it['unidades'] ?? ''; $pk = $it['packs'] ?? ''; $isn = fn($v) => $v !== '' && $v !== null && is_numeric(str_replace(',', '.', (string)$v));
+            if ($p['unidad'] === 'KG') $cantS = $isn($kg) ? $kg : ($isn($un) ? $un : '');
+            elseif ($isn($un)) $cantS = $un;
+            elseif ($isn($pk)) $cantS = $p['modo'] === 'CAJA' ? $pk : num($pk) * max(1, (float)($p['pack'] ?: ($it['packUn'] ?? 1)));
+            elseif ($isn($kg) && $p['kgUn'] > 0) $cantS = round(num($kg) / $p['kgUn']);
+            else $cantS = 0;   // casilla vacía = no hay
+        } else $cantS = $it['cantidad'] ?? '';
+        if ($cantS === '' || $cantS === null || !is_numeric(str_replace(',', '.', (string)$cantS))) { $sin[] = ['nombre' => $nom ?: $c, 'motivo' => 'sin cantidad']; continue; }
         if (isset($vistos[$c])) { $sin[] = ['nombre' => $nom ?: $c, 'motivo' => 'repetido en la planilla']; continue; } $vistos[$c] = 1;
-        $ok[] = ['codigo' => $c, 'nombre' => $porCod[$c]['nombre'], 'unidad' => $porCod[$c]['unidad'], 'cantidad' => num($cantS)];
+        $cant = num($cantS); $ini = $cant;
+        if ($conSalidas && isset($dia[$c])) { $x = $dia[$c];   // lo contado ya no tiene las salidas de hoy: se devuelven para que el stock de ahora sea justo lo contado
+            $ini = $cant + array_sum((array)$x['salVend']) + array_sum((array)$x['otras']) - array_sum((array)$x['retVend']) - $x['ingreso'] - $x['ingreso2'] - $x['cuad']; }
+        $ok[] = ['codigo' => $c, 'nombre' => $p['nombre'], 'unidad' => $p['unidad'], 'cantidad' => round($cant, 3), 'inicial' => round($ini, 3)];
     }
-    if (!$aplicar) return ['aplicado' => false, 'fecha' => $fecha, 'ok' => $ok, 'sinCoincidencia' => $sin];
+    if (!$aplicar) return ['aplicado' => false, 'fecha' => $fecha, 'ok' => $ok, 'sinCoincidencia' => $sin, 'conSalidas' => (bool)$conSalidas];
     if (!$ok) falla('No hay ningún producto para cargar.');
     return con_candado(function () use ($u, $fecha, $ok, $sin) {
         $cods = array_column($ok, 'codigo'); $quitar = [];
         foreach (consultar('INVENTARIO_MOV', ['fecha' => $fecha]) as $m) if ($m['tipo'] === 'SALDO_INICIAL' && in_array(code_key($m['codigo']), $cods, true)) $quitar[] = $m['_row'];
         if ($quitar) borrar('INVENTARIO_MOV', $quitar);
         $ts = ahora(); $nuevos = [];
-        foreach ($ok as $o) $nuevos[] = ['key' => implode('|', [$fecha, $o['codigo'], 'SALDO_INICIAL', '']), 'fecha' => $fecha, 'codigo' => $o['codigo'], 'tipo' => 'SALDO_INICIAL', 'destino' => '', 'cantidad' => $o['cantidad'], 'obs' => 'Carga desde planilla', 'registrado_por' => $u['usuario'], 'registrado' => $ts];
+        foreach ($ok as $o) $nuevos[] = ['key' => implode('|', [$fecha, $o['codigo'], 'SALDO_INICIAL', '']), 'fecha' => $fecha, 'codigo' => $o['codigo'], 'tipo' => 'SALDO_INICIAL', 'destino' => '', 'cantidad' => $o['inicial'], 'obs' => 'Carga desde planilla', 'registrado_por' => $u['usuario'], 'registrado' => $ts];
         agregar('INVENTARIO_MOV', $nuevos); olvidar('INVENTARIO_MOV');
         error_log('cargarSaldoInicial ' . $fecha . ' por ' . $u['usuario'] . ': ' . count($nuevos) . ' productos');
         return ['aplicado' => true, 'fecha' => $fecha, 'cargados' => count($nuevos), 'ok' => $ok, 'sinCoincidencia' => $sin];

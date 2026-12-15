@@ -4684,6 +4684,15 @@ function editarCobranza(r, alGuardar) {
 function leerSaldosPlanilla(ws) {
   const f = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true }), out = [], T = x => String(x == null ? '' : x).trim().toUpperCase();
   const num = x => { if (typeof x === 'number') return x; let t = String(x).trim(); if (t.includes('.') && t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(',', '.'); return t !== '' && isFinite(t) ? Number(t) : null; };
+  // v384: planilla «Nómina» (Sección, Código, Producto, Kilos, Unidades, Packs / Cajas, Un. por pack/caja): el servidor elige la columna según la unidad del producto
+  for (let i = 0; i < Math.min(f.length, 10); i++) {
+    const cab = f[i].map(T), is = cab.findIndex(x => /^SECCI/.test(x)), ip = cab.indexOf('PRODUCTO'), ik = cab.indexOf('KILOS'), iu = cab.indexOf('UNIDADES'), ipk = cab.findIndex(x => /^PACKS/.test(x)), ipu = cab.findIndex(x => /^UN\. POR PACK/.test(x)), ic = cab.findIndex(x => /^C.DIGO/.test(x));
+    if (ip < 0 || is < 0 || (ik < 0 && iu < 0)) continue;
+    const v = x => { const n = num(x); return n === null ? '' : n; };
+    for (let j = i + 1; j < f.length; j++) { const nom = String(f[j][ip] || '').trim(); if (!nom) continue;
+      out.push({ seccion: String(f[j][is] || '').trim(), codigo: ic >= 0 ? String(f[j][ic] || '').trim() : '', nombre: nom, kilos: ik >= 0 ? v(f[j][ik]) : '', unidades: iu >= 0 ? v(f[j][iu]) : '', packs: ipk >= 0 ? v(f[j][ipk]) : '', packUn: ipu >= 0 ? v(f[j][ipu]) : '' }); }
+    if (out.length) return out;
+  }
   // planilla del bodeguero: bloque «PRODUCTOS … INVENTARIO FINAL» (terminados) y bloque de cámara «STOCK FINAL»
   for (let i = 0; i < f.length; i++) {
     const cab = f[i].map(T); let cn = -1, cc = -1;
@@ -4710,24 +4719,26 @@ function cargarSaldoInicialUI(alTerminar) {
     <div class="muted" style="margin-bottom:8px">Sube la planilla del inventario (Excel). Solo se fija con cuánto parte cada producto el día elegido; el Despacho, las entradas y lo que ya se anotó ese día no se tocan.</div>
     <label class="f" for="csF">Día que parte con este saldo</label><input class="in" type="date" id="csF" value="${S.fecha}" max="${hoyCL()}">
     <label class="f" for="csA" style="margin-top:10px">Planilla</label><input class="in" type="file" id="csA" accept=".xlsx,.xls,.csv">
-    <div id="csH" style="margin-top:8px"></div><div id="csR" style="margin-top:8px"></div>
+    <div id="csH" style="margin-top:8px"></div>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:15px"><input type="checkbox" id="csQ" style="margin-top:3px"><span>Este conteo es de <b>ahora</b>: ya tiene descontadas las salidas de ese día (el stock de hoy queda justo como lo contado y los retornos se suman encima).</span></label>
+    <div id="csR" style="margin-top:8px"></div>
     <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" id="csX" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="csOk" type="button" disabled>Cargar</button></div></div></div>`;
   document.body.appendChild(ov);
   const cerrar = () => cerrarHoja(ov); $('#csX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
   let wb = null, items = [];
   const previa = async () => {
     const hoja = $('#csS', ov) ? $('#csS', ov).value : wb.SheetNames[wb.SheetNames.length - 1];
-    items = leerSaldosPlanilla(wb.Sheets[hoja]); $('#csOk', ov).disabled = true;
+    items = leerSaldosPlanilla(wb.Sheets[hoja]); $('#csOk', ov).disabled = true; if (items.length && 'kilos' in items[0] && !$('#csQ', ov).dataset.t) { $('#csQ', ov).checked = true; $('#csQ', ov).dataset.t = '1'; }
     if (!items.length) { $('#csR', ov).innerHTML = '<div class="empty">No encontré productos con cantidad en esa hoja.</div>'; return; }
     try {
-      const r = await api('cargarSaldoInicial', S.sess.token, $('#csF', ov).value, items, false);
+      const r = await api('cargarSaldoInicial', S.sess.token, $('#csF', ov).value, items, false, $('#csQ', ov).checked);
       $('#csR', ov).innerHTML = `<div><b>${r.ok.length}</b> productos se cargarían${r.sinCoincidencia.length ? ` · <b style="color:#b45309">${r.sinCoincidencia.length} sin coincidencia</b>` : ''}</div>
         ${r.sinCoincidencia.length ? `<div class="muted" style="margin-top:4px">No se cargarán: ${r.sinCoincidencia.map(x => esc(x.nombre) + ' (' + esc(x.motivo) + ')').join(', ')}</div>` : ''}
-        <details class="mas" style="margin-top:6px"><summary>Ver lo que se cargaría</summary>${r.ok.map(x => `<div>${esc(x.nombre)} · <b>${x.cantidad}</b></div>`).join('')}</details>`;
+        <details class="mas" style="margin-top:6px"><summary>Ver lo que se cargaría</summary>${r.ok.map(x => `<div>${esc(x.nombre)} · <b>${x.cantidad}</b> ${x.unidad === 'KG' ? 'kg' : 'un.'}${x.inicial !== x.cantidad ? ` <span class="muted">(parte el día con ${x.inicial})</span>` : ''}</div>`).join('')}</details>`;
       $('#csOk', ov).disabled = !r.ok.length;
     } catch (e) { $('#csR', ov).innerHTML = `<div class="empty">${esc(e.message || 'No se pudo revisar.')}</div>`; }
   };
-  $('#csF', ov).onchange = () => { if (wb) previa(); };
+  $('#csF', ov).onchange = () => { if (wb) previa(); }; $('#csQ', ov).onchange = () => { $('#csQ', ov).dataset.t = '1'; if (wb) previa(); };
   $('#csA', ov).onchange = async e => {
     const f = e.target.files[0]; if (!f) return; $('#csR', ov).innerHTML = 'Leyendo…';
     try {
@@ -4738,7 +4749,7 @@ function cargarSaldoInicialUI(alTerminar) {
   };
   $('#csOk', ov).onclick = async () => {
     const b = $('#csOk', ov), fin = botonOcupado(b, 'Cargando…');
-    try { const r = await api('cargarSaldoInicial', S.sess.token, $('#csF', ov).value, items, true); olvidarCache(true); cerrar(); toast(`Saldo inicial cargado: ${r.cargados} productos ✓`); if (alTerminar) alTerminar(); }
+    try { const r = await api('cargarSaldoInicial', S.sess.token, $('#csF', ov).value, items, true, $('#csQ', ov).checked); olvidarCache(true); cerrar(); toast(`Saldo inicial cargado: ${r.cargados} productos ✓`); if (alTerminar) alTerminar(); }
     catch (e) { fin(); toast(e.message || 'No se pudo cargar.', true); }
   };
 }
