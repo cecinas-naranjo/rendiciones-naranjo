@@ -3720,7 +3720,7 @@ async function vDepositos(m) {
   if (!esV && !S.vend) S.vend = S.cat.vendedores[0] && S.cat.vendedores[0].usuario;
   const r = await frescoDep(esV);
   const cerrada = r.estadoDia === 'CERRADA';
-  const soloVer = !esV;      // v285: en oficina Depósitos solo se mira lo que registraron los vendedores
+  const soloVer = false;      // v386: se revirtió v285: la oficina vuelve a registrar y borrar depósitos
   // El depósito no se asocia a folios: se compara en plata. Efectivo del día (ventas + cobranza) contra lo depositado.
   const q = r.resumen || (() => { const ev = r.folios.reduce((t, x) => t + x.efectivo, 0), ec = r.cobranzas.reduce((t, x) => t + x.efectivo, 0), dp = r.depositos.reduce((t, x) => t + x.monto, 0);
     return { efectivoVentas: ev, efectivoCobranza: ec, gastos: 0, disponible: ev + ec, depositado: dp, saldo: ev + ec - dp }; })();
@@ -4168,7 +4168,7 @@ async function vMov(m, tabla) {
           <details class="mas"><summary>Agregar N° de boleta u observación</summary><div class="grid g2" style="margin-top:8px">${campos.filter(extra).map(celda).join('')}</div></details></div>`; })()
       : `<div class="grid g3" id="fm">${campos.map(c => `<div><label class="f" for="m_${c[0]}">${c[1]}</label>${inp(c)}</div>`).join('')}</div>`}
       ${tabla === 'COBRANZA' ? `<div id="mch" hidden style="margin-top:12px"><div class="pregunta" style="margin-top:0">Datos del cheque</div>${camposCheque(null, 'mov')}</div>` : ''}
-      ${tabla === 'COBRANZA' ? '<div id="mxl"></div><div id="mxt" class="muted" style="margin-top:8px" hidden></div><div style="margin-top:10px"><button type="button" class="linkb" id="mxa" style="background:none;border:0;color:var(--cu,#C2571A);font-weight:700;padding:6px 0;cursor:pointer">+ Pagó una parte de otra forma</button></div>' : ''}
+      ${tabla === 'COBRANZA' ? '<div id="mfl"></div><div id="mxl"></div><div id="mxt" class="muted" style="margin-top:8px" hidden></div><div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 22px"><button type="button" class="linkb" id="mfa" style="background:none;border:0;color:var(--cu,#C2571A);font-weight:700;padding:6px 0;cursor:pointer">+ Con este mismo pago se pagó otra factura</button><button type="button" class="linkb" id="mxa" style="background:none;border:0;color:var(--cu,#C2571A);font-weight:700;padding:6px 0;cursor:pointer">+ Pagó una parte de otra forma</button></div>' : ''}
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn cu" id="ad">Agregar</button></div></div>
     ${tabla === 'COBRANZA' ? '</details>' : ''}
     ${simple ? '' : (tabla === 'COBRANZA' ? '<div id="mf" class="row" style="margin-top:16px;gap:8px;flex-wrap:wrap"></div>' : '') + '<div id="ml" style="margin-top:' + (tabla === 'COBRANZA' ? '8' : '16') + 'px"></div>'}`);
@@ -4253,10 +4253,24 @@ async function vMov(m, tabla) {
     if (ch) avisoTipoCheque($('.cheque', mch)); };
   // varias formas de pago en un mismo registro a mano (factura que no está en la lista)
   const mxl = $('#mxl'), mxt = $('#mxt');
-  const totalMx = () => { let t = soloDigitos(($('#m_monto') || {}).value || 0); $$('[data-mx] [data-x="monto"]', m).forEach(i => t += soloDigitos(i.value || 0)); return t; };
-  const verTotMx = () => { const n = $$('[data-mx]', m).length; if (mxt) { mxt.hidden = !n; mxt.innerHTML = n ? 'Total del pago: <b>' + clp(totalMx()) + '</b>' : ''; } };
+  const totalMx = () => { let t = soloDigitos(($('#m_monto') || {}).value || 0); $$('[data-mx] [data-x="monto"]', m).forEach(i => t += soloDigitos(i.value || 0)); $$('[data-mf] [data-x="fm"]', m).forEach(i => t += soloDigitos(i.value || 0)); return t; };
+  const verTotMx = () => { const n = $$('[data-mx]', m).length + $$('[data-mf]', m).length; if (mxt) { mxt.hidden = !n; mxt.innerHTML = n ? 'Total del pago: <b>' + clp(totalMx()) + '</b>' : ''; } };
+  const mfl = $('#mfl');
+  if (mfl) {      // v386: un mismo pago (p. ej. un cheque) que paga varias facturas de un cliente que no está en la lista
+    $('#mfa').onclick = () => {
+      if ($$('[data-mf]', m).length >= 9) return toast('Máximo 10 facturas con un mismo pago.', true);
+      if ($$('[data-mx]', m).length) return toast('Usa una sola cosa: varias facturas con un pago, o un pago en varias formas.', true);
+      const d = document.createElement('div'); d.setAttribute('data-mf', ''); d.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #e3ded8;border-radius:12px';
+      d.innerHTML = `<div class="grid g3"><div><label class="f">Otra factura: N° de folio</label><input class="in" inputmode="numeric" maxlength="8" data-x="ff"></div>
+        <div><label class="f">Monto de esa factura</label><input class="in n" inputmode="numeric" data-x="fm"></div>
+        <div style="align-self:end;text-align:right"><button type="button" class="x" data-fq style="width:auto;padding:0 12px">Quitar</button></div></div>`;
+      mfl.appendChild(d); verTotMx(); const q = d.querySelector('[data-x="ff"]'); if (q) q.focus();
+    };
+    mfl.onclick = e => { const q = e.target.closest('[data-fq]'); if (q) { q.closest('[data-mf]').remove(); verTotMx(); } };
+  }
   if (mxl) {
     $('#mxa').onclick = () => {
+      if ($$('[data-mf]', m).length) return toast('Usa una sola cosa: varias facturas con un pago, o un pago en varias formas.', true);
       const n = $$('[data-mx]', m).length; if (n >= 3) return toast('Máximo 4 formas de pago.', true);
       const d = document.createElement('div'); d.setAttribute('data-mx', ''); d.style.cssText = 'margin-top:12px;padding:12px;border:1px solid #e3ded8;border-radius:12px';
       d.innerHTML = `<div class="grid g3"><div><label class="f">Otra forma de pago</label><select class="in" data-x="forma"><option value="EFECTIVO">Efectivo</option><option value="TRANSFERENCIA">Transferencia</option><option value="CHEQUE">Cheque</option></select></div>
@@ -4269,7 +4283,7 @@ async function vMov(m, tabla) {
     mxl.onchange = e => { const d = e.target.closest('[data-mx]'); if (!d || e.target.dataset.x !== 'forma') return;
       d.querySelector('[data-xb]').hidden = e.target.value !== 'TRANSFERENCIA'; d.querySelector('[data-xc]').hidden = e.target.value !== 'CHEQUE'; };
     mxl.onclick = e => { const q = e.target.closest('[data-xq]'); if (q) { q.closest('[data-mx]').remove(); verTotMx(); } };
-    m.addEventListener('input', e => { if (e.target.id === 'm_monto' || (e.target.dataset && e.target.dataset.x === 'monto')) verTotMx(); });
+    m.addEventListener('input', e => { if (e.target.id === 'm_monto' || (e.target.dataset && (e.target.dataset.x === 'monto' || e.target.dataset.x === 'fm'))) verTotMx(); });
   }
   $('#ad').onclick = async () => {
     const o = {}; $$('[name]', $('#fm')).forEach(x => o[x.name] = x.value);
@@ -4280,8 +4294,21 @@ async function vMov(m, tabla) {
     if (tabla === 'COBRANZA') { o.folio = String(o.folio || '').replace(/\D/g, ''); if (!o.folio) return toast('Falta el folio de la factura que paga. Es obligatorio.', true); }
     if ((o.forma === 'TRANSFERENCIA' || o.forma === 'DEP_EFECTIVO') && 'banco' in o && !o.banco) return toast('Indica el banco.', true);
     const xs = tabla === 'COBRANZA' ? $$('[data-mx]', m) : [];
-    let multi = null;
-    if (xs.length) {
+    const fs = tabla === 'COBRANZA' ? $$('[data-mf]', m) : [];
+    let multi = null, itemsF = null;
+    if (fs.length) {
+      itemsF = [{ folio_key: '', folio: o.folio, monto: Number(o.monto) }];
+      for (const d of fs) {
+        const fo = d.querySelector('[data-x="ff"]').value.replace(/\D/g, ''), mo = soloDigitos(d.querySelector('[data-x="fm"]').value || 0);
+        if (!fo) return toast('Escribe el N° de folio de cada factura que agregaste.', true);
+        if (!(mo > 0)) return toast('Escribe el monto de cada factura que agregaste.', true);
+        itemsF.push({ folio_key: '', folio: fo, monto: mo });
+      }
+      const dup = itemsF.map(i => i.folio).filter((f, i, a) => a.indexOf(f) !== i); if (dup.length) return toast('El folio ' + dup[0] + ' está repetido.', true);
+      const tot = itemsF.reduce((a, i) => a + i.monto, 0);
+      multi = { pagos: [{ forma: o.forma, banco: o.banco || '', monto: tot, vendedor: o.vendedor || '', cheque_numero: o.cheque_numero, cheque_fecha: o.cheque_fecha, cheque_titular: o.cheque_titular }], total: tot };
+    }
+    if (xs.length && !fs.length) {
       const pagos = [{ forma: o.forma, banco: o.banco || '', monto: Number(o.monto), vendedor: o.vendedor || '', cheque_numero: o.cheque_numero, cheque_fecha: o.cheque_fecha, cheque_titular: o.cheque_titular }];
       for (const d of xs) {
         const forma = d.querySelector('[data-x="forma"]').value, monto = soloDigitos(d.querySelector('[data-x="monto"]').value || 0);
@@ -4295,9 +4322,9 @@ async function vMov(m, tabla) {
     }
     const b = $('#ad'), libre = botonOcupado(b, 'Guardando…');
     try {
-      const nuevo = multi ? await api('guardarCobro', S.sess.token, S.fecha, { cliente: o.cliente, rut: o.rut || '' }, multi.pagos, [{ folio_key: '', folio: o.folio, monto: multi.total }])
+      const nuevo = multi ? await api('guardarCobro', S.sess.token, S.fecha, { cliente: o.cliente, rut: o.rut || '' }, multi.pagos, itemsF || [{ folio_key: '', folio: o.folio, monto: multi.total }])
         : await api('guardarMov', S.sess.token, tabla, S.fecha, o);
-      if (mxl) { mxl.innerHTML = ''; verTotMx(); } toast(nuevo._pendiente ? 'Guardado en el teléfono (sin conexión)' : 'Agregado');
+      if (mfl) mfl.innerHTML = ''; if (mxl) { mxl.innerHTML = ''; } verTotMx(); toast(nuevo._pendiente ? 'Guardado en el teléfono (sin conexión)' : 'Agregado');
       $$('input', $('#fm')).forEach(x => x.value = ''); if (cq) cq.classList.remove('okc');
       if (mch) { $$('input:not([type=date])', mch).forEach(x => x.value = ''); $('[data-c="banco"]', mch).value = ''; }
       await recargar();
