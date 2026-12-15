@@ -4301,7 +4301,7 @@ async function vMov(m, tabla) {
       $$('input', $('#fm')).forEach(x => x.value = ''); if (cq) cq.classList.remove('okc');
       if (mch) { $$('input:not([type=date])', mch).forEach(x => x.value = ''); $('[data-c="banco"]', mch).value = ''; }
       await recargar();
-    } finally { b.disabled = false; }
+    } finally { libre(); }
   };
 }
 
