@@ -1509,3 +1509,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v377 — Planilla de créditos: abonos ordenados por fecha (solo frontend: app.js, sw.js)
 - Dentro de cada factura los abonos van de más antiguo a más nuevo (Abono 1 = el primero). Las columnas crecen de 3 en 3 según la factura con más abonos (un pago mixto cuenta como un abono por forma, misma fecha). Probado en Node con 8 abonos y abonos desordenados; no con datos reales.
+
+## v378 — Se quitó agregar productos desde la app (solo frontend: app.js, sw.js)
+- Pedido del dueño: los productos nuevos los va a dar de alta él mirando la planilla de productos (nombres de Mi DTE), para que no se confundan. Fuera la tarjeta «¿Falta un producto?» de Inventario y «Agregar producto» del editor de planilla. El editor sigue ordenando, moviendo de sección, ocultando/mostrando y editando columnas de salida. `agregarProductoInv` queda en el servidor sin uso desde la app. Solo sintaxis verificada.

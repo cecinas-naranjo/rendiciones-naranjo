@@ -2350,9 +2350,6 @@ async function vInventario(m) {
     <div class="invbar"><input class="in grow" id="invq" type="search" placeholder="Buscar producto…" value="${esc(S.invQ || '')}" autocomplete="off">
       <div class="seg" id="invf"><button type="button" data-f="todos">Todos</button><button type="button" data-f="mov">Con movimiento</button><button type="button" data-f="dif">Con diferencia</button></div></div>
     <div id="alertInv"></div><div id="lista" class="invl"></div>
-    <div class="card" id="npc" style="margin-top:12px"><b>¿Falta un producto?</b><div class="row" style="margin-top:8px">
-      <input class="in grow" id="npN" placeholder="Nombre, como en la planilla"><select class="in" id="npS" style="width:auto">${inv.secciones.map(x => `<option value="${x.id}">${x.nombre}</option>`).join('')}</select><select class="in" id="npU" style="width:auto"><option>KG</option><option>UN</option></select>
-      <button class="btn ghost sm" id="npA">Agregar</button></div></div>
     <div id="lnkInv"></div>
     <div class="sticky-foot" id="invfoot"><div class="card"><div><div class="muted" id="cambios">Sin cambios</div></div><button class="btn cu" id="gi">Guardar</button></div></div>`);
   const lista = $('#lista');
@@ -2362,7 +2359,7 @@ async function vInventario(m) {
     const q = (S.invQ || '').trim().toLowerCase(), mov = S.invF === 'mov', dife = S.invF === 'dif', contar = S.invM === 'contar';
     $$('#invf button').forEach(x => x.classList.toggle('on', x.dataset.f === (mov ? 'mov' : dife ? 'dif' : 'todos')));
     $$('#invm button').forEach(x => x.classList.toggle('on', x.dataset.m === S.invM));
-    $('#npc').hidden = !contar; $('#invfoot').hidden = !contar;
+    $('#invfoot').hidden = !contar;
     $('#invh').textContent = contar ? 'Lo de los vendedores llega solo desde Despacho. Aquí anota lo que entra de fábrica, lo que sale a otros lados y lo que cuentas.' : 'Cuánto había al empezar el día, qué se movió y cuánto queda de cada producto.';
     if (LEE_INV()) { $('#invm').hidden = true; S.invM = 'ver'; }
     if (S.sess.rol === 'STOCK') { $('#invf').hidden = true; S.invF = 'todos'; }
@@ -2484,11 +2481,6 @@ async function vInventario(m) {
     } catch (e) { toast(e.message || 'No se pudo armar el Excel.', true); } finally { b.disabled = false; }
   };
   const edp = $('#edp'); if (edp) edp.onclick = () => abrirEditorPlanilla(() => ir('inventario', true));
-  $('#npA').onclick = async () => {
-    const n = $('#npN').value.trim(); if (!n) return toast('Escribe el nombre del producto.', true);
-    await api('agregarProductoInv', S.sess.token, { nombre: n, seccion: $('#npS').value, unidad: $('#npU').value });
-    toast('Producto agregado a ' + nombreSec($('#npS').value)); ir('inventario');
-  };
   pintar();
 }
 
@@ -4848,8 +4840,7 @@ async function abrirEditorPlanilla(alGuardar) {
       <select class="in" data-sec aria-label="Sección">${secs.map(q => `<option value="${q.id}"${q.id === p.seccion ? ' selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select>
       <label class="edv"><input type="checkbox" data-v${p.oculto ? '' : ' checked'}> Se ve</label></div>`).join('') || '<div class="empty">No hay productos en esta sección.</div>';
     const dl = dest[sec];
-    $('#edD', ov).innerHTML = `<div class="edadd"><input class="in grow" id="edNN" placeholder="Producto nuevo en esta sección" autocomplete="off"><select class="in" id="edNU" style="width:auto"><option>KG</option><option>UN</option></select><button class="btn ghost sm" id="edNA" type="button">Agregar producto</button></div>
-      ${dl ? `<h3 style="margin-top:18px">Columnas de salida de ${esc((secs.find(q => q.id === sec) || {}).nombre)}</h3>
+    $('#edD', ov).innerHTML = `${dl ? `<h3 style="margin-top:18px">Columnas de salida de ${esc((secs.find(q => q.id === sec) || {}).nombre)}</h3>
       <p class="muted" style="margin:2px 0 8px">Son las columnas a la derecha de los vendedores en la planilla. «Supermercado» va siempre al final.</p>
       ${dl.map((d, i) => `<div class="edr" data-d="${i}"><span class="edb"><button type="button" data-dm="-1"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-dm="1"${i === dl.length - 1 ? ' disabled' : ''}>▼</button></span>
         <input class="in grow" data-dn value="${esc(d)}" autocomplete="off"><button type="button" class="x" data-dx aria-label="Quitar">×</button></div>`).join('')}
@@ -4866,7 +4857,6 @@ async function abrirEditorPlanilla(alGuardar) {
     const dx = e.target.closest('[data-dx]'); if (dx) { dest[sec].splice(Number(dx.closest('[data-d]').dataset.d), 1); cambio = true; pintar(); return; }
     if (e.target.closest('#edDA')) { const n = $('#edDN', ov).value.trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); if (!n) return;
       if (n === 'SUPERMERCADO' || dest[sec].indexOf(n) >= 0) return toast('Esa columna ya existe.', true); dest[sec].push(n); cambio = true; pintar(); return; }
-    if (e.target.closest('#edNA')) agregarNuevo();
   });
   ov.addEventListener('input', e => { const r = e.target.closest('[data-c]'); if (r && e.target.matches('[data-n]')) { prods.find(p => p.codigo === r.dataset.c).nombre = e.target.value; cambio = true; }
     const d = e.target.closest('[data-d]'); if (d && e.target.matches('[data-dn]')) { dest[sec][Number(d.dataset.d)] = e.target.value; cambio = true; } });
@@ -4875,15 +4865,6 @@ async function abrirEditorPlanilla(alGuardar) {
     if (e.target.matches('[data-sec]')) { p.seccion = e.target.value; cambio = true; sec = p.seccion; pintar(); toast('Movido a ' + (secs.find(q => q.id === p.seccion) || {}).nombre); } });
   const datos = () => ({ productos: prods.map(p => ({ codigo: p.codigo, nombre: p.nombre, seccion: p.seccion, oculto: p.oculto })),
     destinos: Object.fromEntries(Object.keys(dest).map(k => [k, dest[k].map(x => String(x).trim()).filter(Boolean)])) });
-  async function agregarNuevo() {
-    const n = $('#edNN', ov).value.trim(); if (!n) return toast('Escribe el nombre del producto.', true);
-    const b = $('#edNA', ov); b.disabled = true;
-    try { if (cambio) await api('guardarConfigInventario', S.sess.token, datos());      // primero se guarda lo ya editado
-      await api('agregarProductoInv', S.sess.token, { nombre: n, seccion: sec, unidad: $('#edNU', ov).value });
-      const c2 = await api('getConfigInventario', S.sess.token); prods.length = 0; c2.productos.forEach(p => prods.push(Object.assign({}, p))); cambio = false; olvidarCache(true);
-      toast('Producto agregado al final de la sección'); pintar();
-    } finally { b.disabled = false; }
-  }
   $('#edOk', ov).onclick = async () => {
     const b = $('#edOk', ov), fin = botonOcupado(b, 'Guardando…');
     try { await api('guardarConfigInventario', S.sess.token, datos()); olvidarCache(true); purgarListas(); toast('Planilla actualizada'); cambio = false; cerrar(); if (alGuardar) alGuardar(); } catch (e) { fin(); throw e; }
