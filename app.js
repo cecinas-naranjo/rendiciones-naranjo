@@ -3625,6 +3625,7 @@ async function vResumen(m) {
       <div><span>Cobranza</span><b>${clp(t.cobranza)}</b></div><div><span>Gastos</span><b>${clp(t.gastos)}</b></div>
       <div class="cash"><span>Efectivo a recibir</span><b>${clp(t.efectivo)}</b></div></div>
     <div id="avc"></div>
+    <div id="bco"></div>
     ${r.porVendedor.length ? '' : '<h3>Por categoría</h3>'}
     ${r.porVendedor.length ? `<div class="row" style="margin:18px 0 8px"><h3 class="grow" style="margin:0">Por categoría</h3>
       <button type="button" class="btn ghost sm" id="impTodos">Imprimir inspección de todos</button></div>
@@ -3658,6 +3659,27 @@ async function vResumen(m) {
           <div class="muted">${ad ? `Adelantos: ${[a.esperando ? a.esperando + ' esperando Mi DTE' : '', a.aplicado ? a.aplicado + ' aplicados' : '', a.revisar ? a.revisar + ' por revisar' : ''].filter(Boolean).join(' · ')}` : 'Sin folios adelantados'}${v.cobranza || v.gastos || v.depositos ? ` · ${[v.cobranza ? v.cobranza + ' cobranza' : '', v.gastos ? v.gastos + ' gastos' : '', v.depositos ? v.depositos + ' depósito' + (v.depositos > 1 ? 's' : '') : ''].filter(Boolean).join(', ')}` : ''}</div></div>`; }).join('')}</div></details>`;
     $$('[data-av]', box).forEach(c => { const ver = () => abrirAnotados(c.dataset.av, () => { olvidarCache(false); ir('resumen', true); }); c.onclick = ver; c.onkeydown = e => { if (e.key === 'Enter') ver(); }; });
     $('.avd', box).ontoggle = e => { try { localStorage.setItem('rn_avc', e.target.open ? '1' : '0'); } catch (x) {} };
+  }).catch(() => {});
+  // v381: resumen de lo que fue a los bancos (transferencias de ventas y cobranza + depósitos de efectivo), por banco y por vendedor
+  if (r.porVendedor.length) api('getInspeccion', S.sess.token, S.fecha, '').then(ins => {
+    const box = $('#bco', m); if (!box || !document.body.contains(m) || !ins || !ins.vendedores) return;
+    const BS = ['BICE', 'ESTADO', 'SANTANDER'], bn = b => BS.includes(String(b || '').toUpperCase()) ? String(b).toUpperCase() : 'OTRO';
+    const z = () => ({ venta: 0, cob: 0, dep: 0 }), tot = {}, por = [];
+    [...BS, 'OTRO'].forEach(b => tot[b] = z());
+    ins.vendedores.forEach(v => { const f = {}; [...BS, 'OTRO'].forEach(b => f[b] = z());
+      Object.keys(v.transf || {}).forEach(b => (v.transf[b] || []).forEach(x => { const k = bn(b), q = x.tipo === 'COBRANZA' ? 'cob' : 'venta'; f[k][q] += x.monto || 0; tot[k][q] += x.monto || 0; }));
+      (v.depositos || []).forEach(d => { const k = bn(d.banco); f[k].dep += d.monto || 0; tot[k].dep += d.monto || 0; });
+      const suma = [...BS, 'OTRO'].reduce((a, b) => a + f[b].venta + f[b].cob + f[b].dep, 0); if (suma) por.push([v.nombre || v.usuario, f, suma]); });
+    const t3 = o => o.venta + o.cob + o.dep, bancos = [...BS, 'OTRO'].filter(b => b !== 'OTRO' || t3(tot[b]) > 0), gran = bancos.reduce((a, b) => a + t3(tot[b]), 0);
+    if (!gran) return;
+    box.innerHTML = `<details class="avd bcoc"><summary><b>Lo que fue a los bancos</b><span class="muted">${clp(gran)}</span></summary><div class="tw"><table><thead><tr><th>Banco</th><th class="r">Transferencias de ventas</th><th class="r">Transferencias de cobranza</th><th class="r">Depósitos de efectivo</th><th class="r">Total</th></tr></thead><tbody>
+      ${bancos.map(b => `<tr><td><b>${b === 'OTRO' ? 'Otro banco' : b}</b></td><td class="r">${clp(tot[b].venta)}</td><td class="r">${clp(tot[b].cob)}</td><td class="r">${clp(tot[b].dep)}</td><td class="r"><b>${clp(t3(tot[b]))}</b></td></tr>`).join('')}
+      <tr><td><b>Total</b></td><td class="r">${clp(bancos.reduce((a, b) => a + tot[b].venta, 0))}</td><td class="r">${clp(bancos.reduce((a, b) => a + tot[b].cob, 0))}</td><td class="r">${clp(bancos.reduce((a, b) => a + tot[b].dep, 0))}</td><td class="r"><b>${clp(gran)}</b></td></tr></tbody></table></div>
+      <h4 style="margin:14px 0 6px">Por vendedor</h4><div class="tw"><table><thead><tr><th>Vendedor</th>${bancos.map(b => `<th class="r">${b === 'OTRO' ? 'Otro' : b}</th>`).join('')}<th class="r">Total</th></tr></thead><tbody>
+      ${por.map(([n, f, su]) => `<tr><td>${esc(n)}</td>${bancos.map(b => `<td class="r">${t3(f[b]) ? clp(t3(f[b])) : '—'}</td>`).join('')}<td class="r"><b>${clp(su)}</b></td></tr>`).join('')}</tbody></table></div>
+      <p class="muted" style="font-size:.85em;margin:8px 0 10px">Incluye transferencias de ventas y de cobranza y los depósitos de efectivo que registraron los vendedores. No incluye cheques ni el depósito de billetes del Conteo de efectivo (no tiene banco), ni los depósitos de monedas del pozo.</p></details>`;
+    box.querySelector('details').open = (() => { try { return localStorage.getItem('rn_bco') === '1'; } catch (e) { return false; } })();
+    box.querySelector('details').ontoggle = e => { try { localStorage.setItem('rn_bco', e.target.open ? '1' : '0'); } catch (x) {} };
   }).catch(() => {});
   $$('[data-detallar]', m).forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); S.vend = b.dataset.detallar; S.filtro = 'pend'; ir('folios'); });
   $$('[data-ver]', m).forEach(c => {
