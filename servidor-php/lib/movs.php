@@ -176,7 +176,7 @@ function saldos_clientes(): array {
         $cn = canal_de_doc($d);
         if (es_guia($d['tipo']) || ($cn !== 'SUPERMERCADOS' && $cn !== 'DISTRIBUIDORES')) continue;
         if (preg_match('/cr[eé]dito/iu', (string)$d['tipo'])) { $superNC[] = $d; continue; }
-        if (!(($cred[$d['folio_key']] ?? 0) > 0)) $cred[$d['folio_key']] = num($d['total']);
+        $cred[$d['folio_key']] = num($d['total']);   // siempre crédito por el total, diga contado o crédito (o se haya detallado de otra forma)
     }
     $porFolio = []; $porKey = [];
     foreach ($cred as $fk => $monto) {

@@ -1559,3 +1559,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v390 — Editar o quitar salidas adicionales ya hechas (solo frontend: app.js, sw.js)
 - Pedido del dueño. En Despacho, cada línea de «Salidas adicionales de hoy» (`#dxl`) tiene el botón «Editar» (`abrirEditarExtra`): se cambian kilos/unidades/hora o se toca «Quitar» (con confirmación). La diferencia se suma o resta a la salida del producto (`moverSalida`, no baja de 0), se reescribe el tramo `EXTRA hh:mm …` en `DESPACHO.obs` (`segsDe`/`valsDe`/`textoExtra`) y se guarda al tiro con `saveDespacho`. Servidor sin cambios. Solo sintaxis verificada. (sw.js = v389; el v389 del servidor no lleva cambio de sw.)
+
+## v391 — Lo facturado a distribuidores y supermercados es siempre crédito por el total (servidor PHP `lib/movs.php`; hay que desplegar en cPanel)
+- Pedido del dueño: no importa si la factura dice crédito o contado, la de un distribuidor siempre se acredita. `saldos_clientes()` ya los trataba como crédito, pero si el folio tenía algún pago a crédito parcial (o se había detallado distinto) quedaba solo esa parte. Ahora el crédito de cada documento de canal DISTRIBUIDORES/SUPERMERCADOS es siempre su `total` (las NC siguen restando). Solo SQLite (la única falla de la suite es la comparación de catálogo con Apps Script, conocida).
