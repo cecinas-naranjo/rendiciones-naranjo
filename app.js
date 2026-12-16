@@ -3279,7 +3279,7 @@ async function vImportar(m) {
       <b>Elegir archivos de Excel</b><span class="muted">o arrástralos aquí</span></label>
     <div id="pv" class="stack" style="margin-top:14px"></div>
     <details class="mas" style="margin-top:18px"><summary>Terminales de Mi DTE (solo si cambia un equipo)</summary>
-    <p class="muted" style="margin:8px 0">Cada equipo de Mi DTE se asocia a un vendedor para que sus folios le lleguen a él. Normalmente no hay que tocarlo.</p>
+    <p class="muted" style="margin:8px 0">Cada equipo de Mi DTE se asocia a un vendedor para que sus folios le lleguen a él. Normalmente no hay que tocarlo. Si un vendedor salió con el equipo de otro solo por un día, usa «Solo el …»: cambia ese día y no afecta a los demás.</p>
     <div id="term">${skeleton(2)}</div></details>`);
   const drop = $('#drop');
   ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -3532,12 +3532,21 @@ async function vImportar(m) {
     const ds = (S.diasTerm && S.diasTerm.length ? S.diasTerm : [S.fecha]).slice().sort();
     const t = await api('listarTerminales', S.sess.token, ds);
     const internos = /^(OFICINA|DESKTOP|PC-)/i;
-    $('#term').innerHTML = `<div class="tw"><table><thead><tr><th>Terminal</th>${ds.map(d => `<th class="r">Docs ${fcorta(d)}</th>`).join('')}<th>Vendedor</th></tr></thead><tbody>${t.map(x => `
+    $('#term').innerHTML = `<div class="tw"><table><thead><tr><th>Terminal</th>${ds.map(d => `<th class="r">Docs ${fcorta(d)}</th>`).join('')}<th>Vendedor de siempre</th>${ds.map(d => `<th>Solo el ${fcorta(d)}</th>`).join('')}</tr></thead><tbody>${t.map(x => `
       <tr><td><b>${esc(x.terminal)}</b> ${resaltar.includes(x.terminal) || (!x.vendedor && x.documentos) ? '<span class="chip bad">sin asignar</span>' : ''}
         ${internos.test(x.terminal) && !x.vendedor ? '<span class="chip">uso interno</span>' : ''}</td>${ds.map(d => `<td class="r">${(x.porFecha || {})[d] || 0}</td>`).join('')}
-      <td><select class="in" style="min-height:38px" data-t="${esc(x.terminal)}"><option value="">— Ninguno —</option>${opcVend(x.vendedor)}</select></td></tr>`).join('')}
+      <td><select class="in" style="min-height:38px" data-t="${esc(x.terminal)}"><option value="">— Ninguno —</option>${opcVend(x.vendedor)}</select></td>
+      ${ds.map(d => `<td><select class="in" style="min-height:38px" data-td="${esc(x.terminal)}" data-f="${d}"><option value="">— el de siempre —</option>${opcVend((x.soloDia || {})[d] || '', false, true)}</select></td>`).join('')}</tr>`).join('')}
       </tbody></table></div>`;
-    $$('#term select').forEach(s => s.onchange = async () => {
+    $$('#term select[data-td]').forEach(s => s.onchange = async () => {
+      try {
+        const r = await api('asignarTerminalDia', S.sess.token, s.dataset.td, s.dataset.f, s.value);
+        olvidarCache(false);
+        toast(`${s.dataset.td} el ${fcorta(s.dataset.f)} → ${s.value || 'el de siempre'}${r.documentosReasignados ? ` · ${r.documentosReasignados} documentos pasados` : ''}`);
+      } catch (e) { toast(e.message || 'No se pudo cambiar'); }
+      cargarTerminales();
+    });
+    $$('#term select[data-t]').forEach(s => s.onchange = async () => {
       const r = await api('asignarTerminal', S.sess.token, s.dataset.t, s.value);
       S.cat = await api('catalogo', S.sess.token);
       toast(`${s.dataset.t} → ${s.value || 'ninguno'}${r.documentosReasignados ? ` · ${r.documentosReasignados} documentos reasignados` : ''}`);

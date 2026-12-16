@@ -44,7 +44,7 @@ $API = [
     'listarUsuariosAdmin' => 'listarUsuariosAdmin', 'guardarUsuario' => 'guardarUsuario', 'restablecerClave' => 'restablecerClave',
     'vendedoresReemplazo' => 'vendedoresReemplazo', 'reemplazarA' => 'reemplazarA',
     'catalogo' => 'catalogo',
-    'importarDTE' => 'importarDTE', 'importarDetalle' => 'importarDetalle', 'listarTerminales' => 'listarTerminales', 'asignarTerminal' => 'asignarTerminal',
+    'importarDTE' => 'importarDTE', 'importarDetalle' => 'importarDetalle', 'listarTerminales' => 'listarTerminales', 'asignarTerminal' => 'asignarTerminal', 'asignarTerminalDia' => 'asignarTerminalDia',
     'reasignarSinVendedor' => 'reasignarSinVendedor', 'misDocumentos' => 'misDocumentos',
     'guardarDetalle' => 'guardarDetalle', 'guardarDetalleVarios' => 'guardarDetalleVarios', 'guardarVarios' => 'guardarVarios', 'asignarClienteDoc' => 'asignarClienteDoc',
     'adelantarFolio' => 'adelantarFolio', 'adelantarVarios' => 'adelantarVarios', 'reintentarAdelantos' => 'reintentarAdelantos', 'listarAdelantos' => 'listarAdelantos',

@@ -16,12 +16,18 @@ function asignar_supermercados_antiguos(): void {
     foreach (['DOCUMENTOS', 'VENTAS_DETALLE'] as $t) foreach (consultar($t, ['terminal' => 'SUPERMERCADO']) as $r)
         if ($r['vendedor'] === '') cambiar($t, $r['_row'], ['vendedor' => $dueno]);
 }
+/** Cambios de terminal válidos solo para UN día: {"AAAA-MM-DD|TERMINAL": usuario}. No tocan USUARIOS ni otros días. */
+function terminal_dia_mapa(): array { return json_decode((string)config_leer('TERMINAL_DIA'), true) ?: []; }
+function vend_de_terminal(array $term, string $terminal, string $fecha): string {
+    static $ov = null; if ($ov === null) $ov = terminal_dia_mapa();
+    return $ov[$fecha . '|' . $terminal] ?? ($term[$terminal] ?? '');
+}
 function fechas_cerradas(): array { $c = []; foreach (consultar('RENDICIONES', ['estado' => 'CERRADA']) as $r) $c[$r['fecha']] = 1; return $c; }
 /** Documentos y líneas sin vendedor cuyo terminal ya tiene dueño (días no cerrados). */
 function reasignar_sin_vendedor(): int {
     $term = mapa_terminales(); if (!$term) return 0; $cer = fechas_cerradas(); $n = 0;
     foreach (['DOCUMENTOS', 'VENTAS_DETALLE'] as $t) foreach (consultar($t, ['vendedor' => '']) as $r) {
-        $dueno = $term[strtoupper(trim($r['terminal']))] ?? '';
+        $dueno = vend_de_terminal($term, strtoupper(trim($r['terminal'])), (string)$r['fecha']);
         if ($dueno !== '' && empty($cer[$r['fecha']])) { cambiar($t, $r['_row'], ['vendedor' => $dueno]); if ($t === 'DOCUMENTOS') $n++; }
     }
     return $n;
@@ -63,7 +69,7 @@ function importarDTE($token, $filas = []) {
                 continue;
             }
             $terminal = strtoupper(trim((string)($f['Emitido en'] ?? '')));
-            $vend = $term[$terminal] ?? '';
+            $vend = vend_de_terminal($term, $terminal, norm_fecha($f['Fecha'] ?? ''));
             if ($vend === '') { $sinVend++; $sinAsignar[$terminal] = 1; }
             $fecha = norm_fecha($f['Fecha'] ?? ''); $fechas[$fecha] = 1;
             $porVend[$vend === '' ? '(sin vendedor)' : $vend] = ($porVend[$vend === '' ? '(sin vendedor)' : $vend] ?? 0) + 1;
@@ -122,7 +128,7 @@ function importarDetalle($token, $filas = []) {
                     $nuevosProd[$codigo] = ['codigo' => $codigo, 'nombre' => $desc, 'categoria' => 'REVISAR', 'unidad' => 'KG', 'precio' => num($f['Precio'] ?? 0), 'orden' => 999, 'activo' => 'FALSE'];
                 }
             }
-            $terminal = strtoupper(trim((string)($f['Equipo'] ?? ''))); $vend = $term[$terminal] ?? '';
+            $terminal = strtoupper(trim((string)($f['Equipo'] ?? ''))); $vend = vend_de_terminal($term, $terminal, norm_fecha($f['Fecha'] ?? ''));
             $g = es_guia($tipo);
             if ($vend === '' && !$g) $sinTerminal[$terminal] = 1;
             $fecha = norm_fecha($f['Fecha'] ?? ''); $fechas[$fecha] = 1;
@@ -153,8 +159,9 @@ function listarTerminales($token, $fechas = []) {
     }
     foreach (pdo()->query("SELECT DISTINCT terminal FROM VENTAS_DETALLE WHERE terminal <> ''") as $r) if (!isset($vistos[$r['terminal']])) $vistos[$r['terminal']] = 0;
     foreach ($term as $t => $_) if (!isset($vistos[$t])) $vistos[$t] = 0;
-    ksort($vistos); $out = [];
-    foreach ($vistos as $t => $n) $out[] = ['terminal' => (string)$t, 'vendedor' => $term[$t] ?? '', 'documentos' => $n, 'porFecha' => (object)($porFecha[$t] ?? [])];
+    ksort($vistos); $out = []; $ov = terminal_dia_mapa(); $solo = [];
+    foreach ($vistos as $t => $n) { $solo[$t] = []; foreach ($fs as $f) if (isset($ov[$f . '|' . $t])) $solo[$t][$f] = $ov[$f . '|' . $t]; }
+    foreach ($vistos as $t => $n) $out[] = ['terminal' => (string)$t, 'vendedor' => $term[$t] ?? '', 'documentos' => $n, 'porFecha' => (object)($porFecha[$t] ?? []), 'soloDia' => (object)$solo[$t]];
     return $out;
 }
 
@@ -220,4 +227,27 @@ function misDocumentos($token, $fecha = null, $vendedor = '') {
     $v = $u['rol'] === 'VENDEDOR' ? $u['usuario'] : (string)$vendedor;
     $fecha = $fecha ?: hoy();
     return ['estadoDia' => estado_dia($fecha), 'docs' => docs_del_dia($fecha, $v)];
+}
+
+/** Cambia el dueño de un terminal solo para ese día (vendedor '' = quitar el cambio y volver al dueño de siempre). */
+function asignarTerminalDia($token, $terminal = '', $fecha = '', $vendedor = '') {
+    auth($token, ['RENDICION','SUPERVISOR']);
+    $terminal = strtoupper(trim((string)$terminal)); $fecha = (string)$fecha;
+    if ($terminal === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) falla('Falta el terminal o el día.');
+    return con_candado(function () use ($terminal, $fecha, $vendedor) {
+        if (!empty(fechas_cerradas()[$fecha])) falla('Ese día ya está cerrado. Pide que lo reabran para cambiarlo.');
+        $term = mapa_terminales(); $mapa = terminal_dia_mapa(); $k = $fecha . '|' . $terminal;
+        if ($vendedor === '' || $vendedor === null) { unset($mapa[$k]); $destino = $term[$terminal] ?? ''; }
+        else {
+            $ok = false; foreach (vendedores() as $v) if ($v['usuario'] === $vendedor) $ok = true;
+            if (!$ok) falla('Vendedor no válido.');
+            if (($term[$terminal] ?? '') === $vendedor) unset($mapa[$k]); else $mapa[$k] = $vendedor;
+            $destino = $vendedor;
+        }
+        config_guardar('TERMINAL_DIA', json_encode($mapa, JSON_UNESCAPED_UNICODE));
+        $n = 0;
+        foreach (['DOCUMENTOS', 'VENTAS_DETALLE'] as $t) foreach (consultar($t, ['terminal' => $terminal, 'fecha' => $fecha]) as $d)
+            if ($d['vendedor'] !== $destino) { cambiar($t, $d['_row'], ['vendedor' => $destino]); if ($t === 'DOCUMENTOS') $n++; }
+        return ['documentosReasignados' => $n];
+    });
 }
