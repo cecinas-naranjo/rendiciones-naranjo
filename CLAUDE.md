@@ -1556,3 +1556,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v389 — El cambio de terminal «solo ese día» también vale para ventas de oficina (servidor PHP `lib/dias.php`; hay que desplegar en cPanel)
 - Caso: terminal BODEGA (2 ventas de oficina, cliente fuera de la lista) puesto «Solo el 15-12» a Mario; en el Resumen seguían en «Sin clasificar». Causa: `vendedor_rend()` reasigna en memoria los documentos de oficina por cliente (→ SIN_CLASIFICAR) e ignoraba `DOCUMENTOS.vendedor`. Ahora, si hay cambio manual del día para ese terminal+fecha (`terminal_dia_mapa`), manda el vendedor guardado. Prueba nueva en `probar_terminal_dia.py` (folio 1005: de Sin clasificar al vendedor elegido). Solo SQLite.
+
+## v390 — Editar o quitar salidas adicionales ya hechas (solo frontend: app.js, sw.js)
+- Pedido del dueño. En Despacho, cada línea de «Salidas adicionales de hoy» (`#dxl`) tiene el botón «Editar» (`abrirEditarExtra`): se cambian kilos/unidades/hora o se toca «Quitar» (con confirmación). La diferencia se suma o resta a la salida del producto (`moverSalida`, no baja de 0), se reescribe el tramo `EXTRA hh:mm …` en `DESPACHO.obs` (`segsDe`/`valsDe`/`textoExtra`) y se guarda al tiro con `saveDespacho`. Servidor sin cambios. Solo sintaxis verificada. (sw.js = v389; el v389 del servidor no lleva cambio de sw.)

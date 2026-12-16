@@ -2131,14 +2131,27 @@ async function vDespacho(m) {
     } catch (e) {}
   })();
   // v163: salida adicional — el vendedor va a la fábrica durante el día y avisan por WhatsApp. Se SUMA a su salida y queda anotada con la hora en `obs` («EXTRA hh:mm +N kg · +N un»)
+  const segsDe = el => (el.dataset.obs || '').split(' | ').filter(Boolean);
+  const valsDe = (el, t) => { const esUN = el.dataset.u === 'UN'; let k = 0, u = 0;
+    String(t).split(' · ').forEach(q => { const mm = /^\+([\d.,]+)\s*(.*)$/.exec(q.trim()); if (!mm) return; const v = parseFloat(mm[1].replace(',', '.')) || 0;
+      if (esUN || !/^kg$/i.test(mm[2].trim())) u += v; else k += v; });
+    return { k, u }; };
+  const textoExtra = (el, k, u) => { const esUN = el.dataset.u === 'UN', ps = [];
+    if (esUN) { if (u > 0) ps.push('+' + u + ' ' + (el.dataset.w || 'un')); }
+    else { if (k > 0) ps.push('+' + k + ' kg'); if (inp(el, 'salidaUn') && u > 0) ps.push('+' + u + ' un'); }
+    return ps.join(' · '); };
+  const moverSalida = (el, dk, du) => { const esUN = el.dataset.u === 'UN';
+    const sum = (i, v) => { if (!i || !v) return; i.value = String(Math.max(0, Math.round(((parseFloat(String(i.value).replace(',', '.')) || 0) + v) * 1000) / 1000)); };
+    if (esUN) sum(inp(el, 'salida'), du); else { sum(inp(el, 'salida'), dk); sum(inp(el, 'salidaUn'), du); }
+    const cn = inp(el, 'salida'), dx = inp(el, 'salidaX'); if (cn && dx && el.dataset.pk) { const pk = Number(el.dataset.pk), x = dec(cn.value); dx.value = String(Math.round(x * (el.dataset.cj ? pk : 1 / pk) * 100) / 100); } };
   const pintarExtras = () => {
     const box = $('#dxl', m); if (!box) return;
     const L = [];
-    filas.forEach(el => { const re = /EXTRA (\d{2}:\d{2}) ([^|]+)/g; let x; const nom = ((S.cat.productos.find(p => String(p.codigo) === el.dataset.c)) || {}).nombre || el.dataset.c;
-      while ((x = re.exec(el.dataset.obs || ''))) L.push({ h: x[1], t: x[2].trim(), n: nom }); });
+    filas.forEach(el => { const nom = ((S.cat.productos.find(p => String(p.codigo) === el.dataset.c)) || {}).nombre || el.dataset.c;
+      segsDe(el).forEach((sg, i) => { const x = /^EXTRA (\d{2}:\d{2}) (.+)$/.exec(sg); if (x) L.push({ h: x[1], t: x[2].trim(), n: nom, c: el.dataset.c, i }); }); });
     L.sort((a, b) => a.h < b.h ? -1 : 1);
     box.hidden = !L.length;
-    box.innerHTML = L.length ? `<b>Salidas adicionales de hoy</b>` + L.map(x => `<div class="dxi"><span class="muted">${esc(x.h)}</span> <span>${esc(x.n)}</span> <b>${esc(x.t)}</b></div>`).join('') : '';
+    box.innerHTML = L.length ? `<b>Salidas adicionales de hoy</b>` + L.map(x => `<div class="dxi"><span class="muted">${esc(x.h)}</span> <span class="grow">${esc(x.n)}</span> <b>${esc(x.t)}</b> <button type="button" class="cedb" data-xc="${esc(x.c)}" data-xi="${x.i}">Editar</button></div>`).join('') : '';
   };
   pintarExtras();
   { const b = $('#dxb', m); if (b) b.onclick = () => abrirSalidaExtra(nomDe(S.vend), filas, conUn, async (el, kgv, unv, hora) => {
@@ -2167,6 +2180,19 @@ async function vDespacho(m) {
     await api('saveDespacho', S.sess.token, S.fecha, S.vend, datos); sucio = false;
     toast('Despacho de ' + nomDe(S.vend) + ' guardado');
   };
+  { const box = $('#dxl', m); if (box) box.onclick = e => { const b = e.target.closest('[data-xc]'); if (!b) return;
+      const el = filas.find(x => x.dataset.c === b.dataset.xc), i = Number(b.dataset.xi); if (!el) return;
+      const sg = segsDe(el)[i], mm = sg && /^EXTRA (\d{2}:\d{2}) (.+)$/.exec(sg); if (!mm) return;
+      const prod = S.cat.productos.find(p => String(p.codigo) === el.dataset.c) || {}, ant = valsDe(el, mm[2]), esUN = el.dataset.u === 'UN', tieneUn = esUN || !!inp(el, 'salidaUn');
+      abrirEditarExtra(prod.nombre || el.dataset.c, { k: ant.k, u: ant.u, h: mm[1], esUN, tieneUn, rotU: prod.modo === 'CAJA' ? 'Cajas' : 'Unidades' }, async nuevo => {
+        const ss = segsDe(el), k = nuevo ? nuevo.k : 0, u = nuevo ? nuevo.u : 0;
+        moverSalida(el, k - ant.k, u - ant.u);
+        const t = nuevo ? textoExtra(el, k, u) : '';
+        if (nuevo && t) ss[i] = 'EXTRA ' + nuevo.h + ' ' + t; else ss.splice(i, 1);
+        el.dataset.obs = ss.join(' | ');
+        sucio = true; calc(); pintarExtras();
+        await guardar(false);
+      }); }; }
   $('#sv', m).onclick = () => guardar(false);
   dt.addEventListener('click', e => { const bd = e.target.closest('.dvb'); if (!bd) return;
     const prod = S.cat.productos.find(x => String(x.codigo) === bd.dataset.dc); if (!prod) return;
@@ -2200,6 +2226,26 @@ async function bloqueDev(m, vend, nombre) {
 }
 
 /** Ventana del bodeguero para registrar una merma o un reproceso de un producto que trajo el vendedor. Solo cantidad y tipo; el valor lo calcula el servidor. */
+/** Edita o quita una salida adicional ya anotada. alGuardar(nuevo|null): null = quitar. */
+function abrirEditarExtra(nombre, v, alGuardar) {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  const num = x => String(x || '').replace('.', ',');
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Editar salida adicional"><div class="grip"></div><div class="body">
+    <div class="muted">Salida adicional</div><div style="font-weight:700;font-size:19px;margin:2px 0 8px">${esc(nombre)}</div>
+    <div class="row" style="gap:10px">${v.esUN ? '' : `<div class="grow"><label class="f" for="exK">Kilos</label><input class="in n" id="exK" inputmode="decimal" autocomplete="off" value="${esc(num(v.k))}" placeholder="0"></div>`}
+    ${v.tieneUn ? `<div class="grow"><label class="f" for="exU">${esc(v.rotU)}</label><input class="in n" id="exU" inputmode="decimal" autocomplete="off" value="${esc(num(v.u))}" placeholder="0"></div>` : ''}
+    <div><label class="f" for="exH">Hora</label><input class="in" id="exH" type="time" value="${esc(v.h)}"></div></div>
+    <p class="muted" style="margin:10px 0 0">El cambio se suma o resta a la salida de hoy y se guarda al tiro.</p>
+    <div class="row" style="margin-top:12px;gap:8px"><button class="btn ghost" id="exX" type="button">Cancelar</button><button class="btn ghost" id="exQ" type="button" style="color:#b3261e">Quitar</button><span class="grow"></span><button class="btn cu" id="exOk" type="button">Guardar</button></div></div></div>`;
+  document.body.appendChild(ov);
+  const cerrar = () => cerrarHoja(ov); $('#exX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
+  const n = id => { const e = $('#' + id, ov); return e ? (parseFloat(String(e.value).replace(',', '.')) || 0) : 0; };
+  const hacer = async nuevo => { const b1 = $('#exOk', ov), b2 = $('#exQ', ov); b1.disabled = b2.disabled = true;
+    try { await alGuardar(nuevo); toast(nuevo ? 'Salida adicional corregida' : 'Salida adicional quitada'); cerrar(); }
+    catch (e) { toast(e.message || 'No se pudo guardar', true); b1.disabled = b2.disabled = false; } };
+  $('#exOk', ov).onclick = () => { const k = n('exK'), u = n('exU'); if (!(k > 0) && !(u > 0)) return toast('Anota la cantidad, o toca Quitar.', true); hacer({ k, u, h: $('#exH', ov).value || v.h }); };
+  $('#exQ', ov).onclick = async () => { if (await confirmarHoja('¿Quitar esta salida adicional?', 'Se resta de la salida de hoy.', 'Sí, quitar')) hacer(null); };
+}
 /** Hoja para anotar una salida adicional del vendedor (retiro en fábrica durante el día). Llama alAgregar(fila, kilos, unidades, 'hh:mm'). */
 function abrirSalidaExtra(nombre, filas, conUn, alAgregar) {
   const hh = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Santiago' }).format(new Date());
