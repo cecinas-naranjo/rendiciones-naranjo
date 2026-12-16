@@ -64,6 +64,7 @@ function editarCobranza($token, $id = '', $obj = []) {
         $n = $r;
         $n['forma'] = $obj['forma']; $n['banco'] = ''; $n['referencia'] = $r['forma'] === 'CHEQUE' ? '' : $r['referencia'];
         $n['cheque_numero'] = ''; $n['cheque_fecha'] = ''; $n['cheque_titular'] = '';
+        if ($u['rol'] !== 'VENDEDOR' && (string)($obj['vendedor'] ?? '') !== '') $n['vendedor'] = (string)$obj['vendedor'];   // v387: poner o corregir el vendedor
         if ($obj['forma'] === 'TRANSFERENCIA') {
             if (!in_array($obj['banco'] ?? '', BANCOS_EMPRESA, true)) falla('Elige el banco de la transferencia.');
             $n['banco'] = $obj['banco'];
@@ -107,6 +108,10 @@ function guardarCobro($token, $fecha = '', $cli = [], $pago = [], $items = []) {
     if (array_sum(array_column($lineas, 'resto')) !== $total) falla('Los pagos no suman lo que se cobra (' . $total . ').');
     return con_candado(function () use ($u, $fecha, $cli, $lista, $items, $montos, $total, $lineas) {
         $vend = $u['rol'] === 'VENDEDOR' ? $u['usuario'] : (string)($lista[0]['vendedor'] ?? '');
+        if ($vend === '') foreach ($items as $i) {           // v387: desde oficina, el vendedor es el de la factura que se paga
+            $fk = (string)($i['folio_key'] ?? ''); if ($fk === '') continue;
+            foreach (consultar('DOCUMENTOS', ['folio_key' => $fk]) as $d) if ((string)$d['vendedor'] !== '') { $vend = (string)$d['vendedor']; break 2; }
+        }
         $filas = [];
         foreach ($items as $k => $i) {                       // cada factura se reparte entre las formas de pago, en orden
             $falta = $montos[$k];

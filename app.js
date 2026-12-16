@@ -4686,8 +4686,9 @@ function editarCobranza(r, alGuardar) {
   const ov = document.createElement('div'); ov.className = 'ov';
   let forma = ['EFECTIVO', 'TRANSFERENCIA', 'CHEQUE'].indexOf(r.forma) >= 0 ? r.forma : 'EFECTIVO';
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Cambiar forma de pago"><div class="grip"></div><div class="body">
-    <div style="font-weight:700;font-size:19px;margin-bottom:4px">Cambiar cómo pagó</div>
+    <div style="font-weight:700;font-size:19px;margin-bottom:4px">Editar pago</div>
     <div class="muted" style="margin-bottom:10px">${esc(r.cliente)} · Fact. ${esc(r.folio)} · <b>${clp(r.monto)}</b><br>Ahora dice: ${FL[r.forma] || esc(r.forma)}${r.banco ? ' · ' + esc(nombreBanco(r.banco)) : ''}</div>
+    ${S.sess.rol === 'VENDEDOR' ? '' : `<label class="f" for="ecV">Vendedor</label><select class="in" id="ecV" style="margin-bottom:10px"><option value="">— sin vendedor —</option>${opcVend(r.vendedor, false, true)}</select>`}
     <div class="seg" id="ecF">${['EFECTIVO', 'TRANSFERENCIA', 'CHEQUE'].map(f => `<button type="button" data-f="${f}">${FL[f]}</button>`).join('')}</div>
     <div id="ecB" style="margin-top:10px" hidden><label class="f" for="ecBs">¿A qué banco?</label><select class="in" id="ecBs">${S.cat.bancos.map(b => `<option value="${esc(b)}" ${b === r.banco ? 'selected' : ''}>${esc(nombreBanco(b))}</option>`).join('')}</select></div>
     <div id="ecC" style="margin-top:10px" hidden>${camposCheque(r.forma === 'CHEQUE' ? r : null, 'edit')}</div>
@@ -4698,12 +4699,13 @@ function editarCobranza(r, alGuardar) {
   pintar();
   const cerrar = () => cerrarHoja(ov); $('#ecX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
   $('#ecOk', ov).onclick = async () => {
-    if (forma === (r.forma) && forma === 'EFECTIVO') return cerrar();
-    const o = { forma };
+    const vNuevo = $('#ecV', ov) ? $('#ecV', ov).value : '';
+    if (forma === (r.forma) && forma === 'EFECTIVO' && (!vNuevo || vNuevo === r.vendedor)) return cerrar();
+    const o = { forma, vendedor: vNuevo };
     if (forma === 'TRANSFERENCIA') o.banco = $('#ecBs', ov).value;
     if (forma === 'CHEQUE') { const c = leerCheque($('.cheque', ov)); if (c.error) return toast(c.error, true); Object.assign(o, c.datos); }
     const b = $('#ecOk', ov), fin = botonOcupado(b, 'Guardando…');
-    try { await api('editarCobranza', S.sess.token, r.id, o); cerrar(); toast('Forma de pago cambiada ✓'); await alGuardar(); } catch (e) { fin(); toast(e.message || 'No se pudo cambiar.', true); }
+    try { await api('editarCobranza', S.sess.token, r.id, o); cerrar(); toast('Cambio guardado ✓'); await alGuardar(); } catch (e) { fin(); toast(e.message || 'No se pudo cambiar.', true); }
   };
 }
 
