@@ -1562,3 +1562,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v391 — Lo facturado a distribuidores y supermercados es siempre crédito por el total (servidor PHP `lib/movs.php`; hay que desplegar en cPanel)
 - Pedido del dueño: no importa si la factura dice crédito o contado, la de un distribuidor siempre se acredita. `saldos_clientes()` ya los trataba como crédito, pero si el folio tenía algún pago a crédito parcial (o se había detallado distinto) quedaba solo esa parte. Ahora el crédito de cada documento de canal DISTRIBUIDORES/SUPERMERCADOS es siempre su `total` (las NC siguen restando). Solo SQLite (la única falla de la suite es la comparación de catálogo con Apps Script, conocida).
+
+## v392 — Distribuidores: cada documento dice si fue a crédito (solo frontend: app.js, sw.js)
+- En Ventas → Distribuidores (y Supermercados con la vista completa), la tabla de documentos de cada cliente muestra Fecha | Documento | Total | Crédito: «Fue a crédito» (con «Mi DTE decía contado» si corresponde) o «Baja el crédito» para notas de crédito. Se quitaron Condición y Estado. Solo sintaxis verificada.
