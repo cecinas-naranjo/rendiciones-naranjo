@@ -103,6 +103,9 @@ function canal_de_doc(array $d): string {
 }
 function no_rend(string $u): bool { return $u === 'SUPERMERCADOS' || $u === 'DISTRIBUIDOR' || strpos($u, 'DIST:') === 0; }
 function vendedor_rend(array $d): string {
+    /* Cambio manual «solo ese día» (Importar → Terminales): manda sobre la clasificación por cliente. */
+    $t = strtoupper(trim((string)($d['terminal'] ?? '')));
+    if ($t !== '' && ($d['vendedor'] ?? '') !== '' && isset(terminal_dia_mapa()[(string)($d['fecha'] ?? '') . '|' . $t])) return $d['vendedor'];
     $c = canal_de_doc($d);
     if ($c === 'DISTRIBUIDORES') { $e = tipo_cliente($d); return 'DIST:' . (($e[2] ?? '') ?: 'OTROS'); }
     if ($c === 'SUPERMERCADOS') return 'SUPERMERCADOS';
