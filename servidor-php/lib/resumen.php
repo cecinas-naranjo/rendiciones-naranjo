@@ -67,7 +67,17 @@ function kilos_de(string $v, array $desp, array $detV, array $unidad, array $pre
         $detalle[] = ['codigo' => $o['codigo'], 'producto' => $o['producto'], 'salida' => $r2($o['salida']), 'retorno' => $r2($o['retorno']), 'facturado' => $r2($o['facturado']), 'diferencia' => $r2($dif), 'precio' => r0($pr), 'monto' => r0($dif * $pr)];
         $salida += $o['salida']; $retorno += $o['retorno']; $fact += $o['facturado'];
     }
-    return ['salida' => $r2($salida), 'retorno' => $r2($retorno), 'vendido' => $r2($salida - $retorno), 'facturado' => $r2($fact), 'diferencia' => $r2($salida - $retorno - $fact),
+    /* venta valorizada según mercadería: (salida − retorno) de TODOS los productos (kilos, unidades, packs, cajas) al precio de Mi DTE */
+    $valorizada = 0; $sinPrecio = [];
+    foreach ($desp as $x) {
+        if ($x['vendedor'] !== $v) continue;
+        $net = (num($x['salida']) - num($x['retorno'])) / factor_venta($x['codigo']); if (abs($net) < 0.0001) continue;
+        $c = code_key($x['codigo']); $pr = $precios[$v . '|' . $c] ?? $precios[$c] ?? 0;
+        if ($pr <= 0) { $sinPrecio[$x['producto']] = true; continue; }
+        $valorizada += $net * $pr;
+    }
+    return ['valorizada' => r0($valorizada), 'sinPrecio' => array_keys($sinPrecio),
+        'salida' => $r2($salida), 'retorno' => $r2($retorno), 'vendido' => $r2($salida - $retorno), 'facturado' => $r2($fact), 'diferencia' => $r2($salida - $retorno - $fact),
         'diferenciaPesos' => array_sum(array_column($detalle, 'monto')), 'detalle' => array_values(array_filter($detalle, fn($d) => abs($d['diferencia']) >= 0.005))];
 }
 

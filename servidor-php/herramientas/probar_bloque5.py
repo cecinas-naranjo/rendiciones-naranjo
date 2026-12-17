@@ -28,6 +28,7 @@ api('saveDespacho',tbo,F,'IVAN',[{'codigo':'1','salida':'10','retorno':'2'}])
 R=api('getResumen',tok,F)['data']; iv=[v for v in R['porVendedor'] if v['vendedor']=='IVAN'][0]; k=iv['kilos']
 chk('kilos: salida 10, retorno 2, facturado 2,5, diferencia 5,5',k['salida']==10 and k['retorno']==2 and k['facturado']==2.5 and k['diferencia']==5.5 and k['alerta'] is True,k)
 chk('kilos en plata al precio de Mi DTE (3000/kg)',k['diferenciaPesos']==16500 and k['detalle'][0]['precio']==3000,k)
+chk('venta valorizada según mercadería = (10-2) x 3000',k['valorizada']==24000 and k['sinPrecio']==[],k)
 chk('alerta de kilos con coma',any('5,50 kg' in a and 'salieron y no volvieron' in a for a in R['alertas']),R['alertas'])
 # inspección
 r=api('getInspeccion',tok,F,'IVAN'); chk('inspección de un vendedor',r['ok'] and len(r['data']['vendedores'])==1,r)
@@ -51,6 +52,7 @@ chk('conteo guardado vuelve igual (billetes y monedas)',c['guardado'] and c['b20
 R=api('getResumen',tok,F)['data']; iv=[v for v in R['porVendedor'] if v['vendedor']=='IVAN'][0]
 chk('resumen usa lo contado: contado y diferencia',iv['efectivoContado']==total and iv['efectivoDif']==total-esp,iv)
 chk('alerta FALTA/SOBRA de efectivo',any(a.startswith('IVAN: efectivo ') for a in R['alertas']) and not any('IVAN: falta contar' in a for a in R['alertas']),R['alertas'])
+chk('inspección trae la venta valorizada',api('getInspeccion',tok,F,'IVAN')['data']['vendedores'][0]['kilos']['valorizada']==24000)
 ins=api('getInspeccion',tok,F,'IVAN')['data']['vendedores'][0]; chk('inspección trae efectivo contado',ins['totales']['efContado']==total)
 # avance
 r=api('getAvance',tok,F); av={v['usuario']:v for v in r['data']['vendedores']}

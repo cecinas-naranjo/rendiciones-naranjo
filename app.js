@@ -2869,6 +2869,17 @@ async function abrirVendedor(usuario) {
           ${fila('Venta' + (t.nc ? ' neta' : '') + ' (' + v.documentos + ' docs)', '', t.venta)}${fila('Crédito', '', t.creditoTotal || 0)}
           ${trTot ? fila('Transferencias', '', trTot) : ''}${t.cheques - t.chequesVenta > 0 ? fila('Cheques de cobranza', '', t.cheques - t.chequesVenta) : ''}
           ${t.efContado === null || t.efContado === undefined ? '' : fila('Efectivo contado', difEf === 0 ? 'cuadra' : difEf < 0 ? 'FALTA ' + clp(-difEf) : 'SOBRA ' + clp(difEf), t.efContado)}</div></div>
+      ${(() => {   // v396: cuadro de cuadratura, facturado según Mi DTE contra valorizado según mercadería
+        const k = v.kilos || {}, hayMerc = k.valorizada !== undefined && (k.salida > 0 || k.valorizada !== 0);
+        const dif = t.ventaDocs - (k.valorizada || 0), ok = Math.abs(dif) <= 1000;
+        const nota = [v.sinRetorno ? 'Falta registrar el retorno de ' + v.sinRetorno + ' producto(s): la diferencia es provisoria.' : '',
+          k.sinPrecio && k.sinPrecio.length ? 'Sin precio de Mi DTE ese día (no se valorizan): ' + k.sinPrecio.map(esc).join(', ') + '.' : ''].filter(Boolean).join(' ');
+        return `<div class="dsec dcuad"><div class="dtit"><b>Cuadratura de la venta</b>${hayMerc ? `<span class="chip ${ok ? 'ok' : 'cu'}">${ok ? 'Cuadra' : 'Revisar'}</span>` : ''}</div>
+          ${hayMerc ? fila('Venta facturada según Mi DTE', v.documentos + ' documentos', t.ventaDocs) + fila('Venta valorizada según mercadería', '(salida − retorno) al precio de Mi DTE', k.valorizada)
+            + fila('Diferencia', ok ? 'cuadra' : dif > 0 ? 'se facturó más que lo que salió' : 'salió más de lo que se facturó', dif) : '<div class="muted" style="padding:4px 0">Sin salida anotada en Despacho: no hay mercadería para comparar.</div>'}
+          ${nota ? `<p class="muted" style="margin:6px 0">${nota}</p>` : ''}
+          <div class="dsep"></div>
+          ${fila('Venta facturada', '', t.ventaDocs)}${fila('− Notas de crédito', t.nc ? '' : 'no hay', t.nc || 0)}${t.devoluciones ? fila('− Devoluciones', 'merma / reproceso', t.devoluciones) : ''}${fila('= Venta neta', '', t.venta)}</div>`; })()}
       ${v.porDia && v.porDia.length ? plg('dia', 'Por día', 'se rinde ' + fechaCortaTxt(r.fecha), `
         ${v.porDia.map(x => fila(fechaCortaTxt(x.fecha) + ' · ' + x.documentos + ' docs', 'efectivo ' + clp(x.efVentas + x.efCob) + (x.credito ? ' · crédito ' + clp(x.credito) : ''), x.venta)).join('')}
         ${fila('Total (los días juntos)', '', v.porDia.reduce((a, x) => a + x.venta, 0))}`) : ''}

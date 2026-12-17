@@ -1566,3 +1566,8 @@ details.dpl .dfolio{padding:6px 0}
 .bancos,#dbs{grid-template-columns:repeat(4,1fr)}
 .adt.b3{grid-template-columns:repeat(4,1fr)}
 @media(max-width:380px){.adt.b3,.bancos,#dbs{grid-template-columns:1fr 1fr}}
+
+/* v396 — cuadro de cuadratura en la ficha del vendedor */
+.dcuad{background:#faf8f6;border:1px solid #e5e2de;border-radius:10px;padding:10px 12px}
+.dcuad .dtit span.chip{font-size:12.5px}
+.dsep{border-top:1px solid #d9d5d0;margin:10px 0 4px}
