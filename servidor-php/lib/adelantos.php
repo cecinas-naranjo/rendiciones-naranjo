@@ -102,7 +102,7 @@ function validar_adelanto(array $u, $fecha, $tipo, $folio, $monto, $pagos, $vend
     else $cli = limpiar_cliente_arg($cliente, $rut);
     $v = $u['rol'] === 'VENDEDOR' ? $u['usuario'] : (string)$vendedor; if ($v === '') falla('Indica el vendedor.');
     $fecha = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$fecha) ? (string)$fecha : hoy();
-    asegurar_abierta($fecha);
+    asegurar_abierta($fecha, $v);
     $t = preg_match('/bol/i', (string)$tipo) ? 'Boleta Electrónica' : 'Factura Electrónica'; $f = ltrim(preg_replace('/\D/', '', (string)$folio), '0');
     if ($f === '') falla('Escribe el número de folio.');
     if (strlen($f) > 5) falla('El folio tiene como máximo 5 números. Revisa que no sobre un dígito.');
@@ -194,7 +194,7 @@ function listarAdelantos($token, $fecha = null, $vendedor = '') {
 function deshacer_adelanto(array $a): void {
     if ($a['estado'] !== 'APLICADO' || preg_match('/ya estaba detallado/i', (string)$a['nota'])) return;
     [$docs, $porFolio] = indice_docs(desde_adelantos([$a])); $d = doc_de_adelanto($a, $docs, $porFolio); if (!$d) return;
-    asegurar_abierta($d['fecha']);
+    asegurar_abierta($d['fecha'], (string)$d['vendedor']);
     borrar('PAGOS', array_map(fn($x) => $x['_row'], array_filter(consultar('PAGOS', ['folio_key' => $d['folio_key']]), fn($x) => $x['registrado_por'] === $a['vendedor'])));
     cambiar('DOCUMENTOS', $d['_row'], ['estado' => 'PENDIENTE']);
 }
@@ -234,7 +234,7 @@ function aplicarAdelantoConNC($token, $id = '') {
         [$docs, $porFolio] = indice_docs(desde_adelantos([$a])); $d = doc_de_adelanto($a, $docs, $porFolio);
         if (!$d) falla('Ese folio aún no llega de Mi DTE.');
         if ($d['vendedor'] !== $a['vendedor']) falla('Mi DTE lo asignó a otro vendedor.');
-        asegurar_abierta($d['fecha']);
+        asegurar_abierta($d['fecha'], (string)$d['vendedor']);
         $dif = round(num($d['total'])) - round(num($a['monto']));
         if (!($dif > 0)) falla('El monto anotado no es menor al de Mi DTE.');
         if ($d['estado'] === 'DETALLADO') falla('El folio ya está detallado.');

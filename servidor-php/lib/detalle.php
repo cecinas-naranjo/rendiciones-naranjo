@@ -125,7 +125,7 @@ function asignarClienteDoc($token, $folio_key = '', $cliente = '', $rut = '') {
         $d = doc_por_key((string)$folio_key); if (!$d) falla('Documento no encontrado.');
         if ($u['rol'] === 'VENDEDOR' && $d['vendedor'] !== $u['usuario']) falla('Este documento no es tuyo.');
         if (!preg_match('/bol/i', $d['tipo'])) falla('Solo las boletas llevan este cliente; las facturas ya traen el suyo.');
-        asegurar_abierta($d['fecha']);
+        asegurar_abierta($d['fecha'], (string)$d['vendedor']);
         cambiar('DOCUMENTOS', $d['_row'], ['cliente' => $c['cliente'], 'rut' => $c['rut']]);
         return ['cliente' => $c['cliente'], 'rut' => $c['rut']];
     });

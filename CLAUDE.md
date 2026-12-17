@@ -1568,3 +1568,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v393 — «Avance de vendedores» respeta «Rinde con el día anterior» (servidor PHP `lib/resumen.php`; hay que desplegar en cPanel)
 - Caso Muñoz (rinde el miércoles con el martes): el Avance mostraba «Sin folios» el 16 aunque tenía 26 adelantos aplicados. `getAvance` contaba documentos, cobranza, gastos, depósitos y pagos con `por_fecha_raw` (solo ese día) mientras los adelantos sí sumaban la víspera. Ahora usa `por_fecha` (regla v110) en todo. Resumen, Mis folios y Gastos ya la aplicaban.
+
+## v394 — «Rinde con el día anterior»: el día cerrado que cuenta es el de rendir (servidor PHP `lib/dias.php`, movs, detalle, adelantos; hay que desplegar en cPanel)
+- Caso: Muñoz sale el 15 y rinde el 16; la cobranza del 15 se ve en el 16 pero al editarla pedía abrir el 15 (cerrado). `dia_rinde($fecha,$vend)` = día siguiente si el vendedor rinde con el día anterior (`ventana_ra(fecha).ocultas`) y `asegurar_abierta($fecha, $vend)` revisa ESE día. Aplica a cobranza, gastos, proveedores/consumo, depósitos, cobro múltiple, folios anotados y cliente de boleta. Sin vendedor se comporta como antes. Probado en SQLite (10 cerrado + 11 abierto edita; 11 cerrado bloquea); suite completa en verde.

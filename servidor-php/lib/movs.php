@@ -33,7 +33,7 @@ function listarMov($token, $tabla = '', $fecha = '') {
 
 function guardarMov($token, $tabla = '', $fecha = '', $obj = []) {
     $u = auth($token, roles_mov($tabla));
-    asegurar_abierta((string)$fecha);
+    asegurar_abierta((string)$fecha, $u['rol'] === 'VENDEDOR' ? $u['usuario'] : (string)(((array)$obj)['vendedor'] ?? ((array)$obj)['responsable'] ?? ''));
     $obj = (array)$obj;
     if (num($obj['monto'] ?? 0) <= 0) falla('Ingresa un monto mayor a cero.');
     return con_candado(function () use ($u, $tabla, $fecha, $obj) {
@@ -59,7 +59,7 @@ function editarCobranza($token, $id = '', $obj = []) {
     return con_candado(function () use ($u, $id, $obj) {
         $r = null; foreach (leer('COBRANZA') as $x) if ((string)$x['id'] === (string)$id) { $r = $x; break; }
         if (!$r) falla('No se encontró el pago. Recarga la pantalla.');
-        asegurar_abierta($r['fecha']);
+        asegurar_abierta($r['fecha'], (string)($r['vendedor'] ?? ''));
         if ($u['rol'] === 'VENDEDOR' && $r['registrado_por'] !== $u['usuario']) falla('Solo puedes cambiar tus registros.');
         $n = $r;
         $n['forma'] = $obj['forma']; $n['banco'] = ''; $n['referencia'] = $r['forma'] === 'CHEQUE' ? '' : $r['referencia'];
@@ -80,7 +80,7 @@ function borrarMov($token, $tabla = '', $id = '') {
     return con_candado(function () use ($u, $tabla, $id) {
         $r = null; foreach (leer($tabla) as $x) if ((string)$x['id'] === (string)$id) { $r = $x; break; }
         if (!$r) return true;
-        asegurar_abierta($r['fecha']);
+        asegurar_abierta($r['fecha'], (string)($r['vendedor'] ?? $r['responsable'] ?? ''));
         if ($u['rol'] === 'VENDEDOR' && $r['registrado_por'] !== $u['usuario']) falla('Solo puedes borrar tus registros.');
         borrar($tabla, [$r['_row']]); return true;
     });
@@ -90,7 +90,7 @@ function borrarMov($token, $tabla = '', $id = '') {
 /** items: [{folio_key, folio, monto}], pago: lista de {forma, monto, banco?, cheque…} (o un solo objeto), cli: {cliente, rut} */
 function guardarCobro($token, $fecha = '', $cli = [], $pago = [], $items = []) {
     $u = auth($token, ['VENDEDOR', 'RENDICION', 'SUPERVISOR']);
-    asegurar_abierta((string)$fecha);
+    asegurar_abierta((string)$fecha, $u['rol'] === 'VENDEDOR' ? $u['usuario'] : (string)(((array)$pago)['vendedor'] ?? ((array)$pago)[0]['vendedor'] ?? ''));
     $items = (array)$items; $cli = (array)$cli;
     if (!$items) falla('Elige al menos una factura.');
     $lista = (is_array($pago) && array_keys($pago) === range(0, count($pago) - 1) && $pago) ? $pago : (is_array($pago) && $pago ? [$pago] : []);
@@ -315,7 +315,7 @@ function efectivoParaDepositar($token, $fecha = '', $vendedor = '') {
 
 function guardarDeposito($token, $fecha = '', $dep = []) {
     $u = auth($token, ['VENDEDOR', 'RENDICION', 'SUPERVISOR']);
-    asegurar_abierta((string)$fecha); $dep = (array)$dep;
+    $dep = (array)$dep; asegurar_abierta((string)$fecha, $u['rol'] === 'VENDEDOR' ? $u['usuario'] : (string)($dep['vendedor'] ?? ''));
     $v = $u['rol'] === 'VENDEDOR' ? $u['usuario'] : (string)($dep['vendedor'] ?? '');
     if ($v === '') falla('Elige el vendedor.');
     if (!in_array($dep['banco'] ?? '', BANCOS_EMPRESA, true)) falla('Elige el banco del depósito.');
@@ -336,7 +336,7 @@ function borrarDeposito($token, $id = '') {
     return con_candado(function () use ($u, $id) {
         $d = null; foreach (leer('DEPOSITOS') as $x) if ((string)$x['id'] === (string)$id) { $d = $x; break; }
         if (!$d) return true;
-        asegurar_abierta($d['fecha']);
+        asegurar_abierta($d['fecha'], (string)($d['vendedor'] ?? ''));
         if ($u['rol'] === 'VENDEDOR' && $d['vendedor'] !== $u['usuario']) falla('Solo puedes borrar tus depósitos.');
         borrar('DEPOSITOS', [$d['_row']]); return true;
     });

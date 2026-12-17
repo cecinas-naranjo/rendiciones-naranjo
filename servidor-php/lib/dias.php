@@ -32,7 +32,13 @@ function estado_dia(string $fecha): string {
     foreach (consultar('RENDICIONES', ['fecha' => $fecha]) as $r) return $r['estado'];
     return 'ABIERTA';
 }
-function asegurar_abierta(string $fecha): void {
+/** Día en que se rinde un registro: para quien «rinde con el día anterior» es el día siguiente (v394). */
+function dia_rinde(string $fecha, string $vend = ''): string {
+    if ($vend === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) return $fecha;
+    return !empty(ventana_ra($fecha)['ocultas'][$vend]) ? suma_dias($fecha, 1) : $fecha;
+}
+function asegurar_abierta(string $fecha, string $vend = ''): void {
+    $fecha = dia_rinde($fecha, $vend);
     if (estado_dia($fecha) === 'CERRADA') falla('La rendición del ' . $fecha . ' ya está cerrada. Pide a la encargada de rendición o a un administrador que la reabra.');
 }
 
