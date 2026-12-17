@@ -35,6 +35,15 @@ function categoria_de(array $p): string {
 }
 function nombre_vis(string $t): string { $k = clave_inv($t); foreach ((array)CFGN('RENOMBRAR') as $n => $v) if (clave_inv($n) === $k) return $v; return $t; }
 function pack_de(array $p): int { $c = cfg_un($p); return $c && !empty($c['pack']) ? (int)$c['pack'] : 0; }
+/** Mapa código → [modo, pack] de los productos con pack/caja (v395). */
+function mapa_pack(): array {
+    global $MEMO; if (isset($MEMO['__mpack'])) return $MEMO['__mpack'];
+    $m = []; foreach (leer_productos() as $p) { $md = modo_de($p); if ($md !== '') $m[code_key($p['codigo'])] = [$md, pack_de($p)]; }
+    return $MEMO['__mpack'] = $m;
+}
+/** Por cuánto hay que dividir lo anotado en Despacho (unidades) para dejarlo en la unidad en que Mi DTE vende (packs). Cajas y el resto: 1. */
+function factor_venta(string $codigo): float { $x = mapa_pack()[code_key($codigo)] ?? null; return ($x && in_array($x[0], ['PACK_ANOTA', 'PACK_VENTA'], true) && $x[1] > 0) ? (float)$x[1] : 1.0; }
+function es_pack(string $codigo): bool { return isset(mapa_pack()[code_key($codigo)]); }
 function modo_de(array $p): string { $c = cfg_un($p); return $c && !empty($c['modo']) ? $c['modo'] : ''; }
 function orden_nomina(array $p): float {
     $r = ['TERMINADOS' => 0, 'CONGELADOS' => 1, 'LAMINADOS' => 2][$p['seccion']] ?? null;

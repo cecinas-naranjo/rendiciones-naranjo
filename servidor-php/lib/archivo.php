@@ -192,11 +192,11 @@ function generar_archivo(string $fecha, array $r, bool $borrador, ?string $solo 
     $fact = []; foreach ($detV as $x) { $k = $x['vendedor'] . '|' . code_key($x['codigo']); $fact[$k] = ($fact[$k] ?? 0) + num($x['cantidad']); }
     $desp = por_fecha('DESPACHO', $fecha); $kilos = []; $vistoC = [];
     foreach ($desp as $k) { $c = code_key($k['codigo']); $vistoC[$k['vendedor'] . '|' . $c] = 1;
-        $kilos[] = ['vendedor' => $k['vendedor'], 'producto' => $k['producto'], 'salida' => num($k['salida']), 'retorno' => num($k['retorno']), 'facturado' => round(($fact[$k['vendedor'] . '|' . $c] ?? 0) * 100) / 100,
+        $kilos[] = ['vendedor' => $k['vendedor'], 'producto' => $k['producto'], 'salida' => round(num($k['salida']) / factor_venta($k['codigo']) * 100) / 100, 'retorno' => round(num($k['retorno']) / factor_venta($k['codigo']) * 100) / 100, 'facturado' => round(($fact[$k['vendedor'] . '|' . $c] ?? 0) * 100) / 100,
             'precio' => r0($preciosK[$k['vendedor'] . '|' . $c] ?? $preciosK[$c] ?? 0)]; }
     $uni = []; foreach (leer_productos() as $p) $uni[code_key($p['codigo'])] = $p['unidad'];
     $sinSalida = [];
-    foreach ($detV as $x) { $c = code_key($x['codigo']); $k = $x['vendedor'] . '|' . $c; if (($uni[$c] ?? '') !== 'UN' && empty($vistoC[$k])) $sinSalida[$k] = ['vendedor' => $x['vendedor'], 'producto' => $x['producto'], 'codigo' => $c]; }
+    foreach ($detV as $x) { $c = code_key($x['codigo']); $k = $x['vendedor'] . '|' . $c; if (($uni[$c] ?? '') !== 'UN' && !es_pack($c) && empty($vistoC[$k])) $sinSalida[$k] = ['vendedor' => $x['vendedor'], 'producto' => $x['producto'], 'codigo' => $c]; }
     foreach ($sinSalida as $k => $o) $kilos[] = ['vendedor' => $o['vendedor'], 'producto' => $o['producto'] . ' (sin salida anotada)', 'salida' => 0, 'retorno' => 0, 'facturado' => round(($fact[$k] ?? 0) * 100) / 100, 'precio' => r0($preciosK[$k] ?? $preciosK[$o['codigo']] ?? 0)];
     $rutFolio = []; $rutNombre = [];
     foreach (leer('DOCUMENTOS') as $d) { if (!$d['rut']) continue; $rutFolio[preg_replace('/\D/', '', (string)$d['folio'])] = $d['rut']; $rutNombre[norm_txt($d['cliente'])] = $d['rut']; }

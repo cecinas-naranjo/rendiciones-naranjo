@@ -57,8 +57,8 @@ function cc_billetes_dia(string $fecha): array {
 function kilos_de(string $v, array $desp, array $detV, array $unidad, array $precios, array $anul): array {
     $m = [];
     $it = function ($c, $nombre) use (&$m) { if (!isset($m[$c])) $m[$c] = ['codigo' => $c, 'producto' => $nombre, 'salida' => 0, 'retorno' => 0, 'facturado' => 0]; return $c; };
-    foreach ($desp as $x) if ($x['vendedor'] === $v && $x['unidad'] !== 'UN') { $c = $it(code_key($x['codigo']), $x['producto']); $m[$c]['salida'] += num($x['salida']); $m[$c]['retorno'] += num($x['retorno']); }
-    foreach ($detV as $x) if ($x['vendedor'] === $v && ($unidad[code_key($x['codigo'])] ?? '') !== 'UN') { $c = $it(code_key($x['codigo']), $x['producto']); $m[$c]['facturado'] += num($x['cantidad']); }
+    foreach ($desp as $x) if ($x['vendedor'] === $v && ($x['unidad'] !== 'UN' || es_pack($x['codigo']))) { $c = $it(code_key($x['codigo']), $x['producto']); $f = factor_venta($x['codigo']); $m[$c]['salida'] += num($x['salida']) / $f; $m[$c]['retorno'] += num($x['retorno']) / $f; }
+    foreach ($detV as $x) if ($x['vendedor'] === $v && (($unidad[code_key($x['codigo'])] ?? '') !== 'UN' || es_pack($x['codigo']))) { $c = $it(code_key($x['codigo']), $x['producto']); $m[$c]['facturado'] += num($x['cantidad']); }
     foreach ($anul as $x) if ($x['vendedor'] === $v) { $c = $it($x['codigo'], $x['producto']); $m[$c]['facturado'] -= $x['kg']; }
     $r2 = fn($n) => round($n * 100) / 100;
     $detalle = []; $salida = $retorno = $fact = 0;
