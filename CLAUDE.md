@@ -1565,3 +1565,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v392 — Distribuidores: cada documento dice si fue a crédito (solo frontend: app.js, sw.js)
 - En Ventas → Distribuidores (y Supermercados con la vista completa), la tabla de documentos de cada cliente muestra Fecha | Documento | Total | Crédito: «Fue a crédito» (con «Mi DTE decía contado» si corresponde) o «Baja el crédito» para notas de crédito. Se quitaron Condición y Estado. Solo sintaxis verificada.
+
+## v393 — «Avance de vendedores» respeta «Rinde con el día anterior» (servidor PHP `lib/resumen.php`; hay que desplegar en cPanel)
+- Caso Muñoz (rinde el miércoles con el martes): el Avance mostraba «Sin folios» el 16 aunque tenía 26 adelantos aplicados. `getAvance` contaba documentos, cobranza, gastos, depósitos y pagos con `por_fecha_raw` (solo ese día) mientras los adelantos sí sumaban la víspera. Ahora usa `por_fecha` (regla v110) en todo. Resumen, Mis folios y Gastos ya la aplicaban.

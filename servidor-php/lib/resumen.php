@@ -380,11 +380,11 @@ function getAvance($token, $fecha = null) {
     foreach (vendedores() as $v) { if (isset(CFGN('DESTINO_DE_VENDEDOR')[$v['usuario']])) continue;
         $por[$v['usuario']] = ['usuario' => $v['usuario'], 'nombre' => $v['nombre'], 'documentos' => 0, 'detallados' => 0, 'pendientes' => 0, 'adelantos' => ['esperando' => 0, 'aplicado' => 0, 'revisar' => 0], 'cobranza' => 0, 'gastos' => 0, 'depositos' => 0, 'ultima' => '']; }
     $ult = function (&$o, $t) { if (!$t) return; $x = (string)$t; if ($x > $o['ultima']) $o['ultima'] = $x; };
-    foreach (por_fecha_raw('DOCUMENTOS', $fecha) as $d) { if (!isset($por[$d['vendedor']]) || preg_match('/nota de cr/i', $d['tipo'])) continue; $por[$d['vendedor']]['documentos']++; if ($d['estado'] === 'DETALLADO') $por[$d['vendedor']]['detallados']++; else $por[$d['vendedor']]['pendientes']++; }
-    foreach (por_fecha_raw('PAGOS', $fecha) as $x) if (isset($por[$x['vendedor']]) && $x['registrado_por'] === $x['vendedor']) $ult($por[$x['vendedor']], $x['registrado']);
-    foreach (por_fecha_raw('COBRANZA', $fecha) as $x) { if (!isset($por[$x['vendedor']])) continue; $por[$x['vendedor']]['cobranza']++; if ($x['registrado_por'] === $x['vendedor']) $ult($por[$x['vendedor']], $x['registrado']); }
-    foreach (por_fecha_raw('GASTOS', $fecha) as $x) { if (!isset($por[$x['responsable']])) continue; $por[$x['responsable']]['gastos']++; if ($x['registrado_por'] === $x['responsable']) $ult($por[$x['responsable']], $x['registrado']); }
-    foreach (por_fecha_raw('DEPOSITOS', $fecha) as $x) { if (!isset($por[$x['vendedor']])) continue; $por[$x['vendedor']]['depositos']++; if ($x['registrado_por'] === $x['vendedor']) $ult($por[$x['vendedor']], $x['registrado']); }
+    foreach (por_fecha('DOCUMENTOS', $fecha) as $d) { if (!isset($por[$d['vendedor']]) || preg_match('/nota de cr/i', $d['tipo'])) continue; $por[$d['vendedor']]['documentos']++; if ($d['estado'] === 'DETALLADO') $por[$d['vendedor']]['detallados']++; else $por[$d['vendedor']]['pendientes']++; }
+    foreach (por_fecha('PAGOS', $fecha) as $x) if (isset($por[$x['vendedor']]) && $x['registrado_por'] === $x['vendedor']) $ult($por[$x['vendedor']], $x['registrado']);
+    foreach (por_fecha('COBRANZA', $fecha) as $x) { if (!isset($por[$x['vendedor']])) continue; $por[$x['vendedor']]['cobranza']++; if ($x['registrado_por'] === $x['vendedor']) $ult($por[$x['vendedor']], $x['registrado']); }
+    foreach (por_fecha('GASTOS', $fecha) as $x) { if (!isset($por[$x['responsable']])) continue; $por[$x['responsable']]['gastos']++; if ($x['registrado_por'] === $x['responsable']) $ult($por[$x['responsable']], $x['registrado']); }
+    foreach (por_fecha('DEPOSITOS', $fecha) as $x) { if (!isset($por[$x['vendedor']])) continue; $por[$x['vendedor']]['depositos']++; if ($x['registrado_por'] === $x['vendedor']) $ult($por[$x['vendedor']], $x['registrado']); }
     $ad = array_merge(consultar('ADELANTOS', ['fecha' => $fecha]), consultar('ADELANTOS', ['fecha' => suma_dias($fecha, -1)]));
     foreach ($ad as $a) { if (!en_dia_adel($a, $fecha) || !isset($por[$a['vendedor']])) continue;
         $k = $a['estado'] === 'APLICADO' ? 'aplicado' : ($a['estado'] === 'REVISAR' ? 'revisar' : 'esperando'); $por[$a['vendedor']]['adelantos'][$k]++; $ult($por[$a['vendedor']], $a['registrado']); }
