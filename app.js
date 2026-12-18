@@ -2871,11 +2871,12 @@ async function abrirVendedor(usuario) {
           ${t.efContado === null || t.efContado === undefined ? '' : fila('Efectivo contado', difEf === 0 ? 'cuadra' : difEf < 0 ? 'FALTA ' + clp(-difEf) : 'SOBRA ' + clp(difEf), t.efContado)}</div></div>
       ${(() => {   // v396: cuadro de cuadratura, facturado según Mi DTE contra valorizado según mercadería
         const k = v.kilos || {}, hayMerc = k.valorizada !== undefined && (k.salida > 0 || k.valorizada !== 0);
-        const dif = t.ventaDocs - (k.valorizada || 0), ok = Math.abs(dif) <= 1000;
+        const dd = (v.descuentoDTE && v.descuentoDTE.total) || 0, dif = t.ventaDocs + dd - (k.valorizada || 0), ok = Math.abs(dif) <= 1000;
         const nota = [v.sinRetorno ? 'Falta registrar el retorno de ' + v.sinRetorno + ' producto(s): la diferencia es provisoria.' : '',
           k.sinPrecio && k.sinPrecio.length ? 'Sin precio de Mi DTE ese día (no se valorizan): ' + k.sinPrecio.map(esc).join(', ') + '.' : ''].filter(Boolean).join(' ');
         return `<div class="dsec dcuad"><div class="dtit"><b>Cuadratura de la venta</b>${hayMerc ? `<span class="chip ${ok ? 'ok' : 'cu'}">${ok ? 'Cuadra' : 'Revisar'}</span>` : ''}</div>
           ${hayMerc ? fila('Venta facturada según Mi DTE', v.documentos + ' documentos', t.ventaDocs) + fila('Venta valorizada según mercadería', '(salida − retorno) al precio de Mi DTE', k.valorizada)
+            + (dd ? fila('+ Descuentos hechos en Mi DTE', v.descuentoDTE.lista.map(x => esc(x.cliente) + ' folio ' + esc(x.folio) + ' −' + clp(x.descuento)).join(' · '), dd) : '')
             + fila('Diferencia', ok ? 'cuadra' : dif > 0 ? 'se facturó más que lo que salió' : 'salió más de lo que se facturó', dif) : '<div class="muted" style="padding:4px 0">Sin salida anotada en Despacho: no hay mercadería para comparar.</div>'}
           ${nota ? `<p class="muted" style="margin:6px 0">${nota}</p>` : ''}
           <div class="dsep"></div>

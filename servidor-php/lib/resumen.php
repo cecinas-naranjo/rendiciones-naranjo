@@ -81,6 +81,18 @@ function kilos_de(string $v, array $desp, array $detV, array $unidad, array $pre
         'diferenciaPesos' => array_sum(array_column($detalle, 'monto')), 'detalle' => array_values(array_filter($detalle, fn($d) => abs($d['diferencia']) >= 0.005))];
 }
 
+/** Descuentos hechos en Mi DTE: el total del documento (Ventas Diarias) es menor que la suma de sus líneas (Informe de ventas, cantidad × precio de lista). */
+function descuentos_dte(array $ds, array $detV): array {
+    $lin = []; foreach ($detV as $x) $lin[$x['folio_key']] = ($lin[$x['folio_key']] ?? 0) + num($x['total']);
+    $tot = 0; $lista = [];
+    foreach ($ds as $d) {
+        if (es_guia($d['tipo']) || preg_match('/cr[eé]dito/iu', (string)$d['tipo']) || !isset($lin[$d['folio_key']])) continue;
+        $dif = r0($lin[$d['folio_key']] - num($d['total']));
+        if ($dif > 5) { $tot += $dif; $lista[] = ['folio' => $d['folio'], 'cliente' => $d['cliente'], 'lineas' => r0($lin[$d['folio_key']]), 'total' => r0(num($d['total'])), 'descuento' => $dif]; }
+    }
+    return ['total' => $tot, 'lista' => $lista];
+}
+
 /* ---- efectivo contado ---- */
 function contado_por_vendedor(string $fecha): array {
     $m = [];
@@ -267,7 +279,7 @@ function getInspeccion($token, $fecha = null, $vendedor = '') {
                 'efContado' => array_key_exists($u, $contados) ? $contados[$u] : null, 'entregar' => $efVentas + $efCob - $tDev - $tGas - $tDep, 'debeEntregar' => $efVentas + $efCob - $tDev - $tDep,
                 'porReponer' => max(0, $tGas - $repo), 'reposicion' => $repo, 'cheques' => array_sum(array_column($cheques, 'monto'))],
             'transf' => $transf, 'cheques' => $cheques, 'cobranza' => $cobranza, 'gastos' => $gastos, 'depositos' => $depositos, 'devoluciones' => $devoluciones, 'creditos' => $creditos, 'porDia' => por_dia($ds, $cs, $gs),
-            'kilos' => kilos_de($u, $desp, $detV, $unidadP, $precios, $anul),
+            'kilos' => kilos_de($u, $desp, $detV, $unidadP, $precios, $anul), 'descuentoDTE' => descuentos_dte($ds, array_values(array_filter($detV, fn($x) => $x['vendedor'] === $u))),
             'sinRetorno' => count(array_filter($desp, fn($x) => $x['vendedor'] === $u && $x['salida'] !== '' && $x['retorno'] === '')),
             'folios' => array_map(fn($d) => ['folio_key' => $d['folio_key'], 'folio' => $d['folio'], 'tipo' => str_replace(' Electrónica', '', $d['tipo']), 'cliente' => $d['cliente'], 'rut' => $d['rut'] ?: '',
                 'total' => num($d['total']), 'estado' => $d['estado'], 'descAprob' => num($d['descAprob']), 'detalladoPor' => $d['detalladoPor'] ?: '',

@@ -52,6 +52,15 @@ chk('conteo guardado vuelve igual (billetes y monedas)',c['guardado'] and c['b20
 R=api('getResumen',tok,F)['data']; iv=[v for v in R['porVendedor'] if v['vendedor']=='IVAN'][0]
 chk('resumen usa lo contado: contado y diferencia',iv['efectivoContado']==total and iv['efectivoDif']==total-esp,iv)
 chk('alerta FALTA/SOBRA de efectivo',any(a.startswith('IVAN: efectivo ') for a in R['alertas']) and not any('IVAN: falta contar' in a for a in R['alertas']),R['alertas'])
+# descuento en Mi DTE: el total del documento queda $10.000 bajo la suma de sus líneas
+_r=db.execute("SELECT d.folio_key,d.total FROM DOCUMENTOS d JOIN VENTAS_DETALLE v ON v.folio_key=d.folio_key AND v.fecha=d.fecha WHERE d.fecha=? AND d.vendedor='IVAN' LIMIT 1",(F,)).fetchone()
+if _r:
+    _lin=db.execute("SELECT SUM(CAST(total AS REAL)) FROM VENTAS_DETALLE WHERE folio_key=? AND fecha=?",(_r[0],F)).fetchone()[0]
+    db.execute("UPDATE DOCUMENTOS SET total=? WHERE folio_key=?",(str(int(_lin)-10000),_r[0])); _orig=_r[1]; db.commit()
+    _d=api('getInspeccion',tok,F,'IVAN')['data']['vendedores'][0].get('descuentoDTE',{})
+    chk('detecta el descuento hecho en Mi DTE ($10.000)',_d.get('total')==10000,_d)
+    db.execute("UPDATE DOCUMENTOS SET total=? WHERE folio_key=?",(str(_orig),_r[0])); db.commit()
+else: chk('hay documento con líneas para probar descuento',False)
 chk('inspección trae la venta valorizada',api('getInspeccion',tok,F,'IVAN')['data']['vendedores'][0]['kilos']['valorizada']==24000)
 ins=api('getInspeccion',tok,F,'IVAN')['data']['vendedores'][0]; chk('inspección trae efectivo contado',ins['totales']['efContado']==total)
 # avance
