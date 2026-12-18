@@ -78,17 +78,18 @@ function inventario_dia(string $fecha): array {
         'destinos' => CFGN('DESTINOS'), 'destinosSec' => inv_destinos(), 'distribuidores' => CFGN('DISTRIBUIDORES'), 'secciones' => array_map(fn($x) => ['id' => $x[0], 'nombre' => $x[1]], negocio()['SECCIONES_INV']), 'filas' => $filas];
 }
 /** v380: productos de la nómina de Mi DTE que faltan en PRODUCTOS (se crean una sola vez, con su código y nombre exactos). */
-const NOMINA_EXTRA = [['LAMINADOS', 'QUESO UNTABLE CHEDDAR TONADITA 10X100GR', 'PTR008', 'QUESO POTE TONADITA UNTABLE CLASICO 6X180G']];
+const NOMINA_EXTRA = [['LAMINADOS', 'QUESO UNTABLE CHEDDAR TONADITA 10X100GR', 'PTR008', 'QUESO POTE TONADITA UNTABLE CLASICO 6X180G', 'UN'],
+    ['CAMARA', 'TRUTRO ENTERO INTERFOLIADO 15 KILOS', 'PC301', 'TRUTRO CUARTO', 'KG']];
 function asegurar_nomina_extra(): void {
     static $hecho = false; if ($hecho) return; $hecho = true;
-    $marca = 'NOMINA_EXTRA_v1'; if (config_leer($marca) !== null) return;
+    $marca = 'NOMINA_EXTRA_v2'; if (config_leer($marca) !== null) return;
     con_candado(function () use ($marca) {
         $prods = leer('PRODUCTOS'); $nuevos = [];
-        foreach (NOMINA_EXTRA as [$sec, $nombre, $cod, $despuesDe]) {
+        foreach (NOMINA_EXTRA as [$sec, $nombre, $cod, $despuesDe, $uni]) {
             foreach ($prods as $x) if (code_key($x['codigo']) === code_key($cod)) continue 2;
             $ord = 5000; foreach ($prods as $x) if ($x['seccion'] === $sec && $x['orden_inv'] !== '') { $ord = max($ord, 0); if (clave_inv(nombre_inv_de($x)) === clave_inv($despuesDe)) $ord = num($x['orden_inv']) + 5; }
             if ($ord === 5000) foreach ($prods as $x) if ($x['seccion'] === $sec && $x['orden_inv'] !== '') $ord = max($ord === 5000 ? 0 : $ord, num($x['orden_inv']) + 10);
-            $nuevos[] = ['codigo' => $cod, 'nombre' => $nombre, 'categoria' => $sec, 'unidad' => 'UN', 'precio' => '', 'orden' => 900, 'activo' => 'TRUE', 'seccion' => $sec, 'nombre_inv' => $nombre, 'orden_inv' => $ord, 'inv_oculto' => ''];
+            $nuevos[] = ['codigo' => $cod, 'nombre' => $nombre, 'categoria' => $sec, 'unidad' => $uni ?? 'UN', 'precio' => '', 'orden' => 900, 'activo' => 'TRUE', 'seccion' => $sec, 'nombre_inv' => $nombre, 'orden_inv' => $ord, 'inv_oculto' => ''];
         }
         if ($nuevos) { agregar('PRODUCTOS', $nuevos); olvidar('PRODUCTOS'); global $MEMO; unset($MEMO['__prod']); }
         config_guardar($marca, date('c'));
