@@ -1627,3 +1627,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v409 — Rendición cerrada = Despacho y retorno bloqueados (servidor PHP `lib/despacho.php` + app.js, sw.js; hay que desplegar en cPanel)
 - El servidor ya rechazaba `saveDespacho` y las devoluciones en día cerrado; ahora `saveDespacho` también revisa el día en que rinde el vendedor (`asegurar_abierta($fecha, $vendedor)`, caso «rinde con el día anterior») y `getDespacho` devuelve `cerrada`. Pantalla Despacho: con día cerrado muestra el aviso «La rendición de este día está cerrada…», campos desactivados, sin Guardar, sin «Salida adicional», sin botón de devolución/merma ni tarjeta de mermas. Se vuelve a abrir reabriendo la rendición. Solo sintaxis verificada.
+
+## v410 — Totales del Resumen: «Venta contado» y desglose del crédito salían en $0 (servidor PHP `lib/resumen.php`; hay que desplegar en cPanel)
+- Caso (captura del Resumen): Venta neta $6.495.656, crédito total $2.497.180 pero «Venta contado $0» y «$0 a crédito · $0 en cheques». `getResumen.totales` no traía `contado`, `creditoVenta` ni `creditoCheque` (la pantalla los lee) y `credito` sumaba solo el crédito sin cheques. Ahora `credito` = crédito + cheques de ventas (`creditoTotal`), con `creditoVenta`, `creditoCheque` y `contado` sumados de los vendedores. Solo sintaxis verificada.
