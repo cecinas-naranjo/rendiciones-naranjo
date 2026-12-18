@@ -1621,3 +1621,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v407 — Menú lateral de a un grupo, más compacto y animado (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño: se quedaban abiertos todos los grupos y el listado era muy grande. Ahora es acordeón: al abrir un grupo se cierran los demás (también al navegar, queda abierto solo el de la pantalla actual); se quitó `data-man`. Letras y espacios más chicos; grupo activo con fondo suave y pantalla activa con fondo cobre translúcido. Animaciones: las pantallas del grupo entran escalonadas (opacidad + 8 px), la pantalla se desplaza 4 px al pasar el cursor y el ícono del grupo crece un poco. Solo opacidad/posición (regla v83); sin movimiento con `prefers-reduced-motion`. Solo sintaxis verificada.
+
+## v408 — Menú lateral: se vuelve al diseño de v297 conservando el acordeón y las animaciones (solo frontend: style.css, sw.js)
+- Pedido del dueño: «mantén el diseño de antes». Se quitaron de v407 los tamaños y colores más chicos (títulos, pantallas, fondo del grupo activo); queda lo de comportamiento: un solo grupo abierto a la vez (app.js) y las animaciones (pantallas entran escalonadas, desplazamiento al pasar el cursor, ícono del grupo que crece). Solo sintaxis verificada.
