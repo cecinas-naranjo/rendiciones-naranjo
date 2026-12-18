@@ -1615,3 +1615,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v405 — Se revierte v404 (servidor PHP `lib/archivo.php`; hay que desplegar en cPanel)
 - El dueño dijo que ese día NO se facturó mantequilla a Aguilera: el Excel (sin esas filas) estaba bien y la ficha/Resumen (`kilos_de`) las mostraba por error (factura 2,00 de cada mantequilla, −$51.952). Se vuelve a la condición anterior en el Excel. Pendiente: ver de dónde sale ese «facturado» en VENTAS_DETALLE (¿otro día, otra fecha de importación o línea de otro vendedor?) y corregir `kilos_de`.
+
+## v406 — Se vuelve a v404 (servidor PHP `lib/archivo.php`; hay que desplegar en cPanel)
+- Aclaración del dueño: el 18-12 SÍ se facturó mantequilla a Aguilera y bodega no anotó la salida en Despacho; la ficha estaba bien y el Excel era el que no mostraba esas filas. v405 fue un error: se restaura la regla de v404 (el Excel incluye «(sin salida anotada)» también para productos con pack, igual que `kilos_de`). Pendiente de bodega: anotar la salida de mantequilla en Despacho.
