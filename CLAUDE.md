@@ -1612,3 +1612,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v404 — El Excel de la rendición muestra los packs facturados sin salida (servidor PHP `lib/archivo.php`; hay que desplegar en cPanel)
 - Caso (Aguilera 18-12): la ficha/Resumen mostraba mantequilla Tonadita 12X125G y 6X250G (facturadas 2 packs, sin salida anotada, −$26.740 y −$25.212) pero la tabla KILOS del Excel no las traía (total −0,90 kg contra −4,88 en pantalla). El Excel excluía de «(sin salida anotada)» los productos con pack (`!es_pack`); `kilos_de` sí los cuenta. Ahora usa la misma regla: `unidad != UN || es_pack`. Solo sintaxis verificada.
+
+## v405 — Se revierte v404 (servidor PHP `lib/archivo.php`; hay que desplegar en cPanel)
+- El dueño dijo que ese día NO se facturó mantequilla a Aguilera: el Excel (sin esas filas) estaba bien y la ficha/Resumen (`kilos_de`) las mostraba por error (factura 2,00 de cada mantequilla, −$51.952). Se vuelve a la condición anterior en el Excel. Pendiente: ver de dónde sale ese «facturado» en VENTAS_DETALLE (¿otro día, otra fecha de importación o línea de otro vendedor?) y corregir `kilos_de`.
