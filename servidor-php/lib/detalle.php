@@ -24,7 +24,16 @@ function pagos_limpios(array $pagos): array {
     }
     return $out;
 }
+/** v400: texto de la nota de crédito: qué productos, cuánto y por qué. $p['nc'] = {items:[{producto,cantidad}], motivo, detalle}. */
+function nc_texto(array $p): string {
+    $n = $p['nc'] ?? null; if (!is_array($n)) return '';
+    $it = []; foreach ((array)($n['items'] ?? []) as $x) { $pr = trim((string)($x['producto'] ?? '')); $ca = trim((string)($x['cantidad'] ?? '')); if ($pr !== '' || $ca !== '') $it[] = trim($pr . ($ca !== '' ? ' ' . $ca : '')); }
+    $mo = trim((string)($n['motivo'] ?? '')); $de = trim((string)($n['detalle'] ?? ''));
+    $t = implode('; ', $it) . ($mo !== '' ? ' · ' . $mo . ($de !== '' ? ': ' . $de : '') : ($de !== '' ? ' · ' . $de : ''));
+    return mb_substr($t, 0, 250);
+}
 function fila_pago(array $d, array $p, string $por): array {
+    if (($p['forma'] ?? '') === 'NOTA_CREDITO' && empty($p['referencia'])) $p['referencia'] = nc_texto($p);
     return ['id' => uid(), 'folio_key' => $d['folio_key'], 'fecha' => $d['fecha'], 'vendedor' => $d['vendedor'], 'forma' => $p['forma'], 'banco' => $p['banco'] ?? '',
         'monto' => num($p['monto']), 'referencia' => $p['referencia'] ?? '', 'registrado_por' => $por, 'registrado' => ahora(),
         'cheque_numero' => $p['cheque_numero'] ?? '', 'cheque_fecha' => $p['cheque_fecha'] ?? '', 'cheque_titular' => $p['cheque_titular'] ?? ''];

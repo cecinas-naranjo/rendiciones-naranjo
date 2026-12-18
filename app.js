@@ -1210,7 +1210,7 @@ function engancharClienteBoleta(ov, d, cerrada) {
   });
 }
 function abrirAdelanto(vend, alCerrar, edit) {
-  let tipo = '', ncOn = false, cli = null, lineas = [{ forma: '', banco: '', monto: '', ch: {} }];     // v196: ni el tipo ni la forma de pago vienen elegidos: se elige cada vez
+  let tipo = '', ncOn = false, ncPrev = null, cli = null, lineas = [{ forma: '', banco: '', monto: '', ch: {} }];     // v196: ni el tipo ni la forma de pago vienen elegidos: se elige cada vez
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Anotar folio"><div class="grip"></div><div class="body">
     <div style="font-weight:700;font-size:18px">${edit ? 'Corregir folio anotado' : 'Anotar un folio'}</div>
@@ -1222,7 +1222,7 @@ function abrirAdelanto(vend, alCerrar, edit) {
         <label class="f" style="margin:0">Monto total $<input class="in n" id="adM" inputmode="numeric" autocomplete="off" placeholder="Total del documento"></label></div>
       <div id="adCl" hidden style="margin-top:8px"><button type="button" class="adnc" id="adClB">+ Indicar a quién corresponde la boleta</button><div id="adClN" class="muted" style="margin-top:4px"></div></div>
       <button type="button" class="adnc" id="adNcB">+ Lleva nota de crédito</button>
-      <div id="adNcW" hidden style="margin-top:6px"><label class="f" style="margin:0">Monto de la nota de crédito $<input class="in n" id="adN" inputmode="numeric" autocomplete="off"></label><div class="muted" id="adNi" style="margin-top:4px"></div></div></div>
+      <div id="adNcW" hidden style="margin-top:6px"><label class="f" style="margin:0">Monto de la nota de crédito $<input class="in n" id="adN" inputmode="numeric" autocomplete="off"></label><div class="muted" id="adNi" style="margin-top:4px"></div><div id="adNcD" style="margin-top:8px"></div></div></div>
     <div class="adp" id="adp3"><div id="adPW"><div class="adh"><i>3</i>¿Cómo pagó el cliente?</div>
       <div id="adPg"></div>
       <button type="button" class="adnc" id="adMas">+ Pagó con más de una forma (pago mixto)</button></div>
@@ -1239,7 +1239,8 @@ function abrirAdelanto(vend, alCerrar, edit) {
   const resto = () => { const e = $('#adRest', ov); if (!e) return; const r = aPagar() - lineas.reduce((a, l) => a + (Number(String(l.monto).replace(/\D/g, '')) || 0), 0);
     e.textContent = !total() ? 'Escribe primero el monto total.' : r === 0 ? 'Cuadra ✓' : r > 0 ? 'Faltan ' + clp(r) : 'Sobran ' + clp(-r); e.className = 'muted ' + (r === 0 && total() ? 'okt' : ''); };
   function pintarNC() {
-    const t = total(), nc = ncM(); $('#adNcW', ov).hidden = !ncOn; $('#adNcB', ov).textContent = ncOn ? '− Quitar la nota de crédito' : '+ Lleva nota de crédito';
+    const t = total(), nc = ncM(); $('#adNcW', ov).hidden = !ncOn;
+    { const nd = $('#adNcD', ov); if (ncOn && !nd.innerHTML) nd.innerHTML = camposNC(ncPrev, 'a'); else if (!ncOn) nd.innerHTML = ''; } $('#adNcB', ov).textContent = ncOn ? '− Quitar la nota de crédito' : '+ Lleva nota de crédito';
     $('#adNi', ov).innerHTML = !ncOn ? '' : !nc ? 'Escribe cuánto se acredita (puede ser el total).' : nc > t ? '<span class="bad">La nota de crédito no puede ser mayor al total.</span>' : nc === t ? 'Nota de crédito por el total: no hay pago.' : 'Se paga ' + clp(t - nc) + ' (total − nota de crédito).';
     const sp = ncOn && nc > 0 && nc === t; $('#adPW', ov).hidden = sp; $('#adSinPago', ov).hidden = !sp; resto(); pasos();
   }
@@ -1292,6 +1293,7 @@ function abrirAdelanto(vend, alCerrar, edit) {
     if (!m) return toast('Escribe el monto.', true);
     if (ncOn && !nc) return toast('Escribe el monto de la nota de crédito o quítala.', true);
     if (nc > m) return toast('La nota de crédito no puede ser mayor al total.', true);
+    let ncd = null; if (nc) { const r = leerNC($('#adNcD .ncdet', ov)); if (r.error) return toast(r.error, true); ncd = r.nc; }
     const pagos = [];
     for (let i = 0; ap > 0 && i < lineas.length; i++) { const l = lineas[i];
       if (!l.forma) return toast(lineas.length > 1 ? 'Elige la forma del pago ' + (i + 1) + '.' : 'Elige cómo pagó.', true);
@@ -1301,7 +1303,7 @@ function abrirAdelanto(vend, alCerrar, edit) {
       let p = { forma: l.forma, banco: l.banco, monto };
       if (l.forma === 'CHEQUE') { const r = leerCheque($('[data-cheque=ad' + i + ']', ov)); if (r.error) return toast(r.error, true); p = Object.assign(p, r.datos); }
       pagos.push(p); }
-    if (nc) pagos.push({ forma: 'NOTA_CREDITO', banco: '', monto: nc });
+    if (nc) pagos.push({ forma: 'NOTA_CREDITO', banco: '', monto: nc, nc: ncd });
     if (pagos.reduce((a, p) => a + p.monto, 0) !== m) return toast('Los pagos no suman el monto del folio (' + clp(m) + ').', true);
     const b = $('#adS', ov); b.disabled = true;
     if (edit) {
@@ -1313,7 +1315,7 @@ function abrirAdelanto(vend, alCerrar, edit) {
     try {
       const r = await api('adelantarFolio', S.sess.token, S.fecha, tipo, f, String(m), pagos, vend, tipo === 'Boleta' && cli ? cli.nombre : '', tipo === 'Boleta' && cli ? cli.rut : ''); cambios = true;
       toast(r._pendiente ? 'Guardado en el teléfono. Se envía solo cuando vuelva internet.' : r.estado === 'APLICADO' ? 'Folio ' + f + ' detallado' : r.estado === 'REVISAR' ? r.nota : 'Anotado. Se detalla solo cuando llegue de Mi DTE.', r.estado === 'REVISAR');
-      $('#adF', ov).value = ''; $('#adM', ov).value = ''; $('#adN', ov).value = ''; ncOn = false; tipo = ''; cli = null; pintarCli(); $$('#adT button', ov).forEach(y => y.classList.remove('on'));
+      $('#adF', ov).value = ''; $('#adM', ov).value = ''; $('#adN', ov).value = ''; ncOn = false; ncPrev = null; $('#adNcD', ov).innerHTML = ''; tipo = ''; cli = null; pintarCli(); $$('#adT button', ov).forEach(y => y.classList.remove('on'));
       lineas = [{ forma: '', banco: '', monto: '', ch: {} }]; pintarNC(); pintarPagos(); await lista(); $('#adF', ov).focus();
     } finally { b.disabled = false; }
   };
@@ -1321,7 +1323,7 @@ function abrirAdelanto(vend, alCerrar, edit) {
     tipo = edit.tipo; $('#adF', ov).value = edit.folio; $('#adM', ov).value = String(edit.monto);
     $$('#adT button', ov).forEach(y => y.classList.toggle('on', y.dataset.t === tipo));
     const pg = edit.pagos || [], nc0 = pg.filter(p => p.forma === 'NOTA_CREDITO').reduce((a, p) => a + (Number(p.monto) || 0), 0), pp = pg.filter(p => p.forma !== 'NOTA_CREDITO');
-    if (nc0) { ncOn = true; $('#adN', ov).value = String(nc0); }
+    if (nc0) { ncOn = true; $('#adN', ov).value = String(nc0); ncPrev = (pg.find(p => p.forma === 'NOTA_CREDITO') || {}).nc || null; }
     if (pp.length) lineas = pp.map(p => ({ forma: p.forma, banco: p.forma === 'TRANSFERENCIA' ? (p.banco || '') : '', monto: pp.length > 1 ? String(p.monto) : '',
       ch: p.forma === 'CHEQUE' ? { banco: p.banco || '', cheque_numero: p.cheque_numero || '', cheque_fecha: p.cheque_fecha || '', cheque_titular: p.cheque_titular || '' } : {} }));
     if (tipo === 'Boleta' && edit.cliente) cli = { nombre: edit.cliente, rut: edit.rut || '' };
@@ -1587,6 +1589,7 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
       <button class="btn ghost sm" data-q="CREDITO">Todo a crédito</button><button class="btn ghost sm" data-q="CHEQUE">Todo cheque</button></div>`}
     <label class="f">Cómo se pagó</label><div id="ls"></div>
     ${cerrada ? '' : '<button class="btn ghost sm" id="add">Agregar otra forma de pago</button>'}
+    <div id="ncB"></div>
     <div id="sal"></div></div>
     <div class="foot"><button class="btn ghost grow" id="cx">${cerrada ? 'Cerrar' : 'Cancelar'}</button>${cerrada ? '' : '<button class="btn cu grow" id="ok">Guardar</button>'}</div></div>`;
   document.body.appendChild(ov); engancharClienteBoleta(ov, d, cerrada);
@@ -1601,7 +1604,13 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
       ${l.forma === 'CHEQUE' ? `<div class="lch" data-i="${i}">${camposCheque(l, 'l' + i)}</div>` : ''}`).join('');
     $$('.lch .cheque', ls).forEach(avisoTipoCheque);
     if (cerrada) $$('.lch input, .lch select', ls).forEach(x => x.disabled = true);
-    saldo();
+    pintarNCd(); saldo();
+  }
+  let ncDet = (lineas.find(l => l.forma === 'NOTA_CREDITO') || {}).nc || null;      // v400: detalle de la nota de crédito
+  function pintarNCd() {
+    const nb = $('#ncB', ov), hay = lineas.some(l => l.forma === 'NOTA_CREDITO');
+    if (!hay) { if (nb.innerHTML) { const b = $('.ncdet', nb); if (b) { const r = leerNC(b); ncDet = r.nc; } nb.innerHTML = ''; } return; }
+    if (!nb.innerHTML) { nb.innerHTML = camposNC(ncDet, 'd'); if (cerrada) $$('input, button', nb).forEach(x => x.disabled = true); }
   }
   function saldo() {
     const dif = d.total - lineas.reduce((a, l) => a + soloDigitos(l.monto), 0) - descMonto();
@@ -1629,16 +1638,50 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
     if (saldo() !== 0) return;
     if (lineas.some(l => (l.forma === 'TRANSFERENCIA' || l.forma === 'DEP_EFECTIVO') && !l.banco)) return toast('Indica a qué banco llegó la transferencia o depósito.', true);
     for (const c of $$('.lch', ls)) { const r = leerCheque(c); if (r.error) return toast(r.error, true); Object.assign(lineas[c.dataset.i], r.datos); }
+    let ncx = null; if (lineas.some(l => l.forma === 'NOTA_CREDITO')) { const r = leerNC($('.ncdet', ov)); if (r.error) return toast(r.error, true); ncx = r.nc; }
     ok.disabled = true;
     try {
       const ls = lineas.map(l => Object.assign({ forma: l.forma, banco: l.banco, monto: soloDigitos(l.monto), referencia: l.referencia || '' },
-          l.forma === 'CHEQUE' ? { cheque_numero: l.cheque_numero, cheque_fecha: l.cheque_fecha, cheque_titular: l.cheque_titular } : {}));
+          l.forma === 'CHEQUE' ? { cheque_numero: l.cheque_numero, cheque_fecha: l.cheque_fecha, cheque_titular: l.cheque_titular } : {}, l.forma === 'NOTA_CREDITO' && ncx ? { nc: ncx } : {}));
       const nuevo = await api('guardarDetalle', S.sess.token, S.fecha, d.folio_key, ls, null);
       toast(nuevo._pendiente ? 'Folio ' + d.folio + ' guardado en el teléfono (sin conexión)' : 'Folio ' + d.folio + ' guardado'); cerrarHoja(ov); alGuardar(nuevo._pendiente ? docLocal(d, ls) : nuevo);
     } catch (e) { ok.disabled = false; }
   };
   dibujar();
 }
+
+/* ---------- detalle de la nota de crédito (v400): qué producto, cuánto y por qué ---------- */
+const MOTIVOS_NC = ['Mal facturado', 'Producto en mal estado', 'Otros'];
+function filaNC(it) {
+  it = it || {};
+  return `<div class="ncfi"><input class="in" data-ncp list="ncpl" placeholder="Producto" value="${esc(it.producto || '')}" autocomplete="off"><input class="in" data-ncc placeholder="Peso o cantidad (ej. 2 kg)" value="${esc(it.cantidad || '')}" autocomplete="off"><button class="x" type="button" data-ncq aria-label="Quitar producto">×</button></div>`;
+}
+function camposNC(v, id) {
+  v = v || {}; const its = v.items && v.items.length ? v.items : [{}];
+  const prods = (S.cat.productos || []).filter(p => p.nombre).map(p => p.nombre).filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => String(a).localeCompare(String(b), 'es'));
+  return `<div class="ncdet" data-ncd="${id || 'nc'}"><div class="ncdt">¿Qué producto lleva la nota de crédito?</div>
+    <div class="ncit">${its.map(filaNC).join('')}</div>
+    <button class="btn ghost sm" type="button" data-ncadd>+ Otro producto</button>
+    <div class="ncdt" style="margin-top:10px">¿Por qué se hizo?</div>
+    <div class="ncmo">${MOTIVOS_NC.map(m => `<button type="button" data-ncm="${m}" class="${m === v.motivo ? 'on' : ''}">${m}</button>`).join('')}</div>
+    <input class="in" data-ncdd placeholder="Cuéntanos qué pasó" value="${esc(v.detalle || '')}" ${v.motivo === 'Otros' ? '' : 'hidden'} autocomplete="off">
+    <datalist id="ncpl">${prods.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist></div>`;
+}
+/** Lee el detalle de la nota de crédito; devuelve {nc} o {error}. */
+function leerNC(box) {
+  const items = $$('.ncfi', box).map(f => ({ producto: ($('[data-ncp]', f).value || '').trim(), cantidad: ($('[data-ncc]', f).value || '').trim() })).filter(x => x.producto || x.cantidad);
+  const on = $('[data-ncm].on', box), motivo = on ? on.dataset.ncm : '', detalle = ($('[data-ncdd]', box).value || '').trim();
+  const error = !items.length ? 'En la nota de crédito, indica de qué producto es.' : items.some(x => !x.producto) ? 'Falta el nombre del producto de la nota de crédito.' : items.some(x => !x.cantidad) ? 'Indica el peso o la cantidad de cada producto de la nota de crédito.'
+    : !motivo ? 'Elige por qué se hizo la nota de crédito.' : (motivo === 'Otros' && !detalle) ? 'Cuéntanos por qué se hizo la nota de crédito.' : '';
+  return { nc: { items, motivo, detalle }, error };
+}
+document.addEventListener('click', e => {
+  const box = e.target.closest && e.target.closest('.ncdet'); if (!box) return;
+  const add = e.target.closest('[data-ncadd]'), q = e.target.closest('[data-ncq]'), m = e.target.closest('[data-ncm]');
+  if (add) { $('.ncit', box).insertAdjacentHTML('beforeend', filaNC()); }
+  else if (q) { const f = q.closest('.ncfi'); if ($$('.ncfi', box).length > 1) f.remove(); else $$('input', f).forEach(i => i.value = ''); }
+  else if (m) { $$('[data-ncm]', box).forEach(b => b.classList.toggle('on', b === m)); const d = $('[data-ncdd]', box); d.hidden = m.dataset.ncm !== 'Otros'; if (!d.hidden) d.focus(); }
+});
 
 /* ---------- datos del cheque (se piden en todos lados donde se elige cheque) ---------- */
 const NOMBRES_BANCO = { 'BANCO DE CHILE': 'Banco de Chile', BANCOESTADO: 'BancoEstado', SANTANDER: 'Santander', BCI: 'BCI', ITAU: 'Itaú', SCOTIABANK: 'Scotiabank',

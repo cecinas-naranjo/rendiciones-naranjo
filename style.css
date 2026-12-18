@@ -1579,3 +1579,13 @@ details.dpl .dfolio{padding:6px 0}
 .ccst{font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:2px 0 6px}
 .ccs .ccr{padding:7px 0;border-top:1px solid #f0eeea}.ccs .ccst+.ccr{border-top:0}
 .ccsum{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:2px solid var(--line);font-weight:600}
+
+/* Detalle de la nota de crédito v400 */
+.ncdet{border:1px solid #e6dccf;background:#fff8f0;border-radius:12px;padding:10px 12px;margin:10px 0}
+.ncdt{font-weight:700;font-size:15px;margin-bottom:6px}
+.ncfi{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.ncfi .in{flex:1;min-width:0}
+.ncfi .in[data-ncc]{flex:0 0 38%}
+.ncmo{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.ncmo button{border:1px solid #cdbfae;background:#fff;border-radius:999px;padding:8px 14px;font-size:15px;font-family:inherit;cursor:pointer;color:#2a1f1a}
+.ncmo button.on{background:#c2571a;border-color:#c2571a;color:#fff}

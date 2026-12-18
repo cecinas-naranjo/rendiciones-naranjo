@@ -115,6 +115,7 @@ function validar_adelanto(array $u, $fecha, $tipo, $folio, $monto, $pagos, $vend
         $mm = (count($pagos) === 1 && empty($p['monto'])) ? $m : (int)preg_replace('/\D/', '', (string)($p['monto'] ?? ''));
         if (!($mm > 0)) falla('Falta el monto de uno de los pagos.');
         $o = ['forma' => $fo, 'banco' => $fo === 'NOTA_CREDITO' ? '' : ($p['banco'] ?? ''), 'monto' => $mm, 'referencia' => ''];
+        if ($fo === 'NOTA_CREDITO' && isset($p['nc']) && is_array($p['nc'])) $o['nc'] = $p['nc'];
         $ls[] = $fo === 'CHEQUE' ? array_merge($o, datos_cheque($p)) : $o;
     }
     if (!$ls) falla('Indica cómo pagó.');
