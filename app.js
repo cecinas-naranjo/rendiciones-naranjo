@@ -3634,6 +3634,7 @@ async function vEfectivo(m) {
         <dt>Billetes contados</dt><dd id="s_bil"></dd>
         <dt>Monedas (al pozo de monedas)</dt><dd id="s_mon"></dd>
         <dt>Diferencia</dt><dd id="s_dif"></dd>
+        <dt>Gastos del día (los repone la caja chica)</dt><dd id="s_gas"></dd>
         <dt><b>Efectivo a depositar</b></dt><dd id="s_dep"></dd></dl>
       <small class="muted" id="s_ccn"></small>
       ${cerrada ? '<p class="muted">El día está cerrado: para cambiar el conteo hay que reabrirlo desde Rendición.</p>' : '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn cu" id="efg">Guardar conteo</button></div>'}</div>`);
@@ -3657,7 +3658,8 @@ async function vEfectivo(m) {
     const pb = $('#efpend');
     if (pb) { pb.hidden = !faltan.length; pb.innerHTML = faltan.length ? '<b>Falta contar el efectivo de ' + faltan.length + ' ' + (faltan.length === 1 ? 'vendedor' : 'vendedores') + ':</b> ' + faltan.map(f => `<button type="button" class="ghostlink" data-ir="${esc(f.dataset.u)}">${esc($('b', f).textContent)}</button>`).join(' · ') : ''; }
     $('#s_dif').innerHTML = bil + mon === 0 ? '—' : dif === 0 ? '<span class="chip ok">Cuadra</span>' : `<span class="chip ${dif < 0 ? 'bad' : 'warn'}">${dif < 0 ? 'Faltan ' : 'Sobran '}${clp(Math.abs(dif))}</span>`;
-    $('#s_dep').textContent = clp(bil - cc);
+    $('#s_gas').textContent = clp(r.gastos || 0);
+    $('#s_dep').textContent = clp(bil + (r.gastos || 0) - cc);
     return { esp, bil, mon, cc };
   }
   m.oninput = e => { if (e.target.matches('input')) { S.tocado = true; calc(); } };

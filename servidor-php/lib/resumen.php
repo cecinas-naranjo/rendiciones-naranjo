@@ -364,7 +364,7 @@ function getConteoEfectivo($token, $fecha) {
     if ($efDist > 0 || isset($guardado[DIST_COB])) $vs[] = array_merge(['usuario' => DIST_COB, 'nombre' => DIST_COB_NOMBRE, 'esperado' => $efDist, 'guardado' => isset($guardado[DIST_COB])], $fila($guardado[DIST_COB] ?? null));
     $ccConteo = r0(num($g['caja_chica'] ?? 0)); $ccDia = cc_dia($fecha);
     return ['fecha' => $fecha, 'estado' => $r['estado'], 'vendedores' => $vs, 'cajaChicaConteo' => $ccConteo, 'cajaChicaBil' => cc_billetes_dia($fecha), 'cajaChicaDia' => $ccDia, 'cajaChica' => $ccConteo + $ccDia,
-        'efectivoRecaudado' => array_sum(array_map(fn($t) => max(0, r0(num($t['efectivoEntregar']))), $r['porVendedor'])), 'obs' => $g['obs'] ?? ''];
+        'gastos' => array_sum(array_map(fn($t) => r0(num($t['gastos'])), $r['porVendedor'])), 'efectivoRecaudado' => array_sum(array_map(fn($t) => max(0, r0(num($t['efectivoEntregar']))), $r['porVendedor'])), 'obs' => $g['obs'] ?? ''];
 }
 function guardarConteoEfectivo($token, $fecha, $datos) {
     $u = auth($token, ['RENDICION', 'SUPERVISOR']);
