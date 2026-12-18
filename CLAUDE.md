@@ -1640,3 +1640,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v413 — Se quita el distintivo de v412 (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño: «no me gustó, volvamos a como estaba». Las tarjetas del Resumen vuelven a v411 (sin círculo de iniciales ni franja de color). Fuera `COL_VEND`, `colorVend`, `inicialesVend` y `.rsav`. Si se retoma la idea, el dueño vio seis opciones (franja gruesa, cabecera de color, etiqueta con terminal T1…, píldora, tarjeta teñida, bloque lateral) y no eligió ninguna.
+
+## v414 — Pasar un folio a hoy al importar (solo frontend: app.js, sw.js)
+- Caso: a Iván le salió una factura de hoy con fecha de ayer en Mi DTE y no entraba a la rendición de hoy. En Importar, tarjeta «Pasar un folio a hoy» (`tarjetaPasar`): se sube el informe de ayer (Ventas Diarias + Informe de ventas), se busca por N° de folio o cliente y «Pasar a hoy» cambia la fecha de ese folio en AMBOS informes (`moverFolio`, mismo mecanismo que `moverNC`; marca `_aHoy`/`_fPrev`); «Volver a su día» lo deshace. Solo facturas/boletas (no NC ni guías). Un día que solo trae folios pasados no genera Excel ordenado.
+- Limitación: el servidor solo agrega folios nuevos (y corrige la fecha de los no detallados); si el folio ya estaba importado y detallado con fecha de ayer, no se mueve (haría falta un botón «Mover a otro día» en el servidor). Probada la lógica con filas simuladas en Node; sintaxis verificada, no vista en pantalla.
