@@ -1634,3 +1634,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 ## v411 — Resumen: cada grupo en su caja y «Sin folios» cuando no hay datos (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño: los grupos (Vendedores, Sin clasificar…) se confundían entre sí y el punto de color a la izquierda se veía raro. Ahora cada `section.gsec` es una caja con borde, fondo suave y franja de color arriba; se quitó el punto (`.gdot`) y las tarjetas ya no llevan franja lateral.
 - Bug: decía «todo detallado» y «Detallado» aunque no hubiera folios (0 pendientes = «todo»). Ahora el subtítulo del grupo dice «sin folios» si `documentos` suma 0 y la tarjeta muestra el chip gris «Sin folios». Solo sintaxis verificada.
+
+## v412 — Cada tarjeta del Resumen lleva un distintivo de color e iniciales (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño: distinguir a los vendedores entre sí. `colorVend` (color estable según el código del usuario, 10 colores) e `inicialesVend`; la tarjeta (`cardRes`) muestra un círculo `.rsav` con las iniciales y una franja izquierda del mismo color (`--vc`). Si dos vendedores caen en el mismo color, cambiar el orden de `COL_VEND`. Solo sintaxis verificada.
