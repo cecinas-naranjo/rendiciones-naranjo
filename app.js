@@ -619,7 +619,7 @@ function abrirPendientes(soloSiHayErrores) {
       <p class="muted" style="margin:4px 0 10px">Se guardaron en este teléfono y se envían solos cuando hay internet. Si el servidor rechaza alguno (por ejemplo, si el día ya se cerró), queda aquí para que lo revises.</p>
       ${ys.length ? ys.map(p => `<div class="cfac"><div class="row" style="gap:8px"><span class="grow"><b>${esc(descPend(p))}</b><div class="muted">${fcorta(fechaDe(p))}</div>
         ${p.error ? `<div style="color:var(--bad)">${esc(p.error)}</div>` : '<div class="muted">Esperando conexión</div>'}</span>
-        ${p.error ? `<button class="btn ghost sm" data-r="${esc(p.op)}">Reintentar</button>` : ''}<button class="btn ghost sm" data-d="${esc(p.op)}">Descartar</button></div></div>`).join('') : '<div class="alert ok">No queda nada pendiente.</div>'}`; };
+        ${p.error && p.fn === 'adelantarFolio' && fechaDe(p) < hoyCL() ? `<button class="btn cu sm" data-h="${esc(p.op)}">Pasar a hoy</button>` : ''}${p.error ? `<button class="btn ghost sm" data-r="${esc(p.op)}">Reintentar</button>` : ''}<button class="btn ghost sm" data-d="${esc(p.op)}">Descartar</button></div></div>`).join('') : '<div class="alert ok">No queda nada pendiente.</div>'}`; };
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Cambios por enviar"><div class="grip"></div><div class="body"></div>
     <div class="foot"><button class="btn ghost" id="pcx">Cerrar</button><span class="grow"></span><button class="btn cu" id="pcs">Enviar ahora</button></div></div>`;
   document.body.appendChild(ov); pintar();
@@ -627,7 +627,8 @@ function abrirPendientes(soloSiHayErrores) {
   $('#pcs', ov).onclick = () => { pendDe().forEach(p => { p.error = ''; }); guardarPend(); sincronizar(); setTimeout(pintar, 600); };
   ov.onclick = e => {
     if (e.target === ov) return cerrarHoja(ov);
-    const r = e.target.closest('[data-r]'), d = e.target.closest('[data-d]');
+    const r = e.target.closest('[data-r]'), d = e.target.closest('[data-d]'), h = e.target.closest('[data-h]');
+    if (h) { const p = PEND.find(x => x.op === h.dataset.h); if (p && confirm('¿Anotar este folio con la fecha de hoy (' + fcorta(hoyCL()) + ') en vez de ' + fcorta(fechaDe(p)) + '?')) { p.args[0] = hoyCL(); p.error = ''; guardarPend(); sincronizar(); setTimeout(pintar, 600); } return; }
     if (r) { const p = PEND.find(x => x.op === r.dataset.r); if (p) { p.error = ''; guardarPend(); sincronizar(); setTimeout(pintar, 600); } }
     if (d && confirm('¿Descartar este cambio? No se enviará al servidor.')) { PEND = PEND.filter(x => x.op !== d.dataset.d); guardarPend(); pintar(); if (!pendDe().length) setTimeout(() => cerrarHoja(ov), 400); }
   };
@@ -912,6 +913,21 @@ function pintarDia() {
   document.body.classList.toggle('otro-dia', f !== hoy);   // v176: toda la parte de arriba en naranjo
   guardarFecha();
 }
+/** v415: si la app quedó abierta de un día para otro y se estaba mirando «hoy», pasa sola al día nuevo
+    (antes seguía en el día de ayer y lo que se anotaba, p. ej. folios adelantados, quedaba con fecha de ayer). */
+function avanzarDia() {
+  const hoy = hoyCL();
+  if (!S.hoyVisto) S.hoyVisto = hoy;
+  if (S.hoyVisto === hoy) return false;
+  const eraHoy = S.fecha === S.hoyVisto;
+  S.hoyVisto = hoy;
+  if (!S.sess || !eraHoy) return false;      // si miraba otro día a propósito, se queda ahí
+  S.fecha = hoy;
+  pintarDia(); if (S.tab && $('#main')) { try { ir(S.tab, true); } catch (e) {} } toast('Cambió el día: ahora estás en hoy');
+  return true;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) avanzarDia(); });
+setInterval(() => avanzarDia(), 60000);
 /** v112: el día que se está mirando se recuerda (por usuario) para que recargar la app no vuelva a hoy. */
 function guardarFecha() {
   try { if (!S.sess) return; if (S.fecha === hoyCL()) localStorage.removeItem('rn_fecha'); else localStorage.setItem('rn_fecha', JSON.stringify({ u: S.sess.usuario, f: S.fecha })); } catch (e) {}
@@ -956,7 +972,7 @@ async function iniciar() {
   app.innerHTML = `<main>${skeleton(4)}</main>`;
   try { S.cat = await api('catalogo', S.sess.token); }
   catch (e) { const kc = claveApi('catalogo', [S.sess.token]); if (VENCIDA && CACHE.has(kc)) S.cat = copia(CACHE.get(kc).d); else throw e; }
-  S.fecha = S.fecha || fechaGuardada() || hoyCL();
+  S.fecha = S.fecha || fechaGuardada() || hoyCL(); S.hoyVisto = hoyCL();
   const tabs = tabsRol();
   S.tab = S.tab && tabs.some(t => t[0] === S.tab) ? S.tab : tabs[0][0];
   const unica = tabs.length === 1;          // una sola pantalla, sin menú
