@@ -1017,7 +1017,7 @@ async function iniciar() {
     if (b.dataset.t) return ir(b.dataset.t);
     const g = grupos.find(x => x[0] === b.dataset.g); ir(S.ultimoDeGrupo[g[0]] || g[2][0]); };
   if ($('#sub')) $('#sub').onclick = e => { const b = e.target.closest('button'); if (b) ir(b.dataset.t); };
-  if ($('#side')) $('#side').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.gh) { const gr = b.closest('.nvg'); gr.classList.toggle('abierto'); gr.dataset.man = gr.classList.contains('abierto') ? '1' : '0'; return; } if (b.dataset.t) ir(b.dataset.t); };
+  if ($('#side')) $('#side').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.gh) { const gr = b.closest('.nvg'), abre = !gr.classList.contains('abierto'); $$('#side .nvg').forEach(x => x.classList.remove('abierto')); if (abre) gr.classList.add('abierto'); return; } if (b.dataset.t) ir(b.dataset.t); };
   // si la persona escribe algo, no se le cambia la pantalla por una actualización de fondo
   $('#main').addEventListener('input', () => { S.tocado = true; });
   ir(S.tab);
@@ -1069,7 +1069,7 @@ function ir(t, silencioso) {
     S.ultimoDeGrupo[g[0]] = t;
     $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.g === g[0]));
     $$('#side button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-    $$('#side .nvg').forEach(x => { const act = x.dataset.g === g[0]; x.classList.toggle('act', act); if (act) { x.classList.add('abierto'); x.dataset.man = ''; } else if (x.dataset.man !== '1') x.classList.remove('abierto'); });
+    $$('#side .nvg').forEach(x => { const act = x.dataset.g === g[0]; x.classList.toggle('act', act); x.classList.toggle('abierto', act); });
     const sub = $('#sub');
     sub.hidden = g[2].length < 2;
     sub.innerHTML = g[2].map(x => `<button data-t="${x}" class="${x === t ? 'on' : ''}">${(tabs.find(y => y[0] === x) || [])[1]}</button>`).join('');

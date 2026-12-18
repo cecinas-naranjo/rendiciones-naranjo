@@ -1618,3 +1618,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v406 — Se vuelve a v404 (servidor PHP `lib/archivo.php`; hay que desplegar en cPanel)
 - Aclaración del dueño: el 18-12 SÍ se facturó mantequilla a Aguilera y bodega no anotó la salida en Despacho; la ficha estaba bien y el Excel era el que no mostraba esas filas. v405 fue un error: se restaura la regla de v404 (el Excel incluye «(sin salida anotada)» también para productos con pack, igual que `kilos_de`). Pendiente de bodega: anotar la salida de mantequilla en Despacho.
+
+## v407 — Menú lateral de a un grupo, más compacto y animado (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño: se quedaban abiertos todos los grupos y el listado era muy grande. Ahora es acordeón: al abrir un grupo se cierran los demás (también al navegar, queda abierto solo el de la pantalla actual); se quitó `data-man`. Letras y espacios más chicos; grupo activo con fondo suave y pantalla activa con fondo cobre translúcido. Animaciones: las pantallas del grupo entran escalonadas (opacidad + 8 px), la pantalla se desplaza 4 px al pasar el cursor y el ícono del grupo crece un poco. Solo opacidad/posición (regla v83); sin movimiento con `prefers-reduced-motion`. Solo sintaxis verificada.
