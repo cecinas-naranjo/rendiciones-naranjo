@@ -2209,6 +2209,7 @@ async function vDespacho(m) {
     }); }
   const aUn = (el, x) => String(x).replace(',', '.');
   const guardar = async sigue => {
+    if (r.cerrada) { toast('La rendición de este día está cerrada.'); return; }
     // v201: en Retorno, un producto con salida y retorno vacío = volvió 0 (el bodeguero no anota los ceros)
     const ceroRet = S.dmod === 'retorno' && !r.retornoBloqueado && !esSup(S.vend);
     const datos = filas.map(el => { const su = inp(el, 'salidaUn'), ru = inp(el, 'retornoUn'), o = { codigo: el.dataset.c, salida: aUn(el, S0(el)), retorno: aUn(el, R0(el)), obs: el.dataset.obs || '' };
@@ -2241,7 +2242,13 @@ async function vDespacho(m) {
     const prod = S.cat.productos.find(x => String(x.codigo) === bd.dataset.dc); if (!prod) return;
     abrirDevolucionBodega(prod, S.vend, nomDe(S.vend), () => { if (S.devRefrescar) S.devRefrescar(); }); });
   poner(S.dmod);
-  if (S.vend && (!pseudo || pseudo === 'dist') && !r.retornoBloqueado) bloqueDev(m, S.vend, nomDe(S.vend));
+  if (r.cerrada) {   // v409: rendición cerrada = Despacho y retorno solo lectura (el servidor también lo rechaza)
+    $('#dvh', m).insertAdjacentHTML('beforebegin', '<div class="alert">La rendición de este día está cerrada. Despacho y retorno quedan solo para ver; para cambiarlos hay que reabrir la rendición.</div>');
+    $$('input', dt).forEach(x => x.disabled = true);
+    $$('.dvb, #dxb, #dxl button, #sv, #airs, #regret', m).forEach(x => { x.disabled = true; x.hidden = true; });
+    $('#dvh', m).hidden = true;
+  }
+  if (S.vend && (!pseudo || pseudo === 'dist') && !r.retornoBloqueado && !r.cerrada) bloqueDev(m, S.vend, nomDe(S.vend));
 }
 
 /** Mermas y devoluciones que trajo el vendedor (v139): lista junto al retorno. Se registran con el botón «Devolución / merma» de cada producto. */

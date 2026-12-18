@@ -47,12 +47,14 @@ function getDespacho($token, $fecha, $vendedor) {
         $filas[] = ['codigo' => code_key($r['codigo']), 'salida' => $r['salida'], 'retorno' => $r['retorno'], 'salidaUn' => un_o_vacio($r['salida_un']), 'retornoUn' => un_o_vacio($r['retorno_un']), 'obs' => $r['obs']];
     $g = []; foreach ($guias as $fo => $l) $g[] = ['folio' => (string)$fo, 'lineas' => $l];
     return ['vuelven' => array_values(array_filter(anul_vuelve($fecha), fn($x) => $x['vendedor'] === $vendedor)), 'filas' => $filas, 'retornoBloqueado' => $oculto,
-        'facturado' => (object)$facturado, 'hayDetalle' => count($det) > 0, 'guias' => $g];
+        'facturado' => (object)$facturado, 'hayDetalle' => count($det) > 0, 'guias' => $g,
+        'cerrada' => estado_dia($fecha) === 'CERRADA' || estado_dia(dia_rinde($fecha, $vendedor)) === 'CERRADA'];   // v409: día cerrado = Despacho y retorno solo lectura
 }
 
 function saveDespacho($token, $fecha, $vendedor, $filas) {
     $u = auth($token, DESP_ROLES);
     asegurar_abierta($fecha);
+    asegurar_abierta($fecha, $vendedor);   // v409: quien rinde con el día siguiente: también debe estar abierto ese día
     return con_candado(function () use ($u, $fecha, $vendedor, $filas) {
         $prods = []; foreach (leer_productos() as $p) $prods[code_key($p['codigo'])] = $p;
         $map = []; foreach (por_fecha_raw('DESPACHO', $fecha) as $r) if ($r['vendedor'] === $vendedor) $map[code_key($r['codigo'])] = $r;

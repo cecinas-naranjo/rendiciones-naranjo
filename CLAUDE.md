@@ -1624,3 +1624,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v408 — Menú lateral: se vuelve al diseño de v297 conservando el acordeón y las animaciones (solo frontend: style.css, sw.js)
 - Pedido del dueño: «mantén el diseño de antes». Se quitaron de v407 los tamaños y colores más chicos (títulos, pantallas, fondo del grupo activo); queda lo de comportamiento: un solo grupo abierto a la vez (app.js) y las animaciones (pantallas entran escalonadas, desplazamiento al pasar el cursor, ícono del grupo que crece). Solo sintaxis verificada.
+
+## v409 — Rendición cerrada = Despacho y retorno bloqueados (servidor PHP `lib/despacho.php` + app.js, sw.js; hay que desplegar en cPanel)
+- El servidor ya rechazaba `saveDespacho` y las devoluciones en día cerrado; ahora `saveDespacho` también revisa el día en que rinde el vendedor (`asegurar_abierta($fecha, $vendedor)`, caso «rinde con el día anterior») y `getDespacho` devuelve `cerrada`. Pantalla Despacho: con día cerrado muestra el aviso «La rendición de este día está cerrada…», campos desactivados, sin Guardar, sin «Salida adicional», sin botón de devolución/merma ni tarjeta de mermas. Se vuelve a abrir reabriendo la rendición. Solo sintaxis verificada.
