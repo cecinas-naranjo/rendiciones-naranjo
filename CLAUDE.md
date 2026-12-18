@@ -1600,3 +1600,8 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v401 — Trutro entero interfoliado en la cámara (servidor PHP; requiere desplegar en cPanel)
 - Pedido del dueño (listado de Mi DTE del 18-12): agregar «TRUTRO ENTERO INTERFOLIADO 15 KILOS» (código PC301) al inventario. Va en CÁMARA, justo después de TRUTRO CUARTO (33), por kilo. `NOMINA_EXTRA` (lib/inventario.php) ahora lleva la unidad como 5.º dato y la marca pasó a `NOMINA_EXTRA_v2`: la primera vez que alguien abre Inventario se crea (los que ya existen se saltan). No se agregó a Despacho. Suite SQLite en verde.
+
+## v402 — Billetes por tipo en «Efectivo del día» y cheques en el día que se rinde (frontend: app.js, style.css, sw.js; servidor PHP `lib/creditos.php`, hay que desplegar en cPanel)
+- Efectivo del día: el recuadro resumen agrega «Cuántos de cada billete» (cantidad × valor de lo contado, en vivo). Es lo contado; el «Efectivo a depositar» además suma los gastos del día (v398), que no son billetes.
+- Cheques: `cheques_todos()` usa `dia_rinde(fecha, vendedor)` como día de recepción (`recibido`) para ventas y cobranza, así el cheque de quien rinde con el día anterior sale solo en el día que rinde (listado y «Descargar cheques por día»). Prueba `probar_cheques_ra.py`.
+- Pendiente: la inspección/Resumen ya usan `por_fecha` (ventana v110), no se tocaron.

@@ -101,10 +101,10 @@ function cheques_todos(): array {
     foreach (leer('PAGOS') as $x) { if ($x['forma'] !== 'CHEQUE') continue; $d = $docs[$x['folio_key']] ?? [];
         $poner('V|' . $x['id'], ['origen' => 'Venta', 'rut' => !empty($d['rut']) ? rut_fmt($d['rut']) : '', 'cliente' => $razon($d['rut'] ?? '', $d['cliente'] ?? ''),
             'documento' => trim(str_replace(' Electrónica', '', $d['tipo'] ?? '') . ' ' . ($d['folio'] ?? '')), 'monto' => $x['monto'], 'numero' => $x['cheque_numero'] ?: '', 'banco' => $x['banco'] ?: '',
-            'recibido' => (string)$x['fecha'], 'fechaCheque' => $x['cheque_fecha'], 'vendedor' => $nom[$x['vendedor']] ?? $x['vendedor'], 'titular' => $x['cheque_titular'] ?: '']); }
+            'recibido' => dia_rinde((string)$x['fecha'], (string)$x['vendedor']), 'fechaCheque' => $x['cheque_fecha'], 'vendedor' => $nom[$x['vendedor']] ?? $x['vendedor'], 'titular' => $x['cheque_titular'] ?: '']); }
     foreach (leer('COBRANZA') as $x) { if ($x['forma'] !== 'CHEQUE') continue; $d = $docs[$x['folio_key']] ?? []; $rut = $x['rut'] ?: ($d['rut'] ?? '');
         $poner('C|' . $x['id'], ['origen' => 'Cobranza', 'rut' => $rut ? rut_fmt($rut) : '', 'cliente' => $razon($rut, $x['cliente']), 'documento' => $x['folio'] ? 'Folio ' . $x['folio'] : 'Cobranza',
-            'monto' => $x['monto'], 'numero' => $x['cheque_numero'] ?: '', 'banco' => $x['banco'] ?: '', 'recibido' => (string)$x['fecha'], 'fechaCheque' => $x['cheque_fecha'],
+            'monto' => $x['monto'], 'numero' => $x['cheque_numero'] ?: '', 'banco' => $x['banco'] ?: '', 'recibido' => dia_rinde((string)$x['fecha'], (string)$x['vendedor']), 'fechaCheque' => $x['cheque_fecha'],
             'vendedor' => $nom[$x['vendedor']] ?? $x['vendedor'], 'titular' => $x['cheque_titular'] ?: '']); }
     foreach (leer('CREDITOS_CARGA') as $x) { if ((string)$x['estado'] !== 'CHEQUE') continue;
         $poner('P|' . $x['folio_key'], ['origen' => 'Planilla de control', 'rut' => $x['rut'] ? rut_fmt($x['rut']) : '', 'cliente' => $razon($x['rut'], $x['cliente_excel']),

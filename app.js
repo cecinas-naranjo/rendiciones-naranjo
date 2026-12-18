@@ -3675,6 +3675,7 @@ async function vEfectivo(m) {
     <div class="card" id="efs" style="border:1.5px solid var(--ink);padding:10px 14px">
       <dl class="efd"><dt>Debían entregar</dt><dd id="s_esp"></dd>
         <dt>Billetes contados</dt><dd id="s_bil"></dd>
+        <dt class="efdb">Cuántos de cada billete</dt><dd class="efdb" id="s_bd"></dd>
         <dt>Monedas (al pozo de monedas)</dt><dd id="s_mon"></dd>
         <dt>Diferencia</dt><dd id="s_dif"></dd>
         <dt>Gastos del día (los repone la caja chica)</dt><dd id="s_gas"></dd>
@@ -3695,6 +3696,7 @@ async function vEfectivo(m) {
       esp += e; bil += b; mon += mo;
     });
     const cc = r.cajaChica || 0, dif = bil + mon - esp;
+    $('#s_bd').innerHTML = BILLETES.map(d => { const q = por[d] / d; return q ? `<span class="efbl">${Math.round(q)} × ${clp(d)}</span>` : ''; }).join('') || '—';
     $('#s_esp').textContent = clp(esp); $('#s_bil').textContent = clp(bil); $('#s_mon').textContent = clp(mon);
     $('#s_ccn').textContent = cc ? 'Ya se descontó ' + clp(cc) + ' de caja chica (se saca desde Caja → Caja chica).' : '';
     const faltan = filas.filter(f => !f.classList.contains('cont'));

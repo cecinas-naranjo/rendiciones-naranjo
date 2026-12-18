@@ -1589,3 +1589,6 @@ details.dpl .dfolio{padding:6px 0}
 .ncmo{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .ncmo button{border:1px solid #cdbfae;background:#fff;border-radius:999px;padding:8px 14px;font-size:15px;font-family:inherit;cursor:pointer;color:#2a1f1a}
 .ncmo button.on{background:#c2571a;border-color:#c2571a;color:#fff}
+
+/* Desglose de billetes en el resumen del conteo v402 */
+.efd .efdb{align-self:start}.efd dd.efdb{display:flex;flex-direction:column;gap:2px;font-weight:600;font-size:14px}.efbl{display:block}
