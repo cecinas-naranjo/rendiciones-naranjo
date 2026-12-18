@@ -17,9 +17,6 @@ const GRUPOS_RES = [   // [título, filtro, clase de color]
   ['Venta en bodega y consumo', v => /^(SALA|CONSUMO)$/.test(v.vendedor), 'g4'],
   ['Sin clasificar (cliente fuera de la lista)', v => v.vendedor === 'SIN_CLASIFICAR', 'g5']];
 const difClsR = (v, r) => !v.kilos.salida || !r.hayDetalle ? '' : v.kilos.alerta ? (v.kilos.diferencia > 0 ? 'pos' : 'neg') : '';
-const COL_VEND = ['#C2571A', '#3B6FB6', '#2E8B72', '#7A5FA8', '#B8860B', '#C2385A', '#2F7F9E', '#6B8E23', '#8B4A2B', '#4F5D75'];
-function colorVend(k) { let h = 0; k = String(k || ''); for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return COL_VEND[h % COL_VEND.length]; }
-function inicialesVend(n) { const p = String(n || '').replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ ]/g, ' ').trim().split(/\s+/).filter(Boolean); return ((p[0] || '?')[0] + (p[1] ? p[1][0] : (p[0] || '')[1] || '')).toUpperCase(); }
 function cardRes(v, r) {
   const difCls = x => difClsR(x, r);
   const falta = v.efectivoContado !== null && v.efectivoContado !== undefined && v.efectivoDif;
@@ -28,7 +25,7 @@ function cardRes(v, r) {
     falta ? `<span class="chip bad">${v.efectivoDif < 0 ? 'Falta ' : 'Sobra '}${clp(Math.abs(v.efectivoDif))}</span>` : '',
     v.gastoPorReponer > 0 ? `<span class="chip cu">Falta reponer gastos ${clp(v.gastoPorReponer)}</span>` : '',
     kDif ? '<span class="chip bad">Kilos</span>' : ''].join('');
-  return `<div class="vcard rs clic" style="--vc:${colorVend(v.vendedor)}" data-ver="${esc(v.vendedor)}" role="button" tabindex="0" aria-label="Ver detalle de ${esc(nomR(v))}"><div class="row"><span class="rsav" aria-hidden="true">${esc(inicialesVend(nomR(v)))}</span><b class="grow">${esc(nomR(v))}</b><span class="chips">${chips}</span></div>
+  return `<div class="vcard rs clic" data-ver="${esc(v.vendedor)}" role="button" tabindex="0" aria-label="Ver detalle de ${esc(nomR(v))}"><div class="row"><b class="grow">${esc(nomR(v))}</b><span class="chips">${chips}</span></div>
     <div class="rs3"><div><span>Venta</span><b>${clp(v.venta)}</b></div><div><span>Debe entregar</span><b>${clp(v.debeEntregar !== undefined ? v.debeEntregar : v.efectivoEntregar)}</b></div><div><span>Crédito</span><b>${clp(v.credito)}</b></div></div></div>`;
 }
 const soloDigitos = v => Number(String(v).replace(/\D/g, '')) || 0;

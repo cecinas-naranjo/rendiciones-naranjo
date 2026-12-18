@@ -1619,7 +1619,3 @@ details.dpl .dfolio{padding:6px 0}
 .gsec .gdot{display:none}
 .gsec h4{font-size:21px}
 .gsec .vcard.rs{border-left:1px solid #E6E3DF}
-
-/* v412: cada vendedor con su color e iniciales */
-.gsec .vcard.rs{border-left:5px solid var(--vc,#DAD6D1)}
-.rsav{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--vc,#8A8580);color:#fff;font-weight:700;font-size:13px;letter-spacing:.3px;margin-right:10px}

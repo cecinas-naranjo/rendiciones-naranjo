@@ -1637,3 +1637,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v412 — Cada tarjeta del Resumen lleva un distintivo de color e iniciales (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño: distinguir a los vendedores entre sí. `colorVend` (color estable según el código del usuario, 10 colores) e `inicialesVend`; la tarjeta (`cardRes`) muestra un círculo `.rsav` con las iniciales y una franja izquierda del mismo color (`--vc`). Si dos vendedores caen en el mismo color, cambiar el orden de `COL_VEND`. Solo sintaxis verificada.
+
+## v413 — Se quita el distintivo de v412 (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño: «no me gustó, volvamos a como estaba». Las tarjetas del Resumen vuelven a v411 (sin círculo de iniciales ni franja de color). Fuera `COL_VEND`, `colorVend`, `inicialesVend` y `.rsav`. Si se retoma la idea, el dueño vio seis opciones (franja gruesa, cabecera de color, etiqueta con terminal T1…, píldora, tarjeta teñida, bloque lateral) y no eligió ninguna.
