@@ -1571,3 +1571,11 @@ details.dpl .dfolio{padding:6px 0}
 .dcuad{background:#faf8f6;border:1px solid #e5e2de;border-radius:10px;padding:10px 12px}
 .dcuad .dtit span.chip{font-size:12.5px}
 .dsep{border-top:1px solid #d9d5d0;margin:10px 0 4px}
+
+/* Caja chica por día v399 */
+.ccd{background:#fff;border:1px solid var(--line);border-radius:12px;margin:0 0 14px;overflow:hidden}
+.ccdh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:static;background:#f6f4f1;color:var(--ink);padding:10px 14px;border-bottom:1px solid var(--line);font-size:16px}
+.ccs{padding:8px 14px 10px}.ccs+.ccs{border-top:1px solid var(--line)}
+.ccst{font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:2px 0 6px}
+.ccs .ccr{padding:7px 0;border-top:1px solid #f0eeea}.ccs .ccst+.ccr{border-top:0}
+.ccsum{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:2px solid var(--line);font-weight:600}

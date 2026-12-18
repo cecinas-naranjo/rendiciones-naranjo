@@ -4930,33 +4930,31 @@ const detalleGastos = l => (l || []).length ? `<div class="muted" style="margin-
 async function vCajaChica(m) {
   const r = await api('getCajaChica', S.sess.token), puede = S.sess.rol !== 'GERENCIA';
   const llamar = async (fn, ...a) => { const x = await api(fn, S.sess.token, ...a); olvidarCache(true); purgarListas(); return x; };
-  const quien = x => x.tipo === 'INGRESO' ? 'Sacada del efectivo del día' : x.tipo === 'GASTO' ? 'Gasto de la caja chica' : 'Reposición de gastos';
   render(m, `<h2>Caja chica</h2>
     
     <div class="kpis"><div class="cash"><span>Saldo de caja chica</span><b>${clp(r.saldo)}</b>${r.saldo < 0 ? '<small>Falta anotar plata que entró a la caja</small>' : ''}</div>
       <div><span>Ha entrado</span><b>${clp(r.ingresos)}</b></div><div><span>Repuesto a vendedores</span><b>${clp(r.repuesto)}</b></div><div><span>Gastos de la caja</span><b>${clp(r.gastosCaja || 0)}</b></div></div>
     ${puede ? '<div class="row" style="margin:12px 0;gap:8px;flex-wrap:wrap"><button class="btn cu" id="ccIn" type="button">+ Sacar caja chica del efectivo de un día</button><button class="btn ghost" id="ccGa" type="button">+ Anotar un gasto de la caja chica</button></div>' : ''}
-    <h3>Gastos por reponer ${r.pendientes.length ? `<small class="muted">(${r.pendientes.length})</small>` : ''}</h3>
-    ${r.pendientes.length ? r.pendientes.map((x, i) => `<div class="cfac ccp"><div class="ccr">
-      <span class="grow"><b>${esc(x.nombre)}</b> <span class="muted">· ${fechaCortaTxt(x.fecha)}${x.estado === 'CERRADA' ? ' · día cerrado' : ''}</span>
-        <div class="muted">Gastó ${clp(x.gastos)}${x.repuesto ? ' · ya repuesto ' + clp(x.repuesto) : ''}</div>${detalleGastos(x.detalle)}</span>
-      <b class="ccm">${clp(x.falta)}</b>${puede ? `<button class="btn cu sm" type="button" data-i="${i}">Reponer</button>` : '<span></span>'}</div></div>`).join('')
-      : '<div class="empty">No hay gastos por reponer.</div>'}
-    <h3 style="margin-top:18px">Movimientos</h3>
-    ${r.movimientos.length ? `<table class="t"><thead><tr><th>Día</th><th>Qué</th><th>Detalle</th><th class="m">Monto</th><th></th></tr></thead><tbody>${r.movimientos.map(x => `<tr>
-      <td>${fcorta(x.tipo === 'GASTO' ? x.fechaGasto : x.fecha)}</td><td>${quien(x)}</td>
-      <td>${x.tipo === 'INGRESO' && x.billetes ? '<div class="muted">' + [20000, 10000, 5000, 2000, 1000].filter(b => x.billetes[b]).map(b => x.billetes[b] + ' × ' + clp(b)).join(' · ') + '</div>' : ''}${x.tipo === 'REPOSICION' ? esc(x.nombre) + ' · gasto del ' + fcorta(x.fechaGasto) : ''}${x.obs ? ' ' + esc(x.obs) : ''}${x.tipo === 'REPOSICION' ? detalleGastos(x.detalle) : ''}<div class="muted">${esc(x.por)}</div></td>
-      <td class="m"><b>${x.tipo === 'INGRESO' ? '+' : '−'} ${clp(x.monto)}</b></td>${puede ? `<td><button class="x" type="button" data-d="${esc(x.id)}" aria-label="Borrar">×</button></td>` : '<td></td>'}</tr>`).join('')}</tbody></table>`
-      : '<div class="empty">Aún no hay movimientos.</div>'}`);
+    <h3>Por día ${r.pendientes.length ? `<small class="muted">· faltan reponer ${clp(r.pendientes.reduce((t, x) => t + x.falta, 0))}</small>` : ''}</h3>
+    ${(r.dias || []).length ? r.dias.map(d => `<section class="ccd"><header class="ccdh"><b>${fechaLarga(d.fecha)}</b>${d.estado === 'CERRADA' ? ' <span class="muted">· día cerrado</span>' : ''}
+      <span class="grow"></span>${d.gastos ? `<span class="chip ${d.falta ? 'warn' : 'ok'}">${d.falta ? 'Falta reponer ' + clp(d.falta) : 'Repuesto ✓'}</span>` : ''}</header>
+      ${d.vendedores.length ? `<div class="ccs"><div class="ccst">Gastos de vendedores</div>${d.vendedores.map(x => `<div class="ccr"><span class="grow"><b>${esc(x.nombre)}</b>
+        <div class="muted">Gastó ${clp(x.gastos)}${x.repuesto ? ' · repuesto ' + clp(x.repuesto) : ''}</div>${detalleGastos(x.detalle)}
+        ${x.repos.map(q => `<div class="muted">Repuesto ${clp(q.monto)} el ${fcorta(q.fecha)}${puede ? ` <button class="x" type="button" data-d="${esc(q.id)}" aria-label="Borrar reposición">×</button>` : ''}</div>`).join('')}</span>
+        <b class="ccm">${x.falta ? clp(x.falta) : '✓'}</b>${puede && x.falta ? `<button class="btn cu sm" type="button" data-f="${d.fecha}" data-v="${esc(x.vendedor)}" data-n="${esc(x.nombre)}" data-m="${x.falta}">Reponer</button>` : '<span></span>'}</div>`).join('')}
+        <div class="ccsum"><span>Total del día</span><span>Gastado <b>${clp(d.gastos)}</b> · Repuesto <b>${clp(d.repuesto)}</b> · Falta <b>${clp(d.falta)}</b></span></div></div>` : ''}
+      ${d.gastosCaja.length ? `<div class="ccs"><div class="ccst">Gastos de la caja chica</div>${d.gastosCaja.map(x => `<div class="ccr"><span class="grow">${esc(x.obs)}<div class="muted">${esc(x.por)}</div></span><b class="ccm">− ${clp(x.monto)}</b>${puede ? `<button class="x" type="button" data-d="${esc(x.id)}" aria-label="Borrar">×</button>` : '<span></span>'}</div>`).join('')}</div>` : ''}
+      ${d.ingresos.length ? `<div class="ccs"><div class="ccst">Plata sacada del efectivo</div>${d.ingresos.map(x => `<div class="ccr"><span class="grow">${[20000, 10000, 5000, 2000, 1000].filter(b => x.billetes && x.billetes[b]).map(b => x.billetes[b] + ' × ' + clp(b)).join(' · ') || 'Caja chica'}${x.obs ? ' · ' + esc(x.obs) : ''}<div class="muted">${esc(x.por)}</div></span><b class="ccm">+ ${clp(x.monto)}</b>${puede ? `<button class="x" type="button" data-d="${esc(x.id)}" aria-label="Borrar">×</button>` : '<span></span>'}</div>`).join('')}</div>` : ''}
+    </section>`).join('') : '<div class="empty">Aún no hay movimientos.</div>'}`);
   const bi = $('#ccIn', m);
   if (bi) bi.onclick = () => sacarCajaChica(S.fecha, async () => ir('cajachica', true));
   const bg = $('#ccGa', m);
   if (bg) bg.onclick = () => hojaForm('Gasto de la caja chica', 'Algo que se pagó directo con la plata de la caja chica. Baja el saldo.',
     [{ id: 'o', label: 'En qué se gastó', ph: 'Ej.: bolsas, artículos de aseo' }, { id: 'm', label: 'Monto', tipo: 'monto', ph: '$ 0' }, { id: 'f', label: 'Día del gasto', tipo: 'fecha', valor: hoyCL() }], 'Guardar gasto',
     async v => { if (!v.o) throw new Error('Escribe en qué se gastó.'); if (!(v.m > 0)) throw new Error('Escribe el monto.'); await llamar('guardarCajaChica', 'GASTO', { fecha: v.f, monto: v.m, obs: v.o }); toast('Gasto anotado'); ir('cajachica', true); });
-  $$('[data-i]', m).forEach(b => b.onclick = () => { const x = r.pendientes[b.dataset.i];
-    pedirMonto('Reponer gastos de ' + x.nombre, 'Gastos del ' + fechaCortaTxt(x.fecha) + '. Se suma a la rendición de ese día y baja el saldo de la caja chica.', x.falta, false,
-      async mt => { const o = await llamar('guardarCajaChica', 'REPOSICION', { fechaGasto: x.fecha, vendedor: x.vendedor, monto: mt }); toast(o.aviso || 'Reposición anotada', !!o.aviso); ir('cajachica', true); }); });
+  $$('[data-f]', m).forEach(b => b.onclick = () => { const x = b.dataset;
+    pedirMonto('Reponer gastos de ' + x.n, 'Gastos del ' + fechaCortaTxt(x.f) + '. Se suma a la rendición de ese día y baja el saldo de la caja chica.', Number(x.m), false,
+      async mt => { const o = await llamar('guardarCajaChica', 'REPOSICION', { fechaGasto: x.f, vendedor: x.v, monto: mt }); toast(o.aviso || 'Reposición anotada', !!o.aviso); ir('cajachica', true); }); });
   $$('[data-d]', m).forEach(b => b.onclick = async () => { if (!confirm('¿Borrar este movimiento?')) return; await llamar('borrarCajaChica', b.dataset.d); toast('Movimiento borrado'); ir('cajachica', true); });
 }
 /** v171: pozo de monedas — lo que se cuenta en monedas cada día entra al pozo; un depósito de monedas lo baja. */

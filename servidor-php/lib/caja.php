@@ -36,8 +36,27 @@ function getCajaChica($token) {
     foreach ($gas as $k => $g) { [$f, $v] = explode('|', $k, 2); $falta = $g - ($repK[$k] ?? 0); if ($falta <= 0) continue;
         $pend[] = ['fecha' => $f, 'vendedor' => $v, 'nombre' => $nom[$v] ?? $v, 'gastos' => $g, 'repuesto' => $repK[$k] ?? 0, 'falta' => $falta, 'estado' => estado_dia($f), 'detalle' => gastos_detalle($f, $v)]; }
     usort($pend, fn($a, $b) => strcmp($b['fecha'], $a['fecha']) ?: strcmp($a['nombre'], $b['nombre']));
+    // v399: todo agrupado por día (últimos 45 días): gastos de cada vendedor con lo repuesto y lo que falta, gastos de la caja y plata sacada ese día
+    $d45 = suma_dias(hoy(), -45); $dias = [];
+    $dia = function (string $f) use (&$dias) { if (!isset($dias[$f])) $dias[$f] = ['fecha' => $f, 'vend' => [], 'gastosCaja' => [], 'ingresos' => []]; return $f; };
+    foreach (leer('GASTOS') as $g) { $f = norm_fecha($g['fecha']); if ($f < $d45 || !$g['responsable']) continue; $dia($f); $v = $g['responsable'];
+        $dias[$f]['vend'][$v] ??= ['vendedor' => $v, 'nombre' => $nom[$v] ?? $v, 'gastos' => 0, 'repuesto' => 0, 'falta' => 0, 'detalle' => [], 'repos' => []];
+        $dias[$f]['vend'][$v]['gastos'] += r0(num($g['monto'])); }
+    foreach ($movs as $x) {
+        if ($x['tipo'] === 'REPOSICION' && $x['fechaGasto'] >= $d45) { $f = $dia($x['fechaGasto']);
+            $dias[$f]['vend'][$x['vendedor']] ??= ['vendedor' => $x['vendedor'], 'nombre' => $x['nombre'], 'gastos' => 0, 'repuesto' => 0, 'falta' => 0, 'detalle' => [], 'repos' => []];
+            $dias[$f]['vend'][$x['vendedor']]['repuesto'] += $x['monto']; $dias[$f]['vend'][$x['vendedor']]['repos'][] = ['id' => $x['id'], 'monto' => $x['monto'], 'fecha' => $x['fecha'], 'por' => $x['por']]; }
+        elseif ($x['tipo'] === 'GASTO' && $x['fechaGasto'] >= $d45) { $f = $dia($x['fechaGasto']); $dias[$f]['gastosCaja'][] = $x; }
+        elseif ($x['tipo'] === 'INGRESO' && $x['fecha'] >= $d45) { $f = $dia($x['fecha']); $dias[$f]['ingresos'][] = $x; }
+    }
+    krsort($dias); $outD = [];
+    foreach ($dias as $f => $d) { $vs = []; $tg = 0; $tr = 0; $tf = 0;
+        foreach ($d['vend'] as $v => $o) { $o['falta'] = max(0, $o['gastos'] - $o['repuesto']); $o['detalle'] = gastos_detalle($f, $v); $tg += $o['gastos']; $tr += $o['repuesto']; $tf += $o['falta']; $vs[] = $o; }
+        usort($vs, fn($a, $b) => strcmp($a['nombre'], $b['nombre']));
+        $outD[] = ['fecha' => $f, 'estado' => estado_dia($f), 'gastos' => $tg, 'repuesto' => $tr, 'falta' => $tf, 'vendedores' => $vs, 'gastosCaja' => $d['gastosCaja'],
+            'totalGastosCaja' => array_sum(array_map(fn($x) => $x['monto'], $d['gastosCaja'])), 'ingresos' => $d['ingresos'], 'totalIngresos' => array_sum(array_map(fn($x) => $x['monto'], $d['ingresos']))]; }
     usort($movs, fn($a, $b) => strcmp((string)$b['registrado'], (string)$a['registrado']));
-    return ['saldo' => $ing - $rep - $gc, 'ingresos' => $ing, 'repuesto' => $rep, 'gastosCaja' => $gc, 'pendientes' => $pend, 'movimientos' => array_slice($movs, 0, 80)];
+    return ['saldo' => $ing - $rep - $gc, 'ingresos' => $ing, 'repuesto' => $rep, 'gastosCaja' => $gc, 'pendientes' => $pend, 'dias' => $outD, 'movimientos' => array_slice($movs, 0, 80)];
 }
 function guardarCajaChica($token, $tipo = '', $datos = []) {
     $u = auth($token, ['RENDICION', 'SUPERVISOR']); $tipo = strtoupper((string)$tipo); $datos = (array)$datos;
