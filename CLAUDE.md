@@ -1630,3 +1630,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v410 — Totales del Resumen: «Venta contado» y desglose del crédito salían en $0 (servidor PHP `lib/resumen.php`; hay que desplegar en cPanel)
 - Caso (captura del Resumen): Venta neta $6.495.656, crédito total $2.497.180 pero «Venta contado $0» y «$0 a crédito · $0 en cheques». `getResumen.totales` no traía `contado`, `creditoVenta` ni `creditoCheque` (la pantalla los lee) y `credito` sumaba solo el crédito sin cheques. Ahora `totales` suma de los vendedores `credito` (ya incluye cheques), `creditoVenta`, `creditoCheque` y `contado`. Solo sintaxis verificada.
+
+## v411 — Resumen: cada grupo en su caja y «Sin folios» cuando no hay datos (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño: los grupos (Vendedores, Sin clasificar…) se confundían entre sí y el punto de color a la izquierda se veía raro. Ahora cada `section.gsec` es una caja con borde, fondo suave y franja de color arriba; se quitó el punto (`.gdot`) y las tarjetas ya no llevan franja lateral.
+- Bug: decía «todo detallado» y «Detallado» aunque no hubiera folios (0 pendientes = «todo»). Ahora el subtítulo del grupo dice «sin folios» si `documentos` suma 0 y la tarjeta muestra el chip gris «Sin folios». Solo sintaxis verificada.

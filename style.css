@@ -1612,3 +1612,10 @@ details.dpl .dfolio{padding:6px 0}
   .side .sgw>button{transform:none;transition:opacity .15s ease}
   .side .sgi button:hover span,.side nav button.sgh:hover .gic{transform:none}
 }
+
+/* v411: cada grupo del Resumen va dentro de su propia caja, sin punto de color */
+.gsec{margin-top:28px;padding:16px 16px 18px;background:#FAF9F7;border:1px solid #DAD6D1;border-top:4px solid var(--gc2);border-radius:14px}
+.gsec>header.gh{padding:0 0 12px;margin-bottom:12px;border-bottom:1px solid #E6E3DF}
+.gsec .gdot{display:none}
+.gsec h4{font-size:21px}
+.gsec .vcard.rs{border-left:1px solid #E6E3DF}
