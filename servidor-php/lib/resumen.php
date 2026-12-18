@@ -200,7 +200,7 @@ function resumen(string $fecha): array {
     return [
         'fecha' => $fecha, 'estado' => estado_dia($fecha), 'porVendedor' => $porVendedor, 'hayDetalle' => $hayDetalle,
         'sinAsignar' => array_map(fn($d) => ['folio_key' => $d['folio_key'], 'tipo' => $d['tipo'], 'folio' => $d['folio'], 'cliente' => $d['cliente'], 'total' => $d['total'], 'terminal' => $d['terminal']], $sinAsignar),
-        'totales' => ['venta' => $col('venta'), 'nc' => $col('nc'), 'credito' => $col('creditoTotal'), 'creditoVenta' => $col('credito'), 'creditoCheque' => $col('chequesVenta'), 'contado' => $col('contado'), 'efectivo' => $col('efectivoEntregar'), 'devoluciones' => count($devs),
+        'totales' => ['venta' => $col('venta'), 'nc' => $col('nc'), 'credito' => $col('credito'), 'creditoVenta' => $col('creditoVenta'), 'creditoCheque' => $col('creditoCheque'), 'contado' => $col('contado'), 'efectivo' => $col('efectivoEntregar'), 'devoluciones' => count($devs),
             'cobranza' => $sum($cob), 'proveedores' => $sum($prov), 'consumo' => $sum($cons), 'gastos' => $sum($gas), 'depositos' => $sum($deps)],
         'alertas' => $al,
     ];
