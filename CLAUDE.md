@@ -1605,3 +1605,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 - Efectivo del día: el recuadro resumen agrega «Cuántos de cada billete» (cantidad × valor de lo contado, en vivo). Es lo contado; el «Efectivo a depositar» además suma los gastos del día (v398), que no son billetes.
 - Cheques: `cheques_todos()` usa `dia_rinde(fecha, vendedor)` como día de recepción (`recibido`) para ventas y cobranza, así el cheque de quien rinde con el día anterior sale solo en el día que rinde (listado y «Descargar cheques por día»). Prueba `probar_cheques_ra.py`.
 - Pendiente: la inspección/Resumen ya usan `por_fecha` (ventana v110), no se tocaron.
+
+## v403 — Reponer gastos pide el detalle de billetes (servidor PHP `lib/caja.php` + app.js, sw.js; hay que desplegar en cPanel)
+- Pedido del dueño. «Reponer» en Caja chica abre `reponerGastos`: monto (se rellena con lo que falta) y cuánto se entrega de cada billete ($20.000…$1.000); lo que falta para el monto se toma como monedas. `guardarCajaChica(REPOSICION)` guarda `billetes` en las columnas b20000…b1000 de CAJA_CHICA, rechaza billetes que suman más que el monto y exige billetes si el monto es ≥ $1.000. Las reposiciones del día muestran el detalle («1 × $5.000 · 1 × $2.000 · monedas $1.000»). Las antiguas sin detalle no lo muestran.
+- Pendiente (hablado, sin hacer): gastos «de caja chica» (plata que la encargada dio antes) que no bajen lo que entrega el vendedor ni se repongan; falta que el dueño diga quién marca el origen.

@@ -23,7 +23,7 @@ function getCajaChica($token) {
     foreach (leer('CAJA_CHICA') as $x) {
         $m = ['id' => (string)$x['id'], 'fecha' => norm_fecha($x['fecha']), 'tipo' => $x['tipo'], 'fechaGasto' => norm_fecha($x['fecha_gasto']), 'vendedor' => $x['vendedor'] ?: '', 'nombre' => $nom[$x['vendedor']] ?? ($x['vendedor'] ?: ''),
             'monto' => r0(num($x['monto'])), 'obs' => $x['obs'] ?: '', 'por' => $nom[$x['registrado_por']] ?? ($x['registrado_por'] ?: ''), 'registrado' => $x['registrado'] ?: '', 'billetes' => null];
-        if ($x['tipo'] === 'INGRESO') $m['billetes'] = ['20000' => r0(num($x['b20000'])), '10000' => r0(num($x['b10000'])), '5000' => r0(num($x['b5000'])), '2000' => r0(num($x['b2000'])), '1000' => r0(num($x['b1000']))];
+        if ($x['tipo'] === 'INGRESO' || $x['tipo'] === 'REPOSICION') $m['billetes'] = ['20000' => r0(num($x['b20000'])), '10000' => r0(num($x['b10000'])), '5000' => r0(num($x['b5000'])), '2000' => r0(num($x['b2000'])), '1000' => r0(num($x['b1000']))];
         if ($x['tipo'] === 'REPOSICION') $m['detalle'] = gastos_detalle($m['fechaGasto'], $m['vendedor']);
         $movs[] = $m;
     }
@@ -45,7 +45,7 @@ function getCajaChica($token) {
     foreach ($movs as $x) {
         if ($x['tipo'] === 'REPOSICION' && $x['fechaGasto'] >= $d45) { $f = $dia($x['fechaGasto']);
             $dias[$f]['vend'][$x['vendedor']] ??= ['vendedor' => $x['vendedor'], 'nombre' => $x['nombre'], 'gastos' => 0, 'repuesto' => 0, 'falta' => 0, 'detalle' => [], 'repos' => []];
-            $dias[$f]['vend'][$x['vendedor']]['repuesto'] += $x['monto']; $dias[$f]['vend'][$x['vendedor']]['repos'][] = ['id' => $x['id'], 'monto' => $x['monto'], 'fecha' => $x['fecha'], 'por' => $x['por']]; }
+            $dias[$f]['vend'][$x['vendedor']]['repuesto'] += $x['monto']; $dias[$f]['vend'][$x['vendedor']]['repos'][] = ['id' => $x['id'], 'monto' => $x['monto'], 'fecha' => $x['fecha'], 'por' => $x['por'], 'billetes' => $x['billetes']]; }
         elseif ($x['tipo'] === 'GASTO' && $x['fechaGasto'] >= $d45) { $f = $dia($x['fechaGasto']); $dias[$f]['gastosCaja'][] = $x; }
         elseif ($x['tipo'] === 'INGRESO' && $x['fecha'] >= $d45) { $f = $dia($x['fecha']); $dias[$f]['ingresos'][] = $x; }
     }
@@ -83,6 +83,9 @@ function guardarCajaChica($token, $tipo = '', $datos = []) {
             if (!$gastado) falla('Ese día no hay gastos registrados para esa persona.');
             if ($monto > $gastado - $ya) falla('Se pueden reponer como máximo $' . number_format($gastado - $ya, 0, ',', '.') . ' (lo que falta de ese día).');
             $o['fecha_gasto'] = $fg; $o['vendedor'] = $v;
+            $bt = 0; foreach (BILLETES as $b) { $c = r0(num(((array)($datos['billetes'] ?? []))[$b] ?? 0)); if ($c < 0) falla('Cantidad de billetes no válida.'); $o['b' . $b] = $c; $bt += $c * $b; }
+            if ($bt > $monto) falla('Los billetes (' . '$' . number_format($bt, 0, ',', '.') . ') suman más que lo que se repone.');
+            if ($bt === 0 && $monto >= 1000) falla('Indica con qué billetes se repone (lo que no sea billete se toma como monedas).');
             if (estado_dia($fg) === 'CERRADA') $aviso = 'El día ' . $fg . ' ya está cerrado: la reposición queda anotada con la fecha de hoy y el saldo baja. La rendición cerrada no cambia.';
         }
         agregar('CAJA_CHICA', [$o]); return ['ok' => true, 'id' => $o['id'], 'aviso' => $aviso];

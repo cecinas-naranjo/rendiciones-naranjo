@@ -26,7 +26,9 @@ db.execute("INSERT INTO GASTOS (id,fecha,concepto,monto,responsable,registrado_p
 c=api('getCajaChica',tok)['data']; p=[x for x in c['pendientes'] if x['fecha']==G]
 chk('gasto pendiente de reponer',c['saldo']==50000 and p and p[0]['falta']==8000 and p[0]['detalle'][0]['concepto']=='Peaje',c['pendientes'])
 r=api('guardarCajaChica',tok,'REPOSICION',{'fechaGasto':G,'vendedor':'IVAN','monto':9000}); chk('no repone más de lo gastado',not r['ok'] and 'máximo $8.000' in r['error'],r)
-r=api('guardarCajaChica',tok,'REPOSICION',{'fechaGasto':G,'vendedor':'IVAN','monto':8000}); chk('reponer',r['ok'],r)
+r=api('guardarCajaChica',tok,'REPOSICION',{'fechaGasto':G,'vendedor':'IVAN','monto':8000}); chk('reponer sin billetes se rechaza',not r['ok'] and 'billetes' in r['error'],r)
+r=api('guardarCajaChica',tok,'REPOSICION',{'fechaGasto':G,'vendedor':'IVAN','monto':8000,'billetes':{'5000':2}}); chk('billetes de más se rechazan',not r['ok'],r)
+r=api('guardarCajaChica',tok,'REPOSICION',{'fechaGasto':G,'vendedor':'IVAN','monto':8000,'billetes':{'5000':1,'2000':1}}); chk('reponer con billetes (el resto monedas)',r['ok'],r)
 c=api('getCajaChica',tok)['data']; chk('saldo 42.000 y sin pendiente',c['saldo']==42000 and not [x for x in c['pendientes'] if x['fecha']==G] and c['repuesto']>=8000,c['saldo'])
 rep=[m for m in c['movimientos'] if m['tipo']=='REPOSICION' and m['fechaGasto']==G][0]; chk('reposición trae detalle',rep['detalle'][0]['monto']==8000)
 r=api('guardarCajaChica',tok,'GASTO',{'fecha':G,'monto':2000}); chk('gasto de caja pide concepto',not r['ok'])
