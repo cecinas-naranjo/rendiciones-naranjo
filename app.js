@@ -5164,10 +5164,10 @@ function leerProductosPlanilla(ws) {
   const f = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }), T = x => String(x == null ? '' : x).trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), out = [];
   for (let i = 0; i < Math.min(f.length, 15); i++) {
     const cab = f[i].map(T), is = cab.findIndex(x => /^SECCION|^CATEGORIA/.test(x)), ip = cab.findIndex(x => /^(PRODUCTO|DESCRIPCION|NOMBRE)/.test(x)), ic = cab.findIndex(x => /^CODIGO/.test(x)), iu = cab.findIndex(x => /^UNIDAD$/.test(x));
-    const ifa = cab.findIndex(x => /^FAMILIA/.test(x)), ivg = cab.findIndex(x => /^VIGENCIA/.test(x));
-    if (is < 0 && ifa >= 0 && ip >= 0 && ic >= 0) {   // v417: listado de productos de Mi DTE (Código, Descripción, Precio, Impuesto, Familia, Vigencia): sin sección; no vigentes y familias que no son de inventario se omiten
-      for (let j = i + 1; j < f.length; j++) { const nom = String(f[j][ip] || '').replace(/\s+/g, ' ').trim(), cod = String(f[j][ic] || '').trim(), fam = T(f[j][ifa]), vg = ivg >= 0 ? T(f[j][ivg]) : 'TRUE';
-        if (!nom && !cod) continue; if (/^(FALSE|NO|0)$/.test(vg) || /^(HELADOS|COMPRAS|OTROS)$/.test(fam)) continue; out.push({ seccion: '', codigo: cod, nombre: nom, unidad: '', dte: true }); }
+    const ivg = cab.findIndex(x => /^VIGENCIA/.test(x)), idc = cab.findIndex(x => /^DESCRIPCION/.test(x));
+    if (is < 0 && idc >= 0 && ic >= 0) {   // v417/v418: listado de productos de Mi DTE (Código, Descripción, Precio, Impuesto, Familia, Vigencia): sin sección; la Familia se ignora; los no vigentes se omiten
+      for (let j = i + 1; j < f.length; j++) { const nom = String(f[j][ip] || '').replace(/\s+/g, ' ').trim(), cod = String(f[j][ic] || '').trim(), vg = ivg >= 0 ? T(f[j][ivg]) : 'TRUE';
+        if (!nom && !cod) continue; if (/^(FALSE|NO|0)$/.test(vg)) continue; out.push({ seccion: '', codigo: cod, nombre: nom, unidad: '', dte: true }); }
       if (out.length) return out; continue; }
     if (is < 0 || ip < 0) continue;
     for (let j = i + 1; j < f.length; j++) { const nom = String(f[j][ip] || '').trim(), sec = String(f[j][is] || '').trim(), cod = ic >= 0 ? String(f[j][ic] || '').trim() : '';
@@ -5181,7 +5181,7 @@ function actualizarProductosUI(alTerminar) {
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="sheet ancha" role="dialog" aria-modal="true" aria-label="Actualizar productos"><div class="grip"></div><div class="body">
     <div style="font-weight:700;font-size:19px;margin-bottom:4px">Actualizar productos desde una planilla</div>
-    <div class="muted" style="margin-bottom:8px">La planilla debe traer <b>Sección</b>, <b>Código</b> y <b>Producto</b> (y, si quieres, <b>Unidad</b>: KG o UN). También sirve el listado de productos de Mi DTE tal como baja (Código, Descripción, Familia…): lo que ya está conserva su sección y solo se te pregunta por los nuevos. Los productos nuevos se crean, los que cambian de sección se mueven y los que ya no vienen se quitan de la lista. Vale <b>desde hoy</b>: los días anteriores no cambian. No cambia nombres.</div>
+    <div class="muted" style="margin-bottom:8px">La planilla debe traer <b>Sección</b>, <b>Código</b> y <b>Producto</b> (y, si quieres, <b>Unidad</b>: KG o UN). También sirve el listado de productos de Mi DTE tal como baja (Código, Descripción…; la familia se ignora): lo que ya está conserva su sección y solo se te pregunta por los nuevos. Los productos nuevos se crean, los que cambian de sección se mueven y los que ya no vienen se quitan de la lista. Vale <b>desde hoy</b>: los días anteriores no cambian. No cambia nombres.</div>
     <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn ghost sm" id="apB" type="button">Bajar la lista actual</button></div>
     <label class="f" for="apA">Planilla (Excel)</label><input class="in" type="file" id="apA" accept=".xlsx,.xls,.csv">
     <div id="apH" style="margin-top:8px"></div><div id="apR" style="margin-top:8px"></div>
@@ -5203,13 +5203,14 @@ function actualizarProductosUI(alTerminar) {
       $('#apR', ov).innerHTML = `<div><b>${r.total}</b> productos en la planilla · <b>${r.iguales}</b> sin cambios${cambios ? '' : ' · <b style="color:#15803d">todo calza, no hay nada que actualizar</b>'}</div>
         ${r.seccionesSinTocar.length ? `<div class="muted" style="margin-top:4px">La planilla no trae: ${esc(r.seccionesSinTocar.join(', '))}. Esas secciones no se tocan.</div>` : ''}
         ${r.advertencias.length ? `<div style="margin-top:6px;color:#b45309">${r.advertencias.map(x => '⚠ ' + esc(x)).join('<br>')}</div>` : ''}
-        ${sinS.length ? `<div style="margin-top:8px;padding:8px;border:1px solid #f0b429;border-radius:8px;background:#fffbeb"><b>${sinS.length} producto${sinS.length === 1 ? '' : 's'} que la app no conoce.</b> Elige dónde va cada uno (o «No va en el inventario»; no se vuelve a preguntar).${sinS.map(x => `<div class="row" style="gap:8px;padding:5px 0;align-items:center"><span class="grow">${esc(x.nombre)} <span class="muted">· ${esc(x.codigo)}</span></span>${selS(x.codigo || x.nombre)}</div>`).join('')}</div>` : ''}
+        ${sinS.length ? `<div style="margin-top:8px;padding:8px;border:1px solid #f0b429;border-radius:8px;background:#fffbeb"><b>${sinS.length} producto${sinS.length === 1 ? '' : 's'} que la app no conoce.</b> Elige dónde va cada uno (o «No va en el inventario»; no se vuelve a preguntar). <button class="btn ghost sm" id="apNo" type="button">Marcar todos como «No va»</button>${sinS.map(x => `<div class="row" style="gap:8px;padding:5px 0;align-items:center"><span class="grow">${esc(x.nombre)} <span class="muted">· ${esc(x.codigo)}</span></span>${selS(x.codigo || x.nombre)}</div>`).join('')}</div>` : ''}
         ${li('nuevos (se crean)', r.nuevos.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}${x.codigo ? ' · ' + esc(x.codigo) : ''}</span>`))}
         ${li('se mueven de sección', r.movidos.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.de)} → ${esc(x.a)}</span>`))}
         ${li('vuelven a mostrarse', r.mostrar.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}</span>`))}
         ${li('se quitan de la lista (no se borran)', r.quitar.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}${Math.abs(Number(x.stock) || 0) > 0.0001 ? ' · <b style="color:#b45309">stock ' + x.stock + '</b>' : ''}</span>`), 'q')}
         ${li('con nombre distinto al de la app (se mantiene el nombre actual)', r.nombresDistintos.map(x => `${esc(x.actual)} <span class="muted">→ planilla: ${esc(x.planilla)}</span>`))}`;
       $('#apOk', ov).disabled = !cambios || sinS.length > 0;
+      const apNo = $('#apNo', ov); if (apNo) apNo.onclick = () => { sinS.forEach(x => { const k = x.codigo || x.nombre; if (!elegidas[k]) elegidas[k] = 'NO'; }); previa(); };
       $$('select[data-sc]', ov).forEach(sel => { sel.value = elegidas[sel.dataset.sc] || ''; sel.onchange = () => { elegidas[sel.dataset.sc] = sel.value; if (sel.value) previa(); }; });
     } catch (e) { $('#apR', ov).innerHTML = `<div class="empty">${esc(e.message || 'No se pudo revisar.')}</div>`; }
   };
