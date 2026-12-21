@@ -109,7 +109,14 @@ function canal_de_doc(array $d): string {
 }
 const HELADOS_USR = 'HELADOS';
 function no_rend(string $u): bool { return $u === 'SUPERMERCADOS' || $u === 'DISTRIBUIDOR' || strpos($u, 'DIST:') === 0; }
+/** Destino elegido a mano por la encargada para un folio: {folio_key: [destino, vendedor_original]}. Manda sobre toda regla automática. */
+function folio_destino_mapa(bool $recargar = false): array {
+    static $m = null; if ($m === null || $recargar) $m = json_decode((string)config_leer('FOLIO_DESTINO'), true) ?: [];
+    return $m;
+}
 function vendedor_rend(array $d): string {
+    $fd = folio_destino_mapa()[(string)($d['folio_key'] ?? '')] ?? null;
+    if ($fd && !empty($fd[0])) return $fd[0];
     /* Cambio manual «solo ese día» (Importar → Terminales): manda sobre la clasificación por cliente. */
     $t = strtoupper(trim((string)($d['terminal'] ?? '')));
     if ($t !== '' && ($d['vendedor'] ?? '') !== '' && isset(terminal_dia_mapa()[(string)($d['fecha'] ?? '') . '|' . $t])) return $d['vendedor'];

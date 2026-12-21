@@ -211,7 +211,7 @@ function docs_del_dia(string $fecha, string $vendedor = ''): array {
         foreach ($apr as $x) $desc[] = ['id' => $x['id'], 'monto' => round(num($x['monto'])), 'motivo' => ($x['modo'] === 'COMPLETO' ? 'Anulación completa' : 'Nota de crédito parcial') . ($x['motivo'] !== '' ? ': ' . $x['motivo'] : ''), 'estado' => 'APROBADO', 'autorizado_por' => $x['resuelto_por'], 'nc' => true];
         $out[] = [
             'folio_key' => $k, 'fecha' => $d['fecha'], 'tipo' => $d['tipo'], 'folio' => $d['folio'], 'cliente' => $d['cliente'], 'rut' => $d['rut'], 'total' => num($d['total']),
-            'condicion_dte' => $d['condicion_dte'], 'terminal' => $d['terminal'], 'vendedor' => $d['vendedor'], 'estado' => $completo ? 'DETALLADO' : $d['estado'],
+            'condicion_dte' => $d['condicion_dte'], 'terminal' => $d['terminal'], 'vendedor' => $d['vendedor'], 'estado' => $completo ? 'DETALLADO' : $d['estado'], 'destinoManual' => (folio_destino_mapa()[$k][0] ?? ''),
             'pagos' => array_map(fn($x) => ['forma' => $x['forma'], 'banco' => $x['banco'], 'monto' => num($x['monto']), 'referencia' => $x['referencia'],
                 'cheque_numero' => $x['cheque_numero'] ?? '', 'cheque_fecha' => $x['cheque_fecha'] ?? '', 'cheque_titular' => $x['cheque_titular'] ?? ''], $pg),
             'descuentos' => $desc,

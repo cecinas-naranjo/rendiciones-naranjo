@@ -139,3 +139,29 @@ function asignarClienteDoc($token, $folio_key = '', $cliente = '', $rut = '') {
         return ['cliente' => $c['cliente'], 'rut' => $c['rut']];
     });
 }
+
+/** La encargada elige a qué rendición va un folio: un vendedor, Helados o venta en bodega. destino '' = vuelve a la regla automática. */
+function asignarFolioDestino($token, $folio_key = '', $destino = '') {
+    $u = auth($token, ['RENDICION','SUPERVISOR','ADMIN']);
+    $destino = trim((string)$destino);
+    if ($destino !== '') {
+        $ok = false;
+        if ($destino === HELADOS_USR) $ok = hel_activo();
+        else foreach (leer('USUARIOS') as $x) if ($x['usuario'] === $destino && $x['rol'] === 'VENDEDOR' && $x['activo'] !== 'FALSE' && !no_rend($destino)) $ok = true;
+        if (!$ok) falla('Ese destino no es válido.');
+    }
+    return con_candado(function () use ($u, $folio_key, $destino) {
+        $d = doc_por_key((string)$folio_key); if (!$d) falla('Documento no encontrado.');
+        $mapa = folio_destino_mapa(true); $k = (string)$folio_key;
+        $orig = isset($mapa[$k]) ? (string)$mapa[$k][1] : (string)$d['vendedor'];
+        asegurar_abierta($d['fecha'], vendedor_rend($d));
+        if ($destino !== '') asegurar_abierta($d['fecha'], $destino);
+        if ($destino === '') unset($mapa[$k]); else $mapa[$k] = [$destino, $orig];
+        config_guardar('FOLIO_DESTINO', json_encode($mapa, JSON_UNESCAPED_UNICODE));
+        folio_destino_mapa(true);
+        $real = ($destino !== '' && $destino !== HELADOS_USR) ? $destino : $orig;
+        if ($real !== $d['vendedor']) cambiar('DOCUMENTOS', $d['_row'], ['vendedor' => $real]);
+        error_log('FOLIO_DESTINO ' . $u['usuario'] . ' folio ' . $d['folio'] . ' ' . $d['fecha'] . ' -> ' . ($destino ?: 'automático'));
+        return ['folio_key' => $k, 'destino' => $destino, 'nombre' => $destino === '' ? '' : nombre_rend($destino)];
+    });
+}

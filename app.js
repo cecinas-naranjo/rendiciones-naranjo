@@ -1225,6 +1225,31 @@ function engancharClienteBoleta(ov, d, cerrada) {
     } catch (x) { toast(x.message || 'No se pudo indicar el cliente', true); }
   });
 }
+/** v429: la encargada elige a qué rendición va el folio (vendedor, Helados o venta en bodega). Solo oficina que puede escribir. */
+function htmlMoverFolio(d) {
+  if (!['RENDICION', 'SUPERVISOR', 'ADMIN'].includes(S.sess.rol) || !d.folio_key) return '';
+  const vs = S.cat.vendedores.filter(v => !/^(SUPERMERCADOS?|DISTRIBUIDOR|CONSUMO)$/i.test(v.usuario) && String(v.usuario).indexOf('DIST:') !== 0);
+  const cur = d.destinoManual || '';
+  const ops = [`<option value="">Automático (según el cliente y el terminal)</option>`]
+    .concat(vs.map(v => `<option value="${esc(v.usuario)}"${cur === v.usuario ? ' selected' : ''}>${v.usuario === 'SALA' ? 'Venta en bodega' : esc(v.nombre)}</option>`))
+    .concat(S.cat.heladosOn ? [`<option value="HELADOS"${cur === 'HELADOS' ? ' selected' : ''}>Helados</option>`] : []);
+  return `<label class="f" style="margin:6px 0 2px;font-size:13px">Rendir este folio en
+    <select class="in" id="mvF">${ops.join('')}</select></label>`;
+}
+function engancharMoverFolio(ov, d, cerrada) {
+  const s = $('#mvF', ov); if (!s) return;
+  if (cerrada) { s.disabled = true; return; }
+  s.onchange = async () => {
+    const nuevo = s.value, antes = d.destinoManual || '';
+    s.disabled = true;
+    try {
+      const r = await api('asignarFolioDestino', S.sess.token, d.folio_key, nuevo);
+      d.destinoManual = nuevo; olvidarCache(false); purgarListas();
+      toast(nuevo ? 'Folio ' + d.folio + ' → ' + r.nombre : 'Folio ' + d.folio + ' vuelve a la regla automática');
+    } catch (x) { s.value = antes; toast(x.message || 'No se pudo cambiar', true); }
+    s.disabled = false;
+  };
+}
 function abrirAdelanto(vend, alCerrar, edit) {
   let tipo = '', ncOn = false, ncPrev = null, cli = null, lineas = [{ forma: '', banco: '', monto: '', ch: {} }];     // v196: ni el tipo ni la forma de pago vienen elegidos: se elige cada vez
   const ov = document.createElement('div'); ov.className = 'ov';
@@ -1598,7 +1623,7 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Folio ${esc(d.folio)}"><div class="grip"></div><div class="body">
     <div class="muted">${esc(d.tipo)} ${esc(d.folio)} · Mi DTE: ${esc(d.condicion_dte)}</div>
-    <div class="ctit" style="font-weight:700;font-size:18px;line-height:1.25;margin:2px 0 4px">${esc(d.cliente)}</div>${htmlClienteBoleta(d)}
+    <div class="ctit" style="font-weight:700;font-size:18px;line-height:1.25;margin:2px 0 4px">${esc(d.cliente)}</div>${htmlClienteBoleta(d)}${htmlMoverFolio(d)}
     <div class="big">${clp(d.total)}</div>
     ${cerrada ? '<div class="alert">La rendición de este día está cerrada. Solo lectura.</div>' : `<div class="quick" id="qk">
       <button class="btn ghost sm" data-q="EFECTIVO">Todo efectivo</button><button class="btn ghost sm" data-q="TRANSFERENCIA">Todo transferencia</button>
@@ -1608,7 +1633,7 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
     <div id="ncB"></div>
     <div id="sal"></div></div>
     <div class="foot"><button class="btn ghost grow" id="cx">${cerrada ? 'Cerrar' : 'Cancelar'}</button>${cerrada ? '' : '<button class="btn cu grow" id="ok">Guardar</button>'}</div></div>`;
-  document.body.appendChild(ov); engancharClienteBoleta(ov, d, cerrada);
+  document.body.appendChild(ov); engancharClienteBoleta(ov, d, cerrada); engancharMoverFolio(ov, d, cerrada);
   const ls = $('#ls', ov);
   const descMonto = () => d.descuentos.filter(x => x.estado === 'APROBADO').reduce((a, x) => a + x.monto, 0);   // rebajas ya aprobadas (notas de crédito por anulación)
   function dibujar() {
@@ -1745,7 +1770,7 @@ function abrirDetalle(d, estadoDia, alGuardar, siguiente, ovPrevio) {
   const ov = ovPrevio || document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="sheet rapido" role="dialog" aria-modal="true" aria-label="Folio ${esc(d.folio)}"><div class="grip"></div><div class="body">
     <div class="muted">${esc(d.tipo.replace(' Electrónica', ''))} ${esc(d.folio)}${esCreditoDTE(d) ? ' · <b style="color:var(--warn)">Mi DTE dice crédito</b>' : ''}</div>
-    <div class="ctit" style="font-weight:700;font-size:18px;line-height:1.25;margin:2px 0 2px">${esc(d.cliente)}</div>${htmlClienteBoleta(d)}
+    <div class="ctit" style="font-weight:700;font-size:18px;line-height:1.25;margin:2px 0 2px">${esc(d.cliente)}</div>${htmlClienteBoleta(d)}${htmlMoverFolio(d)}
     <div class="big">${clp(monto)}</div>${aprob ? `<div class="muted">Total ${clp(d.total)} − descuento autorizado ${clp(aprob)}</div>` : ''}
     <div class="pregunta">¿Cómo te pagó?</div>
     <div class="formas" id="fz">${FORMAS_RAPIDAS.map(f => `<button type="button" data-f="${f[0]}" class="${f[0] === sugerida ? 'sug' : ''}">${icon(f[2])}<span>${f[1]}</span>
@@ -1756,7 +1781,7 @@ function abrirDetalle(d, estadoDia, alGuardar, siguiente, ovPrevio) {
       <div class="bancos">${S.cat.bancos.map(b => `<button type="button" data-b="${esc(b)}" class="${b === ((d.pagos[0] || {}).banco || bancoPref) ? 'sug' : ''}">${esc(b)}</button>`).join('')}</div></div>
     <button type="button" class="link" id="mix">Pagó de dos formas, abonó una parte o hubo nota de crédito</button>
     </div><div class="foot"><span class="muted grow" id="qd"></span><button class="btn ghost" id="cx">Cerrar</button></div></div>`;
-  if (!ovPrevio) document.body.appendChild(ov); engancharClienteBoleta(ov, d, cerrada);
+  if (!ovPrevio) document.body.appendChild(ov); engancharClienteBoleta(ov, d, cerrada); engancharMoverFolio(ov, d, cerrada);
   const quedan = siguiente ? siguiente.cuantos() : 0;
   $('#qd', ov).textContent = quedan ? (quedan === 1 && d.estado !== 'DETALLADO' ? 'Es el último por detallar' : `Quedan ${quedan} por detallar`) : '';
   let forma = null;

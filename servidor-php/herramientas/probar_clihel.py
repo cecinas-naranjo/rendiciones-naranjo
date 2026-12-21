@@ -42,4 +42,24 @@ chk('Resumen: tarjeta Helados',len(pv)==1 and pv[0]['nombre']=='Helados' and pv[
 chk('catálogo avisa heladosOn',api('catalogo',tok)['data']['heladosOn'] is True)
 chk('RUT sin dígito (OH! MARKET 76765865) también va a Helados',sorted(x['folio'] for x in api('misDocumentos',tok,F2,'HELADOS')['data']['docs'])==['7001','7003'])
 chk('v428: folio de un terminal NARANJOT# a cliente de helados NO pasa a Helados','7004' not in [x['folio'] for x in api('misDocumentos',tok,F2,'HELADOS')['data']['docs']])
+# v429: la encargada elige a mano a dónde va cada folio
+def fk(f):
+    for v in ['HELADOS','IVAN','']:
+        for x in api('misDocumentos',tok,F2,v).get('data',{}).get('docs',[]):
+            if x['folio']==f: return x['folio_key']
+k4=fk('7004'); k1=fk('7001'); k4v=[x for x in api('misDocumentos',tok,F2,'')['data']['docs'] if x['folio']=='7004'][0]['vendedor'] if k4 else ''
+chk('hay folios para probar',bool(k4 and k1))
+chk('vendedor no puede mover',not api('asignarFolioDestino',tiv,k4,'HELADOS')['ok'])
+chk('destino inválido',not api('asignarFolioDestino',tok,k4,'NOEXISTE')['ok'])
+r=api('asignarFolioDestino',tok,k4,'HELADOS'); chk('mover NARANJOT# a Helados',r['ok'] and r['data']['nombre']=='Helados',r)
+chk('ahora lo ve Helados',sorted(x['folio'] for x in api('misDocumentos',tok,F2,'HELADOS')['data']['docs'])==['7001','7003','7004'])
+chk('destinoManual viene en el folio',[x for x in api('misDocumentos',tok,F2,'HELADOS')['data']['docs'] if x['folio']=='7004'][0]['destinoManual']=='HELADOS')
+r=api('asignarFolioDestino',tok,k1,'IVAN'); chk('sacar un folio de Helados a un vendedor',r['ok'],r)
+chk('Helados ya no tiene 7001',sorted(x['folio'] for x in api('misDocumentos',tok,F2,'HELADOS')['data']['docs'])==['7003','7004'])
+chk('el vendedor lo ve y puede detallarlo','7001' in [x['folio'] for x in api('misDocumentos',tiv,F2,'IVAN')['data']['docs']])
+r=api('getResumen',tok,F2); ph=[v for v in r['data']['porVendedor'] if v['vendedor']=='HELADOS'][0]
+chk('Resumen y Avance coinciden con lo movido',ph['documentos']==2,ph)
+api('asignarFolioDestino',tok,k4,''); api('asignarFolioDestino',tok,k1,'')
+chk('volver a automático: 7004 con su vendedor y 7001 en Helados',
+    '7004' not in [x['folio'] for x in api('misDocumentos',tok,F2,'HELADOS')['data']['docs']] and '7001' in [x['folio'] for x in api('misDocumentos',tok,F2,'HELADOS')['data']['docs']])
 print('ok' if ok else 'HAY FALLAS')
