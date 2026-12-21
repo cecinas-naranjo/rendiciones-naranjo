@@ -735,7 +735,7 @@ const TABS = {
   VENDEDOR: [['hoy', 'Hoy', 'home'], ['folios', 'Mis folios', 'list'], ['COBRANZA', 'Cobranza', 'cash'], ['depositos', 'Depósitos', 'bank'], ['GASTOS', 'Gastos', 'receipt']],
   BODEGA: [['despacho', 'Despacho', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Helados', 'stack']],
   RENDICION: [['resumen', 'Resumen del día', 'home'], ['efectivo', 'Conteo de efectivo', 'cash'], ['importar', 'Importar Mi DTE', 'upload'], ['folios', 'Detallar ventas', 'list'],
-    ['despacho', 'Despacho y kilos', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'],
+    ['despacho', 'Despacho y kilos', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['clihel', 'Clientes helados', 'users'],
     ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['COBRANZA', 'Cobranza', 'cash'], ['deudores', 'Deudores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'],
     ['depositos', 'Depósitos', 'bank'], ['GASTOS', 'Gastos', 'receipt'], ['bancos', 'Bancos', 'bank'], ['cajachica', 'Caja chica', 'cash'], ['pozo', 'Pozo de monedas', 'cash'], ['PROVEEDORES', 'Proveedores', 'store'], ['CONSUMO', 'Consumo', 'box'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']]
 };
@@ -743,11 +743,11 @@ TABS.SUPERVISOR = TABS.RENDICION.slice();
 TABS.ADMIN = TABS.SUPERVISOR.concat([['datos', 'Indicadores de gestión', 'chart'], ['usuarios', 'Usuarios', 'users']]);
 
 TABS.STOCK = [['inventario', 'Stock', 'box']];
-TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['bancos', 'Bancos', 'bank'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
+TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['bancos', 'Bancos', 'bank'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['clihel', 'Clientes helados', 'users'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
 // En oficina, las pantallas se agrupan por tarea (barra lateral en computador, barra inferior en el celular)
 const GRUPOS = [['g-hoy', 'Hoy', ['importar', 'resumen', 'efectivo'], 'home'], ['g-ventas', 'Ventas', ['folios', 'super', 'distrib'], 'upload'],
   ['g-cobro', 'Créditos', ['COBRANZA', 'deudores', 'saldos', 'histcred', 'cheques', 'notascred'], 'cash'],
-  ['g-caja', 'Caja', ['depositos', 'bancos', 'GASTOS', 'cajachica', 'pozo', 'PROVEEDORES', 'CONSUMO'], 'bank'], ['g-bodega', 'Bodega', ['despacho', 'devoluciones', 'inventario', 'helados'], 'box'], ['g-mas', 'Informes', ['datos', 'informes', 'historial', 'usuarios'], 'dots']];
+  ['g-caja', 'Caja', ['depositos', 'bancos', 'GASTOS', 'cajachica', 'pozo', 'PROVEEDORES', 'CONSUMO'], 'bank'], ['g-bodega', 'Bodega', ['despacho', 'devoluciones', 'inventario', 'helados', 'clihel'], 'box'], ['g-mas', 'Informes', ['datos', 'informes', 'historial', 'usuarios'], 'dots']];
 const ICO_GRUPO = { 'g-hoy': 'home', 'g-ventas': 'receipt', 'g-cobro': 'cash', 'g-caja': 'bank', 'g-bodega': 'box', 'g-mas': 'chart' };
 const grupoDe = t => GRUPOS.find(g => g[2].indexOf(t) >= 0);
 
@@ -1106,7 +1106,7 @@ function ir(t, silencioso) {
   let m = main.firstElementChild;          // cada carga tiene su propio contenedor: si llega tarde, no pisa la pantalla nueva
   const nuevo = !silencioso || !m || !m.classList.contains('vm');
   const salir = nuevo && m && m.classList.contains('vm') && m._tab !== t && !m.querySelector('.sk');
-  const v = { hoy: vHoy, folios: vFolios, despacho: vDespacho, resumen: vResumen, importar: vImportar, depositos: vDepositos, inventario: vInventario, saldos: vSaldos, deudores: vDeudores, histcred: vHistCred, cheques: vCheques, notascred: vNotasCredito, super: m => vCanal(m, 'SUPERMERCADOS'), distrib: m => vCanal(m, 'DISTRIBUIDORES'), cajachica: vCajaChica, pozo: vPozo, bancos: vBancos, usuarios: vUsuarios, datos: vDatos, devoluciones: vDevoluciones, helados: vHelados, efectivo: vEfectivo, historial: vHistorial, informes: vInformes }[t] || vMov;
+  const v = { hoy: vHoy, folios: vFolios, despacho: vDespacho, resumen: vResumen, importar: vImportar, depositos: vDepositos, inventario: vInventario, saldos: vSaldos, deudores: vDeudores, histcred: vHistCred, cheques: vCheques, notascred: vNotasCredito, super: m => vCanal(m, 'SUPERMERCADOS'), distrib: m => vCanal(m, 'DISTRIBUIDORES'), cajachica: vCajaChica, pozo: vPozo, bancos: vBancos, usuarios: vUsuarios, datos: vDatos, devoluciones: vDevoluciones, helados: vHelados, clihel: vClientesHelados, efectivo: vEfectivo, historial: vHistorial, informes: vInformes }[t] || vMov;
   const arrancar = () => {
     if (id !== S.vistaId) return;           // la persona ya fue a otra parte durante la salida
     if (nuevo) { m = document.createElement('div'); m.className = 'vm'; main.replaceChildren(m); m.innerHTML = skeleton(4); if (!silencioso) window.scrollTo({ top: 0, behavior: 'instant' }); }
@@ -5405,4 +5405,53 @@ function abrirBoletasSinCliente(r, alCerrar) {
     catch (x) { sel.disabled = false; sel.value = ''; toast(x.message || 'No se pudo asignar', true); }
   };
   pintar();
+}
+
+
+/* ===== v424: CLIENTES DE HELADOS (base de la ruta, unida por RUT con la razón social del DTE) ===== */
+const HEL_DIAS = [['LU', 'Lun'], ['MA', 'Mar'], ['MI', 'Mié'], ['JU', 'Jue'], ['VI', 'Vie'], ['SA', 'Sáb'], ['DO', 'Dom']];
+function csvFilas(txt) {                         // CSV con ; y comillas
+  txt = String(txt).replace(/^\uFEFF/, ''); const sep = (txt.split('\n')[0].match(/;/g) || []).length >= (txt.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const filas = []; let f = [], c = '', q = false;
+  for (let i = 0; i < txt.length; i++) { const ch = txt[i];
+    if (q) { if (ch === '"') { if (txt[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; }
+    else if (ch === '"') q = true; else if (ch === sep) { f.push(c); c = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && txt[i + 1] === '\n') i++; f.push(c); c = ''; if (f.some(x => x !== '')) filas.push(f); f = []; }
+    else c += ch; }
+  f.push(c); if (f.some(x => x !== '')) filas.push(f); return filas;
+}
+function leerClientesHelados(txt) {
+  const filas = csvFilas(txt), norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const hi = filas.findIndex(r => r.some(x => norm(x) === 'rut') && r.some(x => norm(x) === 'nombre')); if (hi < 0) throw new Error('No parece el archivo «asignación por cliente»: no encuentro las columnas RUT y Nombre.');
+  const h = filas[hi].map(norm), col = n => h.indexOf(norm(n)), g = (r, n) => { const i = col(n); return i < 0 ? '' : String(r[i] || '').trim(); };
+  const dd = ['Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado', 'Domingo'];
+  return filas.slice(hi + 1).filter(r => g(r, 'Nombre') && r.length > 3).map(r => ({ cod: g(r, 'Cod cliente'), rut: g(r, 'RUT'), nombre: g(r, 'Nombre'), sucursal: g(r, 'Sucursal'), direccion: g(r, 'Direccion'), comuna: g(r, 'Comuna'), ruta: g(r, 'Ruta'), vendedor: g(r, 'Vendedor'), fono: g(r, 'Fono'), contacto: g(r, 'Contacto'),
+    dias: HEL_DIAS.filter((d, i) => g(r, 'Visita ' + dd[i]) !== '').map(d => d[0]) }));
+}
+async function vClientesHelados(m) {
+  const r = await api('getClientesHelados', S.sess.token), puede = S.sess.rol !== 'GERENCIA', xs = r.clientes;
+  const rutas = Array.from(new Set(xs.map(c => c.ruta.trim()).filter(Boolean))).sort(), vends = Array.from(new Set(xs.map(c => c.vend).filter(Boolean))).sort();
+  const sinT = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const nombre = c => c.razon || c.nombre, nDte = xs.filter(c => c.razon).length;
+  const ruts = new Set(xs.filter(c => c.rut).map(c => c.rut)), rutsDte = new Set(xs.filter(c => c.rut && c.razon).map(c => c.rut));
+  S.hcR = S.hcR || ''; S.hcD = S.hcD || ''; S.hcV = S.hcV || '';
+  render(m, `<h2>Clientes de helados</h2>
+    ${puede ? `<div class="row" style="margin:6px 0 10px"><label class="bt" for="hcF" style="cursor:pointer">${xs.length ? 'Actualizar la base de clientes' : 'Cargar la base de clientes'}</label><input type="file" id="hcF" accept=".csv,text/csv" hidden>${r.cargado ? `<span class="muted" style="margin-left:10px">Cargada el ${esc(r.cargado.slice(0, 10))}${r.cargadoPor ? ' por ' + esc(r.cargadoPor) : ''}</span>` : ''}</div><div id="hcP"></div>` : ''}
+    ${xs.length ? `<div class="kpis"><div><span>Locales</span><b>${xs.length}</b></div><div><span>Clientes (por RUT)</span><b>${ruts.size}</b></div><div class="${rutsDte.size < ruts.size ? '' : 'ok'}"><span>Con razón social del DTE</span><b>${rutsDte.size}</b><small>${ruts.size - rutsDte.size} aún no aparecen en Mi DTE</small></div><div><span>Deben</span><b>${clp(xs.reduce((a, c, i, l) => a + (l.findIndex(z => z.rut && z.rut === c.rut) === i ? c.deuda : 0), 0))}</b></div></div>
+    <div class="row" style="margin:8px 0;gap:8px;flex-wrap:wrap"><input class="in" id="hcQ" placeholder="Buscar nombre, RUT o dirección" style="flex:1;min-width:200px">
+      <select class="in" id="hcRu" style="width:auto"><option value="">Todas las rutas</option>${rutas.map(x => `<option ${S.hcR === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <select class="in" id="hcDi" style="width:auto"><option value="">Cualquier día</option>${HEL_DIAS.map(d => `<option value="${d[0]}" ${S.hcD === d[0] ? 'selected' : ''}>Visita ${d[1]}</option>`).join('')}</select>
+      ${vends.length > 1 ? `<select class="in" id="hcVe" style="width:auto"><option value="">Todos los vendedores</option>${vends.map(x => `<option ${S.hcV === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}</div>
+    <div id="hcT"></div>` : '<p class="muted">Todavía no hay clientes cargados. Sube el archivo «asignación por cliente» (CSV).</p>'}`);
+  const tabla = () => { const q = sinT($('#hcQ', m).value), ru = $('#hcRu', m).value, di = $('#hcDi', m).value, ve = $('#hcVe', m) ? $('#hcVe', m).value : ''; S.hcR = ru; S.hcD = di; S.hcV = ve;
+    const l = xs.filter(c => (!ru || c.ruta.trim() === ru) && (!di || c.dias.indexOf(di) >= 0) && (!ve || c.vend === ve) && (!q || sinT([nombre(c), c.nombre, c.rutFmt, c.rut, c.dir, c.suc, c.comuna].join(' ')).includes(q)));
+    $('#hcT', m).innerHTML = l.length ? `<table class="t"><thead><tr><th>Cliente</th><th>RUT</th><th>Local</th><th>Comuna</th><th>Ruta</th><th>Visita</th><th class="m">Debe</th></tr></thead><tbody>${l.map(c => `<tr><td><b>${esc(nombre(c))}</b>${c.razon && sinT(c.razon) !== sinT(c.nombre) ? `<br><small class="muted">En la ruta: ${esc(c.nombre)}</small>` : ''}${!c.razon && c.rut ? '<br><small class="muted">Aún no está en Mi DTE</small>' : ''}</td><td style="white-space:nowrap">${esc(c.rutFmt) || '<span class="muted">sin RUT</span>'}</td><td style="white-space:normal">${esc(c.suc && c.suc !== 'Dirección principal' ? c.suc + ' · ' : '')}${esc(c.dir)}</td><td>${esc(c.comuna)}</td><td>${esc(c.ruta)}</td><td>${c.dias.length ? c.dias.map(d => HEL_DIAS.find(z => z[0] === d)[1]).join(', ') : '<span class="muted">—</span>'}</td><td class="m">${c.deuda ? clp(c.deuda) : '—'}</td></tr>`).join('')}</tbody></table><p class="muted">${l.length} de ${xs.length} locales</p>` : '<p class="muted">Ningún cliente coincide.</p>'; };
+  if (xs.length) { ['#hcQ', '#hcRu', '#hcDi', '#hcVe'].forEach(s => { const e = $(s, m); if (e) e.oninput = e.onchange = tabla; }); tabla(); }
+  const fi = $('#hcF', m);
+  if (fi) fi.onchange = async () => { const f = fi.files[0]; if (!f) return; const box = $('#hcP', m);
+    try { const filas = leerClientesHelados(await f.text()), pv = await api('cargarClientesHelados', S.sess.token, filas, false);
+      box.innerHTML = `<div class="card"><b>Esto es lo que traería el archivo</b><p style="margin:6px 0">${pv.locales} locales de ${pv.ruts} clientes (por RUT). ${pv.enDte} ya tienen razón social en Mi DTE y ${pv.sinDte} aún no.${pv.sinRut ? ` ${pv.sinRut} sin RUT.` : ''}${pv.omitidos ? ` Se omitieron ${pv.omitidos} (pruebas o repetidos).` : ''}${pv.antes ? ` Reemplaza los ${pv.antes} que ya había.` : ''}</p><div class="row"><button class="bt" id="hcOk">Cargar</button> <button class="bt sec" id="hcNo">Cancelar</button></div></div>`;
+      $('#hcNo', m).onclick = () => { box.innerHTML = ''; fi.value = ''; };
+      $('#hcOk', m).onclick = async e => { e.target.disabled = true; try { await api('cargarClientesHelados', S.sess.token, filas, true); toast('Clientes cargados'); ir('clihel', true); } catch (er) { e.target.disabled = false; toast(er.message, true); } };
+    } catch (er) { toast(er.message, true); fi.value = ''; } };
 }

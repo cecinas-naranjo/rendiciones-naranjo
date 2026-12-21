@@ -1,0 +1,29 @@
+# Prueba de los clientes de helados (v424) con el CSV real.
+import json, urllib.request, csv, sys
+B='http://127.0.0.1:8099/'
+def post(url,obj):
+    r=urllib.request.Request(B+url,data=json.dumps(obj).encode(),headers={'Content-Type':'text/plain'})
+    try: return json.loads(urllib.request.urlopen(r).read())
+    except urllib.error.HTTPError as e: return {'http':e.code,'body':e.read().decode()[:300]}
+def api(fn,*a): return post('api.php',{'fn':fn,'args':list(a)})
+ok=True
+def chk(n,c,x=''):
+    global ok; print('OK   ' if c else 'FALLA',n,'' if c else x); ok&=bool(c)
+arch=sys.argv[1] if len(sys.argv)>1 else '/mnt/user-data/uploads/401fd735-asignacion_por_cliente_1.csv'
+rows=list(csv.reader(open(arch,encoding='utf-8-sig'),delimiter=';'))
+h=rows[0]; dd=['Lunes','Martes','Miercoles','Jueves','Viernes','Sabado','Domingo']; cod=['LU','MA','MI','JU','VI','SA','DO']
+def g(r,n): return r[h.index(n)].strip() if n in h else ''
+filas=[{'cod':g(r,'Cod cliente'),'rut':g(r,'RUT'),'nombre':g(r,'Nombre'),'sucursal':g(r,'Sucursal'),'direccion':g(r,'Direccion'),'comuna':g(r,'Comuna'),'ruta':g(r,'Ruta'),'vendedor':g(r,'Vendedor'),'fono':g(r,'Fono'),'contacto':g(r,'Contacto'),'dias':[cod[i] for i in range(7) if g(r,'Visita '+dd[i])!='']} for r in rows[1:] if len(r)>3 and g(r,'Nombre')]
+tok=api('login','ADMIN','Clave2026')['data']['token']; tiv=api('login','IVAN','1234')['data']['token']
+chk('vendedor no carga',not api('cargarClientesHelados',tiv,filas,False)['ok'])
+r=api('cargarClientesHelados',tok,filas,False); chk('vista previa',r['ok'] and not r['data']['aplicado'],r); print(r['data'])
+chk('omite pruebas y repetidos',r['data']['omitidos']>=2 and r['data']['locales']==len(filas)-r['data']['omitidos'],r)
+chk('no guardó en vista previa',api('getClientesHelados',tok)['data']['clientes']==[])
+r=api('cargarClientesHelados',tok,filas,True); chk('aplicar',r['ok'] and r['data']['aplicado'],r)
+d=api('getClientesHelados',tok)['data']; cs=d['clientes']; chk('lista cargada',len(cs)==r['data']['locales'],len(cs))
+chk('cigarra con 2 locales mismo RUT',len([c for c in cs if c['rut']=='77161028'+'5'])==2)
+chk('RUT formateado',[c for c in cs if c['nombre']=='ALEMANIA'][0]['rutFmt']=='77.347.639-K')
+chk('días de visita',[c for c in cs if c['nombre']=='BLACK MARCKET'][0]['dias']==['MA'])
+chk('sin Ernesto prueba',not [c for c in cs if 'PRUEBA' in c['nombre'].upper()])
+chk('cargadoPor',d['cargadoPor']!='')
+print('ok' if ok else 'HAY FALLAS')

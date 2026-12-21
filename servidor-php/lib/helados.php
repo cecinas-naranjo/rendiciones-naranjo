@@ -111,3 +111,43 @@ function datosNubox($token, $desde = '', $hasta = '') {
     usort($filas, fn($a, $b) => strcmp($a['fecha'], $b['fecha']) ?: ($a['tipo'] <=> $b['tipo']) ?: ((int)$a['folio'] <=> (int)$b['folio']));
     return ['desde' => $desde, 'hasta' => $hasta, 'filas' => $filas, 'sinRut' => $sinRut, 'sinTipo' => $sinTipo, 'primera' => $primera, 'ultima' => $ultima];
 }
+
+/* ===== v424: clientes de helados (base cargada desde el CSV de la ruta; se une por RUT con CLIENTES) ===== */
+function hel_clientes_leer(): array {
+    $v = (string)config_leer('HELADOS_CLIENTES'); if ($v === '') return [];
+    $z = base64_decode($v, true); $j = $z === false ? false : @gzuncompress($z);
+    return ($j === false ? [] : (json_decode($j, true) ?: []));
+}
+function hel_clientes_limpiar(array $filas): array {
+    $out = []; $omit = 0; $vistos = [];
+    foreach ($filas as $f) {
+        $f = (array)$f; $nombre = trim((string)($f['nombre'] ?? '')); $rut = rut_norm($f['rut'] ?? ''); $vend = trim((string)($f['vendedor'] ?? ''));
+        if ($nombre === '' || stripos($vend, 'prueba') !== false || stripos($nombre, 'prueba') !== false) { $omit++; continue; }
+        $suc = trim((string)($f['sucursal'] ?? '')); $dir = trim((string)($f['direccion'] ?? ''));
+        $k = $rut . '|' . norm_txt($suc !== '' ? $suc : $dir) . '|' . norm_txt($nombre); if (isset($vistos[$k])) { $omit++; continue; } $vistos[$k] = 1;
+        $dias = []; foreach ((array)($f['dias'] ?? []) as $d) if (in_array($d, ['LU', 'MA', 'MI', 'JU', 'VI', 'SA', 'DO'], true)) $dias[] = $d;
+        $out[] = ['cod' => trim((string)($f['cod'] ?? '')), 'rut' => $rut, 'nombre' => mb_substr($nombre, 0, 120), 'suc' => mb_substr($suc, 0, 80), 'dir' => mb_substr($dir, 0, 120), 'comuna' => trim((string)($f['comuna'] ?? '')),
+            'ruta' => trim((string)($f['ruta'] ?? '')), 'vend' => $vend, 'dias' => $dias, 'fono' => trim((string)($f['fono'] ?? '')), 'contacto' => mb_substr(trim((string)($f['contacto'] ?? '')), 0, 60)];
+    }
+    return [$out, $omit];
+}
+function cargarClientesHelados($token, $filas = [], $aplicar = false) {
+    $u = auth($token, ['RENDICION', 'SUPERVISOR']); $filas = (array)$filas;
+    if (!$filas) falla('El archivo no trae clientes.'); if (count($filas) > 3000) falla('El archivo trae demasiados clientes.');
+    [$lista, $omit] = hel_clientes_limpiar($filas);
+    if (!$lista) falla('No se encontró ningún cliente válido. Revisa que sea el archivo «asignación por cliente».');
+    $dte = []; foreach (leer('CLIENTES') as $c) { $k = rut_norm($c['rut']); if ($k !== '' && trim($c['razon_social']) !== '') $dte[$k] = 1; }
+    $ruts = []; $enDte = 0; $sinRut = 0; foreach ($lista as $c) { if ($c['rut'] === '') { $sinRut++; continue; } $ruts[$c['rut']] = 1; }
+    foreach ($ruts as $k => $_) if (isset($dte[(string)$k])) $enDte++;
+    $antes = hel_clientes_leer(); $res = ['locales' => count($lista), 'ruts' => count($ruts), 'enDte' => $enDte, 'sinDte' => count($ruts) - $enDte, 'sinRut' => $sinRut, 'omitidos' => $omit, 'antes' => count($antes), 'aplicado' => false];
+    if ($aplicar) { config_guardar('HELADOS_CLIENTES', base64_encode(gzcompress(json_encode($lista, JSON_UNESCAPED_UNICODE), 6))); config_guardar('HELADOS_CLIENTES_INFO', json_encode(['fecha' => ahora(), 'por' => $u['nombre'] ?: $u['usuario']], JSON_UNESCAPED_UNICODE)); $res['aplicado'] = true; }
+    return $res;
+}
+function getClientesHelados($token) {
+    auth($token, ['RENDICION', 'SUPERVISOR', 'GERENCIA']);
+    $lista = hel_clientes_leer(); $info = json_decode((string)config_leer('HELADOS_CLIENTES_INFO'), true) ?: [];
+    $razon = []; foreach (leer('CLIENTES') as $c) { $k = rut_norm($c['rut']); if ($k !== '' && trim($c['razon_social']) !== '') $razon[$k] = trim($c['razon_social']); }
+    $deuda = []; if ($lista) { $s = saldos_clientes(); foreach (['clientes', 'supermercados', 'distribuidores'] as $g) foreach (($s[$g] ?? []) as $c) { $k = rut_norm($c['rut'] ?? ''); if ($k !== '') $deuda[$k] = ($deuda[$k] ?? 0) + max(0, num($c['deuda'] ?? 0)); } }
+    $out = []; foreach ($lista as $c) { $k = (string)$c['rut']; $c['rutFmt'] = $k !== '' ? rut_fmt($k) : ''; $c['razon'] = $razon[$k] ?? ''; $c['deuda'] = r0($deuda[$k] ?? 0); $out[] = $c; }
+    return ['clientes' => $out, 'cargado' => $info['fecha'] ?? '', 'cargadoPor' => $info['por'] ?? ''];
+}
