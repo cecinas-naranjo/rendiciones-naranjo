@@ -34,6 +34,18 @@ function nomina_foto_antes(string $desde): void {
     $k = 'NH:' . $desde; if (config_leer($k) !== null) return;   // ya hay foto de lo que regía antes de esa fecha
     config_guardar($k, json_encode(nomina_estado_actual()));
 }
+/* v421: un cambio puede valer desde un día pasado. La foto NH:<desde> guarda lo anterior (días < desde); los productos tocados se ponen también en las fotos posteriores
+   (NH:d con d > desde), que son las que usarían los días entre «desde» y hoy. */
+function nomina_parchar_fotos(string $desde, array $codigos): void {
+    if (!$codigos) return; $nuevo = [];
+    foreach (leer('PRODUCTOS') as $p) { $ck = (string)code_key($p['codigo']); if (isset($codigos[$ck]) && $p['seccion'] !== '') $nuevo[$ck] = [$ck, $p['seccion'], (string)$p['orden_inv'], inv_oculto($p) ? 1 : 0]; }
+    foreach (pdo()->query("SELECT clave FROM _config WHERE clave LIKE 'NH:%'")->fetchAll(PDO::FETCH_COLUMN) as $c) {
+        $d = substr($c, 3); if ($d <= $desde) continue;
+        $it = []; foreach ((array)json_decode((string)config_leer($c), true) as $x) $it[(string)$x[0]] = $x;
+        foreach ($nuevo as $ck => $x) $it[$ck] = $x;
+        config_guardar($c, json_encode(array_values($it)));
+    }
+}
 function nomina_foto_de(string $fecha): ?array {
     global $MEMO;
     if (!isset($MEMO['__nh'])) {
@@ -213,6 +225,9 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false, $opc 
     $u = auth($token, ['RENDICION', 'SUPERVISOR']); $items = (array)$items;
     if (!$items) falla('La planilla no trae productos.');
     $hacer = function () use ($items, $aplicar, $u, $opc) {
+        $desde = norm_fecha((string)($opc['desde'] ?? '')) ?: hoy();
+        if ($desde > hoy()) falla('La fecha de inicio no puede ser futura.');
+        if ($desde < date('Y-m-d', strtotime(hoy() . ' -45 days'))) falla('La fecha de inicio no puede ser de hace más de 45 días.');
         $dte = !empty($opc['dte']); $asignar = (array)($opc['asignar'] ?? []); $ignorar = json_decode((string)config_leer('NOMINA_IGNORAR'), true) ?: []; $ignNuevos = []; $sinSec = [];
         $prods = leer('PRODUCTOS'); $secUni = []; foreach (negocio()['SECCIONES_INV'] as $s) $secUni[$s[0]] = $s[2] ?: 'UN';
         $porCod = []; $porNom = [];
@@ -269,13 +284,13 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false, $opc 
         if (count($quitar) > 0 && count($quitar) * 2 > count($visibles)) $adv[] = 'Se van a quitar ' . count($quitar) . ' de ' . count($visibles) . ' productos. Revisa que la planilla sea la lista completa.';
         foreach ($quitar as $q) if (abs((float)$q['stock']) > 0.0001) $adv[] = '«' . $q['nombre'] . '» tiene stock ' . $q['stock'] . ' y se va a quitar de la lista.';
         $secNo = []; foreach (negocio()['SECCIONES_INV'] as $s) if (!isset($secIncl[$s[0]])) $secNo[] = $s[1];
-        $res = ['ok' => true, 'desde' => hoy(), 'total' => count($lista), 'iguales' => $igual, 'nuevos' => $nuevos, 'movidos' => $mover, 'mostrar' => $mostrar, 'quitar' => $quitar,
+        $res = ['ok' => true, 'desde' => $desde, 'total' => count($lista), 'iguales' => $igual, 'nuevos' => $nuevos, 'movidos' => $mover, 'mostrar' => $mostrar, 'quitar' => $quitar,
             'sinSeccion' => $sinSec, 'nombresDistintos' => $renombres, 'seccionesSinTocar' => $secNo, 'advertencias' => array_values(array_unique($adv)), 'aplicado' => false];
         if (!$aplicar) return $res;
         if ($sinSec) falla('Falta elegir la sección de ' . count($sinSec) . ' producto(s) nuevo(s).');
         if ($ignNuevos) { config_guardar('NOMINA_IGNORAR', json_encode(array_values(array_unique(array_merge($ignorar, $ignNuevos))))); }
         if (!$nuevos && !$mover && !$mostrar && !$quitar) { $res['sinCambios'] = true; return $res; }
-        nomina_foto_antes(hoy());
+        nomina_foto_antes($desde);
         $usados = []; foreach ($prods as $p) $usados[code_key($p['codigo'])] = 1;
         $crear = [];
         foreach ($plan as $x) {
@@ -291,7 +306,8 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false, $opc 
         foreach ($quitar as $q) foreach ($prods as $p) if (code_key($p['codigo']) === $q['codigo'] && $p['seccion'] === $q['seccion']) { cambiar('PRODUCTOS', $p['_row'], ['inv_oculto' => 'TRUE']); break; }
         if ($crear) agregar('PRODUCTOS', $crear);
         nomina_reset_memo();
-        config_guardar('NOMINA_ULTIMA', json_encode(['fecha' => hoy(), 'por' => $u['nombre'] ?: $u['usuario'], 'tipo' => 'planilla', 'nuevos' => count($nuevos), 'movidos' => count($mover), 'mostrar' => count($mostrar), 'quitados' => count($quitar)]));
+        if ($desde < hoy()) { $tc = []; foreach ($crear as $c) $tc[(string)code_key($c['codigo'])] = 1; foreach ($plan as $x) { if ($x['tipo'] !== 'nuevo' && isset($x['p'])) $tc[(string)code_key($x['p']['codigo'])] = 1; } foreach ($quitar as $q) $tc[(string)$q['codigo']] = 1; nomina_parchar_fotos($desde, $tc); nomina_reset_memo(); }
+        config_guardar('NOMINA_ULTIMA', json_encode(['fecha' => $desde, 'por' => $u['nombre'] ?: $u['usuario'], 'tipo' => 'planilla', 'nuevos' => count($nuevos), 'movidos' => count($mover), 'mostrar' => count($mostrar), 'quitados' => count($quitar)]));
         $res['aplicado'] = true; return $res;
     };
     return $aplicar ? con_candado($hacer) : $hacer();

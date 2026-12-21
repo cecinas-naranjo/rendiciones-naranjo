@@ -5188,13 +5188,14 @@ function actualizarProductosUI(alTerminar) {
     <div style="font-weight:700;font-size:19px;margin-bottom:4px">Actualizar productos desde una planilla</div>
     <div class="muted" style="margin-bottom:8px">La planilla debe traer <b>Sección</b>, <b>Código</b> y <b>Producto</b> (y, si quieres, <b>Unidad</b>: KG o UN). También sirve el listado de productos de Mi DTE tal como baja (Código, Descripción…; la familia se ignora): lo que ya está conserva su sección y solo se te pregunta por los nuevos. Los productos nuevos se crean, los que cambian de sección se mueven y los que ya no vienen se quitan de la lista. Vale <b>desde hoy</b>: los días anteriores no cambian. No cambia nombres.</div>
     <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn ghost sm" id="apB" type="button">Bajar la lista actual</button></div>
+    <label class="f" for="apD">Vale desde el día</label><input class="in" type="date" id="apD" max="${hoyCL()}" min="${sumarDias(hoyCL(), -45)}" value="${hoyCL()}" style="width:auto"><div class="muted" style="margin:2px 0 8px">Los días anteriores a esta fecha quedan como estaban. Para sumar un producto que se necesita en un día pasado, elige ese día.</div>
     <label class="f" for="apA">Planilla (Excel)</label><input class="in" type="file" id="apA" accept=".xlsx,.xls,.csv">
     <div id="apH" style="margin-top:8px"></div><div id="apR" style="margin-top:8px"></div>
-    <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" id="apX" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="apOk" type="button" disabled>Aplicar desde hoy</button></div></div></div>`;
+    <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" id="apX" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="apOk" type="button" disabled>Aplicar</button></div></div></div>`;
   document.body.appendChild(ov);
   const cerrar = () => cerrarHoja(ov); $('#apX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
   let wb = null, items = [], elegidas = {};
-  const dteModo = () => items.length && items.every(x => x.dte), opciones = () => ({ dte: dteModo(), asignar: elegidas });
+  const dteModo = () => items.length && items.every(x => x.dte), opciones = () => ({ dte: dteModo(), asignar: elegidas, desde: $('#apD', ov).value || hoyCL() });
   const li = (t, a, cls) => a.length ? `<details class="mas" style="margin-top:6px"${cls === 'q' ? ' open' : ''}><summary><b>${a.length}</b> ${t}</summary>${a.map(x => `<div>${x}</div>`).join('')}</details>` : '';
   const previa = async () => {
     const hoja = $('#apS', ov) ? $('#apS', ov).value : wb.SheetNames[0];
@@ -5235,7 +5236,7 @@ function actualizarProductosUI(alTerminar) {
   $('#apOk', ov).onclick = async () => {
     const b = $('#apOk', ov), fin = botonOcupado(b, 'Aplicando…');
     try { const r = await api('actualizarNominaInventario', S.sess.token, items, true, opciones()); olvidarCache(true); purgarListas(); cerrar();
-      toast(r.sinCambios ? 'No había cambios.' : `Lista actualizada desde hoy: ${r.nuevos.length} nuevos · ${r.movidos.length + r.mostrar.length} movidos · ${r.quitar.length} quitados ✓`); if (alTerminar) alTerminar(); }
+      toast(r.sinCambios ? 'No había cambios.' : `Lista actualizada desde ${r.desde === hoyCL() ? 'hoy' : fcorta(r.desde)}: ${r.nuevos.length} nuevos · ${r.movidos.length + r.mostrar.length} movidos · ${r.quitar.length} quitados ✓`); if (alTerminar) alTerminar(); }
     catch (e) { fin(); toast(e.message || 'No se pudo aplicar.', true); }
   };
 }

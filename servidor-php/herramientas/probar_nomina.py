@@ -98,4 +98,15 @@ r=api('actualizarNominaInventario',tok,cer,False,{'dte':True,'asignar':asg0}); d
 chk('v419: «No va» de los de ceros no ignora el producto real',r['ok'] and d['ok'] and not d['sinSeccion'] and not d['nuevos'],r)
 asg1={'00'+str(c1):'Congelados y cárnicos','0'+str(c2):'NO'}
 r=api('actualizarNominaInventario',tok,cer,False,{'dte':True,'asignar':asg1}); chk('v419: no deja agregar uno con ceros al inventario',r['ok'] and not r['data'].get('ok'),r)
+# v421: el cambio puede valer desde un día pasado (ej. el viernes): el producto aparece desde ese día y no antes
+D0=(hoy-datetime.timedelta(days=1)).isoformat(); D1=(hoy-datetime.timedelta(days=5)).isoformat()
+base=[x for x in api('getInventario',tok)['data']['filas'] if x['seccion'] in ('TERMINADOS','CONGELADOS','CAMARA')]
+it3=[{'seccion':{'TERMINADOS':'Productos terminados','CONGELADOS':'Congelados y cárnicos','CAMARA':'Cámara de carnes'}[x['seccion']],'codigo':x['codigo'],'nombre':x['nombre']} for x in base]
+it3.append({'seccion':'Cámara de carnes','codigo':'PC301','nombre':'TRUTRO ENTERO INTERFOLIADO 15 KILOS','unidad':'KG'})
+r=api('actualizarNominaInventario',tok,it3,False,{'desde':(hoy+datetime.timedelta(days=2)).isoformat()}); chk('v421: fecha futura se rechaza',not r['ok'],r)
+r=api('actualizarNominaInventario',tok,it3,False,{'desde':(hoy-datetime.timedelta(days=90)).isoformat()}); chk('v421: más de 45 días se rechaza',not r['ok'],r)
+r=api('actualizarNominaInventario',tok,it3,True,{'desde':D0}); chk('v421: aplica desde ayer',r['ok'] and r['data'].get('aplicado') and r['data']['desde']==D0,r)
+chk('v421: aparece hoy',any(x['codigo']=='PC301' for x in filas(tok)))
+chk('v421: aparece ayer (desde)',any(x['codigo']=='PC301' for x in filas(tok,D0)))
+chk('v421: NO aparece antes de la fecha',not any(x['codigo']=='PC301' for x in filas(tok,D1)) and not any(x['codigo']=='PC301' for x in filas(tok,(hoy-datetime.timedelta(days=2)).isoformat())))
 print('TODO OK' if ok else 'HAY FALLAS')
