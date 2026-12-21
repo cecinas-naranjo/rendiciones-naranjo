@@ -5186,7 +5186,7 @@ function actualizarProductosUI(alTerminar) {
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="sheet ancha" role="dialog" aria-modal="true" aria-label="Actualizar productos"><div class="grip"></div><div class="body">
     <div style="font-weight:700;font-size:19px;margin-bottom:4px">Actualizar productos desde una planilla</div>
-    <div class="muted" style="margin-bottom:8px">La planilla debe traer <b>Sección</b>, <b>Código</b> y <b>Producto</b> (y, si quieres, <b>Unidad</b>: KG o UN). También sirve el listado de productos de Mi DTE tal como baja (Código, Descripción…; la familia se ignora): lo que ya está conserva su sección y solo se te pregunta por los nuevos. Los productos nuevos se crean, los que cambian de sección se mueven y los que ya no vienen se quitan de la lista. Vale <b>desde hoy</b>: los días anteriores no cambian. No cambia nombres.</div>
+    <div class="muted" style="margin-bottom:8px">La planilla debe traer <b>Sección</b>, <b>Código</b> y <b>Producto</b> (y, si quieres, <b>Unidad</b>: KG o UN). También sirve el listado de productos de Mi DTE tal como baja (Código, Descripción…; la familia se ignora): lo que ya está conserva su sección y solo se te pregunta por los nuevos. Los productos nuevos se crean, los que cambian de sección se mueven y los que ya no vienen se quitan de la lista. Vale desde el día que elijas (por defecto hoy): los días anteriores no cambian. No cambia nombres.</div>
     <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn ghost sm" id="apB" type="button">Bajar la lista actual</button></div>
     <label class="f" for="apD">Vale desde el día</label><input class="in" type="date" id="apD" max="${hoyCL()}" min="${sumarDias(hoyCL(), -45)}" value="${hoyCL()}" style="width:auto"><div class="muted" style="margin:2px 0 8px">Los días anteriores a esta fecha quedan como estaban. Para sumar un producto que se necesita en un día pasado, elige ese día.</div>
     <label class="f" for="apA">Planilla (Excel)</label><input class="in" type="file" id="apA" accept=".xlsx,.xls,.csv">
@@ -5204,7 +5204,7 @@ function actualizarProductosUI(alTerminar) {
     try {
       const r = await api('actualizarNominaInventario', S.sess.token, items, false, opciones());
       if (!r.ok) { $('#apR', ov).innerHTML = `<div class="empty" style="text-align:left"><b>Corrige la planilla:</b>${r.errores.slice(0, 12).map(x => `<div>${esc(x)}</div>`).join('')}</div>`; return; }
-      const cambios = r.nuevos.length + r.movidos.length + r.mostrar.length + r.quitar.length, sinS = r.sinSeccion || [];
+      const cambios = r.nuevos.length + r.movidos.length + r.mostrar.length + r.quitar.length + (r.retro || []).length, sinS = r.sinSeccion || [];
       const selS = c => `<select class="in" data-sc="${esc(c)}" style="width:auto;max-width:230px"><option value="">Elige sección…</option><option value="TERMINADOS">Productos terminados</option><option value="CONGELADOS">Congelados y cárnicos</option><option value="LAMINADOS">Laminados, quesos y verduras</option><option value="CAMARA">Cámara de carnes</option><option value="NO">No va en el inventario</option></select>`;
       $('#apR', ov).innerHTML = `<div><b>${r.total}</b> productos en la planilla · <b>${r.iguales}</b> sin cambios${cambios ? '' : ' · <b style="color:#15803d">todo calza, no hay nada que actualizar</b>'}</div>
         ${r.seccionesSinTocar.length ? `<div class="muted" style="margin-top:4px">La planilla no trae: ${esc(r.seccionesSinTocar.join(', '))}. Esas secciones no se tocan.</div>` : ''}
@@ -5212,6 +5212,7 @@ function actualizarProductosUI(alTerminar) {
         ${sinS.length ? `<div style="margin-top:8px;padding:8px;border:1px solid #f0b429;border-radius:8px;background:#fffbeb"><b>${sinS.length} producto${sinS.length === 1 ? '' : 's'} que la app no conoce.</b> Elige dónde va cada uno (o «No va en el inventario»; no se vuelve a preguntar). <button class="btn ghost sm" id="apNo" type="button">Marcar todos como «No va»</button>${sinS.map(x => `<div class="row" style="gap:8px;padding:5px 0;align-items:center"><span class="grow">${esc(x.nombre)} <span class="muted">· ${esc(x.codigo)}</span></span>${selS(x.codigo || x.nombre)}</div>`).join('')}</div>` : ''}
         ${li('nuevos (se crean)', r.nuevos.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}${x.codigo ? ' · ' + esc(x.codigo) : ''}</span>`))}
         ${li('se mueven de sección', r.movidos.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.de)} → ${esc(x.a)}</span>`))}
+        ${li('se agregan a días anteriores (ya existían desde hoy)', (r.retro || []).map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)} · desde el ${esc(fcorta(r.desde))}</span>`))}
         ${li('vuelven a mostrarse', r.mostrar.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}</span>`))}
         ${li('se quitan de la lista (no se borran)', r.quitar.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}${Math.abs(Number(x.stock) || 0) > 0.0001 ? ' · <b style="color:#b45309">stock ' + x.stock + '</b>' : ''}</span>`), 'q')}
         ${li('con nombre distinto al de la app (se mantiene el nombre actual)', r.nombresDistintos.map(x => `${esc(x.actual)} <span class="muted">→ planilla: ${esc(x.planilla)}</span>`))}`;
@@ -5233,10 +5234,11 @@ function actualizarProductosUI(alTerminar) {
       const wb2 = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb2, XLSX.utils.aoa_to_sheet(filas), 'Productos'); XLSX.writeFile(wb2, 'Productos inventario ' + hoyCL() + '.xlsx'); toast('Lista descargada'); }
     catch (e) { toast(e.message || 'No se pudo bajar la lista.', true); }
   };
+  $('#apD', ov).onchange = () => { if (items.length) previa(); };
   $('#apOk', ov).onclick = async () => {
     const b = $('#apOk', ov), fin = botonOcupado(b, 'Aplicando…');
     try { const r = await api('actualizarNominaInventario', S.sess.token, items, true, opciones()); olvidarCache(true); purgarListas(); cerrar();
-      toast(r.sinCambios ? 'No había cambios.' : `Lista actualizada desde ${r.desde === hoyCL() ? 'hoy' : fcorta(r.desde)}: ${r.nuevos.length} nuevos · ${r.movidos.length + r.mostrar.length} movidos · ${r.quitar.length} quitados ✓`); if (alTerminar) alTerminar(); }
+      toast(r.sinCambios ? 'No había cambios.' : `Lista actualizada desde ${r.desde === hoyCL() ? 'hoy' : fcorta(r.desde)}: ${r.nuevos.length} nuevos · ${r.movidos.length + r.mostrar.length} movidos · ${r.quitar.length} quitados${(r.retro || []).length ? ' · ' + r.retro.length + ' agregados a días anteriores' : ''} ✓`); if (alTerminar) alTerminar(); }
     catch (e) { fin(); toast(e.message || 'No se pudo aplicar.', true); }
   };
 }

@@ -109,4 +109,13 @@ r=api('actualizarNominaInventario',tok,it3,True,{'desde':D0}); chk('v421: aplica
 chk('v421: aparece hoy',any(x['codigo']=='PC301' for x in filas(tok)))
 chk('v421: aparece ayer (desde)',any(x['codigo']=='PC301' for x in filas(tok,D0)))
 chk('v421: NO aparece antes de la fecha',not any(x['codigo']=='PC301' for x in filas(tok,D1)) and not any(x['codigo']=='PC301' for x in filas(tok,(hoy-datetime.timedelta(days=2)).isoformat())))
+# v422: el producto ya existe desde hoy (creado sin fecha) y se pide «desde» un día pasado: se agrega a esos días
+D2=(hoy-datetime.timedelta(days=3)).isoformat(); D3=(hoy-datetime.timedelta(days=2)).isoformat()
+r=api('actualizarNominaInventario',tok,it3,False,{'desde':D0}); chk('v422: ya calza con ese día → sin cambios',r['ok'] and not r['data']['retro'],r)
+r=api('actualizarNominaInventario',tok,it3,False,{'desde':D3}); d=r['data']
+chk('v422: pide desde anteayer → lo marca como agregado a días anteriores',r['ok'] and 'PC301' in [x['codigo'] for x in d['retro']] and not d['nuevos'],r)
+r=api('actualizarNominaInventario',tok,it3,True,{'desde':D3}); chk('v422: aplica',r['ok'] and r['data'].get('aplicado'),r)
+chk('v422: aparece anteayer',any(x['codigo']=='PC301' for x in filas(tok,D3)))
+chk('v422: sigue sin aparecer antes',not any(x['codigo']=='PC301' for x in filas(tok,D2)) and not any(x['codigo']=='PC301' for x in filas(tok,D1)))
+r=api('actualizarNominaInventario',tok,it3,False,{'desde':D3}); chk('v422: repetir no pide nada',r['ok'] and not r['data']['retro'],r)
 print('TODO OK' if ok else 'HAY FALLAS')

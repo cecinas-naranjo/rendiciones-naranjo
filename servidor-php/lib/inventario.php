@@ -32,7 +32,9 @@ function nomina_estado_actual(): array {
 }
 function nomina_foto_antes(string $desde): void {
     $k = 'NH:' . $desde; if (config_leer($k) !== null) return;   // ya hay foto de lo que regía antes de esa fecha
-    config_guardar($k, json_encode(nomina_estado_actual()));
+    // v422: si ya hay fotos posteriores, lo que regía antes de «desde» es la más cercana (no la lista de hoy)
+    $sig = null; foreach (pdo()->query("SELECT clave FROM _config WHERE clave LIKE 'NH:%'")->fetchAll(PDO::FETCH_COLUMN) as $c) { $d = substr($c, 3); if ($d > $desde && ($sig === null || $d < $sig)) $sig = $d; }
+    config_guardar($k, $sig !== null ? (string)config_leer('NH:' . $sig) : json_encode(nomina_estado_actual()));
 }
 /* v421: un cambio puede valer desde un día pasado. La foto NH:<desde> guarda lo anterior (días < desde); los productos tocados se ponen también en las fotos posteriores
    (NH:d con d > desde), que son las que usarían los días entre «desde» y hoy. */
@@ -258,6 +260,10 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false, $opc 
         if ($errores) return ['ok' => false, 'errores' => $errores];
         if (!$lista && !$sinSec) falla('La planilla no trae productos.');
         $visibles = []; foreach (productos_inv(false) as $p) $visibles[$p['codigo']] = $p;
+        // v422: fotos posteriores a «desde» (días entre «desde» y hoy) donde cada producto todavía no existe
+        $fotosPost = []; if ($desde < hoy()) foreach (pdo()->query("SELECT clave FROM _config WHERE clave LIKE 'NH:%'")->fetchAll(PDO::FETCH_COLUMN) as $c) { $d = substr($c, 3); if ($d <= $desde) continue;
+            $m = []; foreach ((array)json_decode((string)config_leer($c), true) as $x) $m[(string)$x[0]] = 1; $fotosPost[$d] = $m; }
+        $retro = [];
                 $nuevos = $mover = $mostrar = $renombres = []; $igual = 0; $fin = [];
         $ordMax = function (string $sec) use ($prods) { $m = 0; foreach ($prods as $p) if ($p['seccion'] === $sec && $p['orden_inv'] !== '') $m = max($m, num($p['orden_inv'])); return $m; }; $tocados = []; $seq = []; $plan = [];
         foreach ($lista as $it) {
@@ -270,6 +276,7 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false, $opc 
                 if (!$vis) $mostrar[] = ['codigo' => (string)$ck, 'nombre' => $nomAct, 'seccion' => $it['sec']];
                 elseif ($p['seccion'] !== $it['sec']) $mover[] = ['codigo' => (string)$ck, 'nombre' => $nomAct, 'de' => $p['seccion'], 'a' => $it['sec']];
                 else $igual++;
+                if ($vis && $fotosPost) { $falta = []; foreach ($fotosPost as $d => $m) if (!isset($m[(string)$ck])) $falta[] = $d; if ($falta) $retro[] = ['codigo' => (string)$ck, 'nombre' => $nomAct, 'seccion' => $it['sec'], 'desde' => min($falta)]; }
                 $plan[] = ['tipo' => $vis ? ($p['seccion'] !== $it['sec'] ? 'mover' : 'igual') : 'mostrar', 'p' => $p, 'sec' => $it['sec'], 'ord' => $ord];
             } else {
                 $nuevos[] = ['codigo' => $it['codOrig'], 'nombre' => $it['nombre'], 'seccion' => $it['sec']];
@@ -284,12 +291,12 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false, $opc 
         if (count($quitar) > 0 && count($quitar) * 2 > count($visibles)) $adv[] = 'Se van a quitar ' . count($quitar) . ' de ' . count($visibles) . ' productos. Revisa que la planilla sea la lista completa.';
         foreach ($quitar as $q) if (abs((float)$q['stock']) > 0.0001) $adv[] = '«' . $q['nombre'] . '» tiene stock ' . $q['stock'] . ' y se va a quitar de la lista.';
         $secNo = []; foreach (negocio()['SECCIONES_INV'] as $s) if (!isset($secIncl[$s[0]])) $secNo[] = $s[1];
-        $res = ['ok' => true, 'desde' => $desde, 'total' => count($lista), 'iguales' => $igual, 'nuevos' => $nuevos, 'movidos' => $mover, 'mostrar' => $mostrar, 'quitar' => $quitar,
+        $res = ['ok' => true, 'desde' => $desde, 'total' => count($lista), 'iguales' => $igual, 'nuevos' => $nuevos, 'movidos' => $mover, 'mostrar' => $mostrar, 'quitar' => $quitar, 'retro' => $retro,
             'sinSeccion' => $sinSec, 'nombresDistintos' => $renombres, 'seccionesSinTocar' => $secNo, 'advertencias' => array_values(array_unique($adv)), 'aplicado' => false];
         if (!$aplicar) return $res;
         if ($sinSec) falla('Falta elegir la sección de ' . count($sinSec) . ' producto(s) nuevo(s).');
         if ($ignNuevos) { config_guardar('NOMINA_IGNORAR', json_encode(array_values(array_unique(array_merge($ignorar, $ignNuevos))))); }
-        if (!$nuevos && !$mover && !$mostrar && !$quitar) { $res['sinCambios'] = true; return $res; }
+        if (!$nuevos && !$mover && !$mostrar && !$quitar && !$retro) { $res['sinCambios'] = true; return $res; }
         nomina_foto_antes($desde);
         $usados = []; foreach ($prods as $p) $usados[code_key($p['codigo'])] = 1;
         $crear = [];
@@ -306,7 +313,7 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false, $opc 
         foreach ($quitar as $q) foreach ($prods as $p) if (code_key($p['codigo']) === $q['codigo'] && $p['seccion'] === $q['seccion']) { cambiar('PRODUCTOS', $p['_row'], ['inv_oculto' => 'TRUE']); break; }
         if ($crear) agregar('PRODUCTOS', $crear);
         nomina_reset_memo();
-        if ($desde < hoy()) { $tc = []; foreach ($crear as $c) $tc[(string)code_key($c['codigo'])] = 1; foreach ($plan as $x) { if ($x['tipo'] !== 'nuevo' && isset($x['p'])) $tc[(string)code_key($x['p']['codigo'])] = 1; } foreach ($quitar as $q) $tc[(string)$q['codigo']] = 1; nomina_parchar_fotos($desde, $tc); nomina_reset_memo(); }
+        if ($desde < hoy()) { $tc = []; foreach ($crear as $c) $tc[(string)code_key($c['codigo'])] = 1; foreach ($plan as $x) { if ($x['tipo'] !== 'nuevo' && isset($x['p'])) $tc[(string)code_key($x['p']['codigo'])] = 1; } foreach ($quitar as $q) $tc[(string)$q['codigo']] = 1; foreach ($retro as $r) $tc[(string)$r['codigo']] = 1; nomina_parchar_fotos($desde, $tc); nomina_reset_memo(); }
         config_guardar('NOMINA_ULTIMA', json_encode(['fecha' => $desde, 'por' => $u['nombre'] ?: $u['usuario'], 'tipo' => 'planilla', 'nuevos' => count($nuevos), 'movidos' => count($mover), 'mostrar' => count($mostrar), 'quitados' => count($quitar)]));
         $res['aplicado'] = true; return $res;
     };
