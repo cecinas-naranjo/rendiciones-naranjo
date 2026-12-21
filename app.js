@@ -2943,11 +2943,16 @@ async function abrirVendedor(usuario) {
           k.sinPrecio && k.sinPrecio.length ? 'Sin precio de Mi DTE ese día (no se valorizan): ' + k.sinPrecio.map(esc).join(', ') + '.' : ''].filter(Boolean).join(' ');
         return `<div class="dsec dcuad"><div class="dtit"><b>Cuadratura de la venta</b>${hayMerc ? `<span class="chip ${ok ? 'ok' : 'cu'}">${ok ? 'Cuadra' : 'Revisar'}</span>` : ''}</div>
           ${hayMerc ? fila('Venta facturada según Mi DTE', v.documentos + ' documentos', t.ventaDocs) + fila('Venta valorizada según mercadería', '(salida − retorno) al precio de Mi DTE', k.valorizada)
-            + (dd ? fila('+ Descuentos hechos en Mi DTE', v.descuentoDTE.lista.map(x => esc(x.cliente) + ' folio ' + esc(x.folio) + ' −' + clp(x.descuento)).join(' · '), dd) : '')
+            + (dd ? fila('+ Descuentos hechos en Mi DTE', v.descuentoDTE.lista.length + (v.descuentoDTE.lista.length === 1 ? ' folio' : ' folios') + ' (detalle abajo)', dd) : '')
             + fila('Diferencia', ok ? 'cuadra' : dif > 0 ? 'se facturó más que lo que salió' : 'salió más de lo que se facturó', dif) : '<div class="muted" style="padding:4px 0">Sin salida anotada en Despacho: no hay mercadería para comparar.</div>'}
           ${nota ? `<p class="muted" style="margin:6px 0">${nota}</p>` : ''}
           <div class="dsep"></div>
           ${fila('Venta facturada', '', t.ventaDocs)}${fila('− Notas de crédito', t.nc ? '' : 'no hay', t.nc || 0)}${t.devoluciones ? fila('− Devoluciones', 'merma / reproceso', t.devoluciones) : ''}${fila('= Venta neta', '', t.venta)}</div>`; })()}
+      ${v.descuentoDTE && v.descuentoDTE.lista.length ? plg('dscto', 'Descuentos hechos en Mi DTE', v.descuentoDTE.lista.length + (v.descuentoDTE.lista.length === 1 ? ' folio' : ' folios') + ' · −' + clp(v.descuentoDTE.total),
+        v.descuentoDTE.lista.map(x => `<div class="dsec"><div class="dtit"><b>${esc(x.cliente)}</b><span class="muted"> · ${esc(String(x.tipo || '').replace(' Electrónica', ''))} ${esc(x.folio)}</span></div>
+          ${x.productos.map(p => fila(esc(p.producto), p.cantidad + ' × ' + clp(p.precio) + ' = ' + clp(p.valor) + (p.descuento ? ' · −' + clp(p.descuento) + ' → ' + clp(p.final) : ''), p.descuento ? -p.descuento : 0)).join('')}
+          ${fila('Descuento del folio', clp(x.lineas) + ' → ' + clp(x.total), -x.descuento)}
+          ${x.exacto ? '' : '<p class="muted" style="margin:4px 0">Mi DTE solo informa el total del documento: el descuento por producto se reparte en proporción a su valor.</p>'}</div>`).join('')) : ''}
       ${v.porDia && v.porDia.length ? plg('dia', 'Por día', 'se rinde ' + fechaCortaTxt(r.fecha), `
         ${v.porDia.map(x => fila(fechaCortaTxt(x.fecha) + ' · ' + x.documentos + ' docs', 'efectivo ' + clp(x.efVentas + x.efCob) + (x.credito ? ' · crédito ' + clp(x.credito) : ''), x.venta)).join('')}
         ${fila('Total (los días juntos)', '', v.porDia.reduce((a, x) => a + x.venta, 0))}`) : ''}

@@ -59,6 +59,8 @@ if _r:
     db.execute("UPDATE DOCUMENTOS SET total=? WHERE folio_key=?",(str(int(_lin)-10000),_r[0])); _orig=_r[1]; db.commit()
     _d=api('getInspeccion',tok,F,'IVAN')['data']['vendedores'][0].get('descuentoDTE',{})
     chk('detecta el descuento hecho en Mi DTE ($10.000)',_d.get('total')==10000,_d)
+    _l=(_d.get('lista') or [{}])[0]; _pr=_l.get('productos',[])
+    chk('el descuento viene repartido por producto y suma lo mismo',bool(_pr) and sum(x['descuento'] for x in _pr)==10000 and sum(x['final'] for x in _pr)==_l.get('total'),_l)
     db.execute("UPDATE DOCUMENTOS SET total=? WHERE folio_key=?",(str(_orig),_r[0])); db.commit()
 else: chk('hay documento con líneas para probar descuento',False)
 chk('inspección trae la venta valorizada',api('getInspeccion',tok,F,'IVAN')['data']['vendedores'][0]['kilos']['valorizada']==24000)

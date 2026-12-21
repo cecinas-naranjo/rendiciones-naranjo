@@ -83,12 +83,21 @@ function kilos_de(string $v, array $desp, array $detV, array $unidad, array $pre
 
 /** Descuentos hechos en Mi DTE: el total del documento (Ventas Diarias) es menor que la suma de sus líneas (Informe de ventas, cantidad × precio de lista). */
 function descuentos_dte(array $ds, array $detV): array {
-    $lin = []; foreach ($detV as $x) $lin[$x['folio_key']] = ($lin[$x['folio_key']] ?? 0) + num($x['total']);
+    $lin = []; $items = [];
+    foreach ($detV as $x) { $lin[$x['folio_key']] = ($lin[$x['folio_key']] ?? 0) + num($x['total']); $items[$x['folio_key']][] = $x; }
     $tot = 0; $lista = [];
     foreach ($ds as $d) {
         if (es_guia($d['tipo']) || preg_match('/cr[eé]dito/iu', (string)$d['tipo']) || !isset($lin[$d['folio_key']])) continue;
         $dif = r0($lin[$d['folio_key']] - num($d['total']));
-        if ($dif > 5) { $tot += $dif; $lista[] = ['folio' => $d['folio'], 'cliente' => $d['cliente'], 'lineas' => r0($lin[$d['folio_key']]), 'total' => r0(num($d['total'])), 'descuento' => $dif]; }
+        if ($dif <= 5) continue;
+        /* v420: Mi DTE no dice a qué producto fue la rebaja (solo trae el total del documento): se reparte en proporción al valor de cada línea; con una sola línea es exacto */
+        $prods = []; $base = $lin[$d['folio_key']]; $resto = $dif; $n = count($items[$d['folio_key']]);
+        foreach ($items[$d['folio_key']] as $i => $x) {
+            $lt = r0(num($x['total'])); $dp = $i === $n - 1 ? $resto : ($base > 0 ? r0($dif * $lt / $base) : 0); $resto -= $dp;
+            $prods[] = ['producto' => $x['producto'], 'cantidad' => num($x['cantidad']), 'precio' => r0(num($x['precio'])), 'valor' => $lt, 'descuento' => $dp, 'final' => $lt - $dp];
+        }
+        $tot += $dif;
+        $lista[] = ['folio' => $d['folio'], 'tipo' => $d['tipo'], 'cliente' => $d['cliente'], 'lineas' => r0($lin[$d['folio_key']]), 'total' => r0(num($d['total'])), 'descuento' => $dif, 'exacto' => $n === 1, 'productos' => $prods];
     }
     return ['total' => $tot, 'lista' => $lista];
 }
