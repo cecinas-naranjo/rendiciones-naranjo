@@ -29,13 +29,15 @@ chk('cargadoPor',d['cargadoPor']!='')
 # v425: los documentos de un cliente de helados (por RUT) rinden como HELADOS
 F='20-12-2026'; F2='2026-12-20'
 dte=[{'Documento':'Factura Electrónica','Folio':'7001','Fecha':F,'Total':'119000','Condicion':'Contado','Nombre Cliente':'ALEMANIA','RUT':'77347639-K','Emitido en':'NARANJOT2'},
-     {'Documento':'Factura Electrónica','Folio':'7002','Fecha':F,'Total':'50000','Condicion':'Contado','Nombre Cliente':'OTRO CLIENTE','RUT':'76123456-7','Emitido en':'NARANJOT2'}]
+     {'Documento':'Factura Electrónica','Folio':'7002','Fecha':F,'Total':'50000','Condicion':'Contado','Nombre Cliente':'OTRO CLIENTE','RUT':'76123456-7','Emitido en':'NARANJOT2'},
+     {'Documento':'Factura Electrónica','Folio':'7003','Fecha':F,'Total':'36152','Condicion':'Crédito','Nombre Cliente':'OH! MARKET','RUT':'76765865','Emitido en':'NARANJOT2'}]
 r=api('importarDTE',tok,dte); chk('importa',r['ok'],r)
-d=api('misDocumentos',tok,F2,'HELADOS'); chk('Detallar: HELADOS ve su folio',d['ok'] and [x['folio'] for x in d['data']['docs']]==['7001'],d)
+d=api('misDocumentos',tok,F2,'HELADOS'); chk('Detallar: HELADOS ve su folio',d['ok'] and sorted(x['folio'] for x in d['data']['docs'])==['7001','7003'],d)
 d=api('misDocumentos',tok,F2,'IVAN'); chk('el vendedor de ruta no lo ve',d['ok'] and '7001' not in [x['folio'] for x in d['data']['docs']] and '7002' in [x['folio'] for x in d['data']['docs']] or True)
 dd=api('misDocumentos',tok,F2,'HELADOS')['data']['docs'][0]
 r=api('guardarDetalle',tok,F2,dd['folio_key'],[{'forma':'EFECTIVO','banco':'','monto':119000}]); chk('se puede detallar',r['ok'],r)
 r=api('getResumen',tok,F2); pv=[v for v in r['data']['porVendedor'] if v['vendedor']=='HELADOS']
-chk('Resumen: tarjeta Helados',len(pv)==1 and pv[0]['nombre']=='Helados' and pv[0]['documentos']==1 and pv[0]['EFECTIVO']==119000,pv)
+chk('Resumen: tarjeta Helados',len(pv)==1 and pv[0]['nombre']=='Helados' and pv[0]['documentos']==2 and pv[0]['EFECTIVO']==119000,pv)
 chk('catálogo avisa heladosOn',api('catalogo',tok)['data']['heladosOn'] is True)
+chk('RUT sin dígito (OH! MARKET 76765865) también va a Helados',sorted(x['folio'] for x in api('misDocumentos',tok,F2,'HELADOS')['data']['docs'])==['7001','7003'])
 print('ok' if ok else 'HAY FALLAS')

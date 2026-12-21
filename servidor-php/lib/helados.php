@@ -118,10 +118,10 @@ function hel_clientes_leer(): array {
     $z = base64_decode($v, true); $j = $z === false ? false : @gzuncompress($z);
     return ($j === false ? [] : (json_decode($j, true) ?: []));
 }
-/** Conjunto de RUT (con dígito, normalizados) de la base de clientes de helados. Se arma una vez por petición. */
+/** Conjunto de RUT de la base de helados: con dígito y también sin él (Mi DTE a veces trae el RUT sin dígito). Se arma una vez por petición. */
 function hel_ruts(): array {
     static $set = null;
-    if ($set === null) { $set = []; foreach (hel_clientes_leer() as $c) { $r = rut_norm($c['rut'] ?? ''); if ($r !== '') $set[$r] = 1; } }
+    if ($set === null) { $set = []; foreach (hel_clientes_leer() as $c) { $r = rut_norm($c['rut'] ?? ''); if ($r !== '') { $set[$r] = 1; if (strlen($r) > 2) $set[substr($r, 0, -1)] = 1; } } }
     return $set;
 }
 function hel_activo(): bool { return (string)config_leer('HELADOS_CLIENTES') !== ''; }
