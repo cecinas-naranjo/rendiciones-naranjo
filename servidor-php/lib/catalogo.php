@@ -91,6 +91,6 @@ function catalogo($token = null) {
     $vend = array_map(fn($v) => ['usuario' => $v['usuario'], 'nombre' => $v['nombre'], 'terminales' => $v['terminales'], 'rindeAntes' => dias_ra_texto($v['emite_antes']),
         'deposita' => es_si($v['deposita']) || isset($conDeposito[$v['usuario']])], vendedores_activos());
     $n = negocio();
-    return ['hoy' => hoy(), 'distribuidores' => CFGN('DISTRIBUIDORES'), 'productos' => $productos, 'todosProductos' => $todos, 'vendedores' => $vend,
+    return ['hoy' => hoy(), 'heladosOn' => hel_activo(), 'distribuidores' => CFGN('DISTRIBUIDORES'), 'productos' => $productos, 'todosProductos' => $todos, 'vendedores' => $vend,
         'formas' => $n['FORMAS_APP'], 'bancos' => $n['BANCOS'], 'bancosCheque' => $n['BANCOS_CHEQUE']];
 }

@@ -1131,8 +1131,8 @@ function ir(t, silencioso) {
 }
 const progreso = p => { const i = $('#prog'); if (i) i.style.width = Math.round(p * 100) + '%'; };
 const NO_RUTA = u => /^(SUPERMERCADOS?|SALA|DISTRIBUIDOR|CONSUMO)$/i.test(u) || String(u).indexOf('DIST:') === 0;
-const opcVend = (sel, todos, soloRuta) => (todos ? '<option value="">Todos los vendedores</option>' : '') +
-  S.cat.vendedores.filter(v => !soloRuta || !NO_RUTA(v.usuario)).concat(!soloRuta && String(sel || '').indexOf('DIST:') === 0 && !S.cat.vendedores.some(v => v.usuario === sel) ? [{ usuario: sel, nombre: 'Distribuidor ' + String(sel).slice(5).toLowerCase() }] : [])
+const opcVend = (sel, todos, soloRuta, conHel) => (todos ? '<option value="">Todos los vendedores</option>' : '') +
+  S.cat.vendedores.filter(v => !soloRuta || !NO_RUTA(v.usuario)).concat(conHel && S.cat.heladosOn ? [{ usuario: 'HELADOS', nombre: 'Helados' }] : []).concat(!soloRuta && String(sel || '').indexOf('DIST:') === 0 && !S.cat.vendedores.some(v => v.usuario === sel) ? [{ usuario: sel, nombre: 'Distribuidor ' + String(sel).slice(5).toLowerCase() }] : [])
     .map(v => `<option value="${esc(v.usuario)}" ${v.usuario === sel ? 'selected' : ''}>${esc(v.nombre)}</option>`).join('');
 
 /* ============ HOY (inicio del vendedor): qué hacer y cómo va el día ============ */
@@ -1494,7 +1494,7 @@ async function vFolios(m) {
   const r = await api('misDocumentos', S.sess.token, S.fecha, S.vend);
   docs = r.docs; estadoDia = r.estadoDia;
   render(m, `<h2>${esV ? 'Mis folios' : 'Detallar ventas'}</h2>${esV ? '' : '<p class="lead">' + fechaLarga(S.fecha) + ' · Puedes detallar los folios de cualquier vendedor; quedará registrado que lo hiciste tú.</p>'}
-    ${esV ? '' : `<div class="row" style="margin-bottom:6px"><select class="in" style="width:auto" id="fv">${opcVend(S.vend, true, true)}</select></div>`}
+    ${esV ? '' : `<div class="row" style="margin-bottom:6px"><select class="in" style="width:auto" id="fv">${opcVend(S.vend, true, true, true)}</select></div>`}
     <div class="meter" id="meter"><div class="bar"><i></i></div><b></b></div>
     <div id="adl"></div>
     <div id="acc"></div>
@@ -2973,7 +2973,7 @@ async function abrirVendedor(usuario) {
           <div class="muted">${f.estado === 'DETALLADO' ? f.pagos.map(p => esc(textoPago(p)) + (f.pagos.length > 1 ? ' ' + clp(p.monto) : '')).join(' + ')
             + (f.descAprob ? ' · descuento ' + clp(f.descAprob) : '') + (f.detalladoPor ? ' · por ' + esc(f.detalladoPor.split(' ')[0]) : '')
             : f.descPend ? 'Descuento esperando autorización' : 'Por detallar'}</div></div>`).join('') : '<div class="muted" style="padding:6px 0">No hay folios en este filtro.</div>'}`)}
-      ${v.kilos && v.kilos.detalle.length ? plg('kilos', 'Diferencia de kilos', (v.kilos.diferencia > 0 ? '+' : '') + kg(v.kilos.diferencia) + ' kg · ' + (v.kilos.diferenciaPesos > 0 ? 'faltante ' : 'sobrante ') + clp(Math.abs(v.kilos.diferenciaPesos)), `
+      ${v.kilos && v.kilos.detalle.length && v.vendedor !== 'HELADOS' ? plg('kilos', 'Diferencia de kilos', (v.kilos.diferencia > 0 ? '+' : '') + kg(v.kilos.diferencia) + ' kg · ' + (v.kilos.diferenciaPesos > 0 ? 'faltante ' : 'sobrante ') + clp(Math.abs(v.kilos.diferenciaPesos)), `
         ${v.sinRetorno ? `<p class="muted" style="margin:6px 0">Falta registrar el retorno de ${v.sinRetorno} producto(s): la diferencia es provisoria.</p>` : ''}
         ${v.kilos.detalle.map(d => fila(esc(d.producto), `sale ${kg(d.salida)} − vuelve ${kg(d.retorno)} − factura ${kg(d.facturado)} = ${d.diferencia > 0 ? '+' : ''}${kg(d.diferencia)} kg × ${clp(d.precio)}`, d.monto)).join('')}`) : ''}
       ${Object.keys(v.transf).map(b => sec('Transferencias ' + b, v.transf[b].length, v.transf[b].reduce((a, x) => a + x.monto, 0),
@@ -3902,7 +3902,7 @@ async function vDepositos(m) {
     return { efectivoVentas: ev, efectivoCobranza: ec, gastos: 0, disponible: ev + ec, depositado: dp, saldo: ev + ec - dp }; })();
   const sinMov = !q.efectivoVentas && !q.efectivoCobranza && !q.depositado && !r.depositos.length;
   render(m, `<h2>Depósito</h2>
-    ${esV ? '' : `<div class="row" style="margin-bottom:12px"><select class="in" style="width:auto" id="dv">${opcVend(S.vend, false, true)}</select></div>`}
+    ${esV ? '' : `<div class="row" style="margin-bottom:12px"><select class="in" style="width:auto" id="dv">${opcVend(S.vend, false, true, true)}</select></div>`}
     ${esV ? '<p class="muted" style="margin:-4px 2px 10px">Solo si depositaste efectivo antes de rendir. Si no, no necesitas hacer nada aquí.</p>' : ''}
     <div class="card dsaldo ${esV || q.saldo <= 0 ? 'dsok' : ''}"><small>${esV ? 'Depositado ' + (S.fecha === hoyCL() ? 'hoy' : 'este día') : q.saldo < 0 ? 'Depositaron de más' : q.saldo === 0 && q.depositado ? 'Todo depositado' : 'Sin depositar'}</small><b>${clp(esV ? q.depositado : Math.abs(q.saldo))}</b>
       <div class="dl2"><span>Efectivo del día ${clp(q.disponible)}</span>${esV ? '' : `<span>Depositado ${clp(q.depositado)}</span>`}</div></div>

@@ -118,6 +118,13 @@ function hel_clientes_leer(): array {
     $z = base64_decode($v, true); $j = $z === false ? false : @gzuncompress($z);
     return ($j === false ? [] : (json_decode($j, true) ?: []));
 }
+/** Conjunto de RUT (con dígito, normalizados) de la base de clientes de helados. Se arma una vez por petición. */
+function hel_ruts(): array {
+    static $set = null;
+    if ($set === null) { $set = []; foreach (hel_clientes_leer() as $c) { $r = rut_norm($c['rut'] ?? ''); if ($r !== '') $set[$r] = 1; } }
+    return $set;
+}
+function hel_activo(): bool { return (string)config_leer('HELADOS_CLIENTES') !== ''; }
 function hel_clientes_limpiar(array $filas): array {
     $out = []; $omit = 0; $vistos = [];
     foreach ($filas as $f) {

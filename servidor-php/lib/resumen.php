@@ -15,6 +15,7 @@ function r0($n): int { return (int)round((float)$n); }
 /* ---- nombres y quién rinde ---- */
 function nombre_rend(string $u): string {
     if ($u === 'SIN_CLASIFICAR') return 'Sin clasificar';
+    if ($u === HELADOS_USR) return 'Helados';
     if (strpos($u, 'DIST:') === 0) {
         $n = substr($u, 5);
         if ($n === 'OTROS') return 'Otros distribuidores';
@@ -27,6 +28,7 @@ function nombre_rend(string $u): string {
 function rendidores(array $docs): array {
     $base = []; $vistos = [];
     foreach (vendedores() as $v) { if (no_rend($v['usuario'])) continue; $base[] = ['usuario' => $v['usuario'], 'nombre' => $v['nombre']]; $vistos[$v['usuario']] = 1; }
+    if (hel_activo() && empty($vistos[HELADOS_USR])) { $vistos[HELADOS_USR] = 1; $base[] = ['usuario' => HELADOS_USR, 'nombre' => 'Helados', 'virtual' => true]; }
     foreach ($docs as $d) { $u = $d['vendedor']; if ($u && !no_rend($u) && empty($vistos[$u])) { $vistos[$u] = 1; $base[] = ['usuario' => $u, 'nombre' => nombre_rend($u), 'virtual' => true]; } }
     return $base;
 }

@@ -107,6 +107,7 @@ function canal_de_doc(array $d): string {
     if ($e) return $e[0] === 'S' ? 'SUPERMERCADOS' : ($e[0] === 'D' ? 'DISTRIBUIDORES' : '');
     return strtoupper(trim((string)($d['terminal'] ?? ''))) === 'SUPERMERCADO' ? 'SUPERMERCADOS' : '';
 }
+const HELADOS_USR = 'HELADOS';
 function no_rend(string $u): bool { return $u === 'SUPERMERCADOS' || $u === 'DISTRIBUIDOR' || strpos($u, 'DIST:') === 0; }
 function vendedor_rend(array $d): string {
     /* Cambio manual «solo ese día» (Importar → Terminales): manda sobre la clasificación por cliente. */
@@ -115,6 +116,8 @@ function vendedor_rend(array $d): string {
     $c = canal_de_doc($d);
     if ($c === 'DISTRIBUIDORES') { $e = tipo_cliente($d); return 'DIST:' . (($e[2] ?? '') ?: 'OTROS'); }
     if ($c === 'SUPERMERCADOS') return 'SUPERMERCADOS';
+    /* Cliente de la base de helados (por RUT, sin importar el terminal): rinde como «Helados». */
+    if (!es_guia($d['tipo'] ?? '') && !es_boleta_generica($d)) { $r = rut_norm($d['rut'] ?? ''); if ($r !== '' && isset(hel_ruts()[$r])) return HELADOS_USR; }
     if (es_oficina($d) && !tipo_cliente($d) && !es_boleta_generica($d) && !es_guia($d['tipo'] ?? '')) return 'SIN_CLASIFICAR';
     return $d['vendedor'];
 }
