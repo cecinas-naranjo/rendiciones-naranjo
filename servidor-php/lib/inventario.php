@@ -124,6 +124,10 @@ const NOMINA_EXTRA = [['LAMINADOS', 'QUESO UNTABLE CHEDDAR TONADITA 10X100GR', '
     ['CAMARA', 'TRUTRO ENTERO INTERFOLIADO 15 KILOS', 'PC301', 'TRUTRO CUARTO', 'KG']];
 function asegurar_nomina_extra(): void {
     static $hecho = false; if ($hecho) return; $hecho = true;
+    // v423: el trutro interfoliado (PC301) debe verse desde el viernes 18-12: se pone en las fotos de los días 18 en adelante (una sola vez)
+    $mr = 'RETRO_PC301_v1';
+    if (config_leer($mr) === null) { $ck = (string)code_key('PC301'); $hay = false; foreach (leer('PRODUCTOS') as $p) if ((string)code_key($p['codigo']) === $ck && $p['seccion'] !== '') $hay = true;
+        if ($hay) { nomina_parchar_fotos('2026-12-18', [$ck => 1]); nomina_reset_memo(); config_guardar($mr, date('c')); } }
     $marca = 'NOMINA_EXTRA_v2'; if (config_leer($marca) !== null) return;
     con_candado(function () use ($marca) {
         $prods = leer('PRODUCTOS'); $nuevos = [];
