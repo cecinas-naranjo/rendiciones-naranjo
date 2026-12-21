@@ -1700,3 +1700,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v426 — Helados: el RUT sin dígito de Mi DTE también calza (servidor PHP `lib/helados.php`; hay que desplegar en cPanel)
 - Caso (OH! MARKET, folios 68875–68879): seguían en «Sin clasificar» aunque el cliente estaba en la base. Mi DTE trae el RUT del documento SIN dígito verificador (`76765865`) y la base de helados lo trae con dígito (`76.765.865-6` → `767658656`), así que `hel_ruts()` no calzaba. Ahora el conjunto guarda cada RUT con dígito y también sin él. Prueba nueva en `probar_clihel.py` (factura con RUT sin dígito). Solo SQLite.
+
+## v427 — «Avance de vendedores» cuenta los folios igual que la ficha (servidor PHP `lib/resumen.php`; hay que desplegar en cPanel)
+- Caso (Javier Robles 21-12): la ficha decía «Venta neta (15 docs)» y Avance «16 de 16». `getAvance` contaba los documentos por el vendedor guardado en la tabla; la ficha/Resumen usan `vendedor_rend` (reclasifica en memoria a Helados, distribuidor, supermercado). Un folio de Javier a un cliente de la base de helados (por RUT, v425) cuenta en Helados en la ficha pero seguía en Javier en Avance. Ahora `getAvance` aplica `vendedor_rend` antes de contar. Sin prueba propia; no visto con datos reales.
