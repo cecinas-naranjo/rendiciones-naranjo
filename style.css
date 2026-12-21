@@ -1177,7 +1177,7 @@ details.manual>summary{cursor:pointer;color:var(--cu-2);font-weight:600;text-dec
 /* Editar planilla de inventario (v149) */
 .edr{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line-2)}
 .edr.of{opacity:.55}
-.edr select.in{width:auto;max-width:170px}
+.edr select.in{width:auto;max-width:230px}
 .edb{display:flex;flex-direction:column;gap:2px}
 .edb button{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:11px;line-height:1;padding:4px 7px;min-height:0}
 .edb button:disabled{opacity:.3}

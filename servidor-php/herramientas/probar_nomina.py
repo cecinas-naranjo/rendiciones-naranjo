@@ -1,0 +1,68 @@
+# v416: lista de productos por planilla y mover de categoría; los días anteriores NO cambian. Corre después del bloque 7.
+import json, urllib.request, datetime
+B='http://127.0.0.1:8099/'
+def post(url,obj):
+    r=urllib.request.Request(B+url,data=json.dumps(obj).encode(),headers={'Content-Type':'text/plain'})
+    try: return json.loads(urllib.request.urlopen(r).read())
+    except urllib.error.HTTPError as e: return {'http':e.code,'body':e.read().decode()[:300]}
+def api(fn,*a): return post('api.php',{'fn':fn,'args':list(a)})
+ok=True
+def chk(n,c,x=''):
+    global ok; print('OK   ' if c else 'FALLA',n,'' if c else x); ok&=bool(c)
+tok=api('login','ADMIN','Clave2026')['data']['token']; tb=api('login','BODEGA1','bodega')['data']['token']
+hoy=datetime.date.today(); P1=(hoy-datetime.timedelta(days=3)).isoformat(); P2=(hoy-datetime.timedelta(days=2)).isoformat()
+def filas(t,f=None): return api('getInventario',t,f)['data']['filas'] if f else api('getInventario',t)['data']['filas']
+def snap(f): return json.dumps([(x['codigo'],x['seccion'],x['nombre'],x['inicial'],x['final'],x['ingreso']) for x in filas(tok,f)],sort_keys=True)
+# movimientos en un día pasado
+base=[x for x in filas(tok,P1) if x['seccion']=='TERMINADOS']
+A,Bq=base[0],base[1]
+api('guardarInventario',tok,P1,[{'codigo':A['codigo'],'inicial':40,'ingreso':7},{'codigo':Bq['codigo'],'inicial':12}])
+antes=snap(P1); antes2=snap(P2)
+chk('hay movimientos del día pasado',json.loads(antes) and any(x[3]==40 for x in json.loads(antes)))
+vis=api('getInventario',tok)['data']['filas']
+# planilla: todo igual, salvo: A pasa a CONGELADOS, Bq se quita, y se agrega NUEVO PRUEBA (TERMINADOS) con código DTE
+items=[]
+for x in vis:
+    if x['seccion'] not in ('TERMINADOS','CONGELADOS'): continue
+    if x['codigo']==Bq['codigo']: continue
+    items.append({'seccion':'Productos terminados' if x['seccion']=='TERMINADOS' else 'Congelados y cárnicos','codigo':x['codigo'],'nombre':x['nombre']})
+for it in items:
+    if it['codigo']==A['codigo']: it['seccion']='Congelados y cárnicos'
+items.append({'seccion':'Productos terminados','codigo':'ZZ900','nombre':'Producto nuevo de prueba'})
+r=api('actualizarNominaInventario',tb,items); chk('bodega no sube planilla',not r['ok'])
+r=api('actualizarNominaInventario',tok,items); d=r['data'] if r['ok'] else {}
+chk('vista previa: 1 nuevo, 1 movido, 1 quitado',r['ok'] and len(d['nuevos'])==1 and len(d['movidos'])==1 and len(d['quitar'])==1 and not d['aplicado'],r)
+chk('vista previa: cámara y laminados quedan sin tocar',set(d['seccionesSinTocar'])=={'Cámara de carnes','Laminados, quesos y verduras'},d.get('seccionesSinTocar'))
+chk('vista previa no escribió nada',snap(P1)==antes and not [x for x in filas(tok) if x['codigo']=='ZZ900'])
+chk('avisa que lo quitado tiene stock',any('stock' in a for a in d['advertencias']) or d['quitar'][0]['stock']==0,d)
+# errores
+r=api('actualizarNominaInventario',tok,[{'seccion':'Cosas raras','codigo':'1','nombre':'X'}]); chk('sección desconocida se rechaza',r['ok'] and not r['data']['ok'] and r['data']['errores'],r)
+r=api('actualizarNominaInventario',tok,[{'seccion':'Productos terminados','codigo':'55','nombre':'A'},{'seccion':'Congelados y cárnicos','codigo':'55','nombre':'B'}]); chk('código repetido se rechaza',r['ok'] and not r['data']['ok'],r)
+# aplicar
+r=api('actualizarNominaInventario',tok,items,True); d=r['data'] if r['ok'] else {}
+chk('aplica',r['ok'] and d.get('aplicado') and d['desde']==hoy.isoformat(),r)
+h=filas(tok); cods={x['codigo']:x for x in h}
+chk('hoy: el nuevo aparece en su sección',cods.get('ZZ900',{}).get('seccion')=='TERMINADOS',cods.get('ZZ900'))
+chk('hoy: A está en CONGELADOS',cods[A['codigo']]['seccion']=='CONGELADOS')
+chk('hoy: lo quitado ya no aparece',Bq['codigo'] not in cods)
+chk('hoy: cámara intacta',any(x['seccion']=='CAMARA' for x in h))
+chk('DÍAS ANTERIORES IGUALES (P1)',snap(P1)==antes)
+chk('DÍAS ANTERIORES IGUALES (P2)',snap(P2)==antes2)
+p1=filas(tok,P1); c1={x['codigo']:x for x in p1}
+chk('día pasado: A sigue en su categoría de antes, el quitado sigue, el nuevo no existe',c1[A['codigo']]['seccion']=='TERMINADOS' and Bq['codigo'] in c1 and 'ZZ900' not in c1)
+chk('día pasado conserva sus cifras',c1[A['codigo']]['inicial']==40 and c1[A['codigo']]['ingreso']==7 and c1[Bq['codigo']]['inicial']==12)
+# repetir la misma planilla no cambia nada
+r=api('actualizarNominaInventario',tok,items,True); chk('misma planilla: sin cambios',r['ok'] and r['data'].get('sinCambios'),r)
+# mover de categoría desde la app (bodeguero) tras el cambio: el día pasado sigue igual
+c=api('getConfigInventario',tb)['data']; chk('config trae última actualización',c['ultima'] and c['ultima']['tipo']=='planilla',c.get('ultima'))
+ps=[{'codigo':p['codigo'],'seccion':('TERMINADOS' if p['codigo']=='ZZ900' else p['seccion'])} for p in c['productos'] if not p['oculto']]
+for p in ps:
+    if p['codigo']=='ZZ900': p['seccion']='LAMINADOS'
+r=api('guardarConfigInventario',tb,{'productos':ps}); chk('bodega mueve ZZ900 a LAMINADOS',r['ok'] and r['data']['movidos']==1,r)
+chk('hoy: ZZ900 en LAMINADOS',[x for x in filas(tok) if x['codigo']=='ZZ900'][0]['seccion']=='LAMINADOS')
+chk('P1 y P2 siguen iguales tras mover',snap(P1)==antes and snap(P2)==antes2)
+# la planilla puede traer de vuelta un producto quitado ('mostrar'); queda visible hoy y en el pasado sigue como estaba
+items2=items+[{'seccion':'Productos terminados','codigo':Bq['codigo'],'nombre':Bq['nombre']}]
+r=api('actualizarNominaInventario',tok,items2,True); chk('vuelve el quitado (mostrar)',r['ok'] and len(r['data']['mostrar'])==1 and Bq['codigo'] in {x['codigo'] for x in filas(tok)},r)
+chk('P1 igual otra vez',snap(P1)==antes)
+print('TODO OK' if ok else 'HAY FALLAS')

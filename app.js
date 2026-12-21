@@ -2455,7 +2455,7 @@ async function vInventario(m) {
   const nombreSec = id => (inv.secciones.find(x => x.id === id) || {}).nombre || id;
   const fqU = f => v => f.unidad !== 'UN' ? (f.seccion === 'CAMARA' ? (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('es-CL', { maximumFractionDigits: 2 }) : kg(v)) : (f.modo === 'PACK_ANOTA' || f.modo === 'PACK_VENTA') && f.pack ? `${nk(v)} <small class="pkq">(${nk(Math.round(v / f.pack * 100) / 100)} packs)</small>` : nk(v);
   render(m, `<div class="row"><div class="grow"><h2>Inventario de bodega</h2><p class="lead" style="margin:0">${fechaLarga(S.fecha)}</p></div>
-      ${LEE_INV() ? '' : '<button class="btn ghost sm" id="edp">Editar planilla</button>'}${S.sess.rol === 'STOCK' ? '' : '<button class="btn ghost sm" id="plan">Descargar Excel</button>'}${['ADMIN', 'RENDICION', 'SUPERVISOR'].includes(S.sess.rol) ? '<button class="btn ghost sm" id="csi">Cargar saldo inicial</button>' : ''}</div>
+      ${LEE_INV() ? '' : '<button class="btn ghost sm" id="edp">Cambiar categoría</button>'}${['ADMIN', 'RENDICION', 'SUPERVISOR'].includes(S.sess.rol) ? '<button class="btn ghost sm" id="apl">Actualizar productos</button>' : ''}${S.sess.rol === 'STOCK' ? '' : '<button class="btn ghost sm" id="plan">Descargar Excel</button>'}${['ADMIN', 'RENDICION', 'SUPERVISOR'].includes(S.sess.rol) ? '<button class="btn ghost sm" id="csi">Cargar saldo inicial</button>' : ''}</div>
     <p class="muted" id="invh"></p>
     <div class="invtop"><div class="seg secs" id="sec"><button data-s="TODOS">Todos</button>${inv.secciones.map(x => `<button data-s="${x.id}">${x.nombre}</button>`).join('')}</div>
       <div class="seg" id="invm"><button type="button" data-m="ver">Ver stock</button><button type="button" data-m="contar">Contar y anotar</button></div></div>
@@ -2593,6 +2593,7 @@ async function vInventario(m) {
     } catch (e) { toast(e.message || 'No se pudo armar el Excel.', true); } finally { b.disabled = false; }
   };
   const edp = $('#edp'); if (edp) edp.onclick = () => abrirEditorPlanilla(() => ir('inventario', true));
+  if ($('#apl')) $('#apl').onclick = () => actualizarProductosUI(() => ir('inventario', true));
   pintar();
 }
 
@@ -5126,59 +5127,102 @@ async function vPozo(m) {
 }
 
 /* ===== EDITAR LA PLANILLA DE INVENTARIO (v149): el bodeguero agrega, renombra, oculta y reordena productos y columnas de salida ===== */
+/* v416: en la app solo se puede mover un producto de categoría. Agregar, quitar y ordenar se hace subiendo la planilla de productos (actualizarProductosUI). Vale desde hoy. */
 async function abrirEditorPlanilla(alGuardar) {
   const cfg = await api('getConfigInventario', S.sess.token);
-  const prods = cfg.productos.map(p => Object.assign({}, p)), dest = JSON.parse(JSON.stringify(cfg.destinos));
-  let sec = S.secInv && S.secInv !== 'TODOS' ? S.secInv : 'TERMINADOS', cambio = false;
+  const prods = cfg.productos.filter(p => !p.oculto).map(p => Object.assign({ orig: p.seccion }, p));
+  let sec = S.secInv && S.secInv !== 'TODOS' ? S.secInv : 'TERMINADOS';
   const ov = document.createElement('div'); ov.className = 'ov';
-  ov.innerHTML = `<div class="sheet ancha" role="dialog" aria-modal="true" aria-label="Editar planilla"><div class="grip"></div><div class="body">
-    <div style="font-weight:700;font-size:19px">Editar planilla de inventario</div>
-    <p class="muted" style="margin:4px 0 10px">Cambia el orden con ▲ ▼, oculta lo que ya no usas (no se borra: se puede volver a mostrar) o muévelo de sección. Abajo están las columnas de salida de cada sección.</p>
-    <div class="seg" id="edS" style="margin-bottom:10px"></div><div id="edL"></div><div id="edD"></div></div>
+  ov.innerHTML = `<div class="sheet ancha" role="dialog" aria-modal="true" aria-label="Cambiar de categoría"><div class="grip"></div><div class="body">
+    <div style="font-weight:700;font-size:19px">Cambiar un producto de categoría</div>
+    <p class="muted" style="margin:4px 0 10px">Solo puedes cambiar la categoría (terminados, congelados, laminados, cámara). El cambio vale desde hoy; los días anteriores se quedan como estaban.</p>
+    <div class="seg" id="edS" style="margin-bottom:10px"></div><div id="edL"></div></div>
     <div class="foot"><button class="btn ghost" id="edX" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="edOk" type="button">Guardar</button></div></div>`;
   document.body.appendChild(ov);
-  const cerrar = () => cerrarHoja(ov);
-  $('#edX', ov).onclick = () => { if (cambio && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return; cerrar(); };
-  const secs = cfg.secciones;
+  const cerrar = () => cerrarHoja(ov), secs = cfg.secciones, nSec = id => (secs.find(q => q.id === id) || {}).nombre || id;
+  const movidos = () => prods.filter(p => p.seccion !== p.orig);
+  $('#edX', ov).onclick = () => { if (movidos().length && !confirm('Hay cambios sin guardar. ¿Salir igual?')) return; cerrar(); };
   const pintar = () => {
     $('#edS', ov).innerHTML = secs.map(x => `<button type="button" data-s="${x.id}" class="${x.id === sec ? 'on' : ''}">${esc(x.nombre)}</button>`).join('');
     const xs = prods.filter(p => p.seccion === sec);
-    $('#edL', ov).innerHTML = xs.map((p, i) => `<div class="edr${p.oculto ? ' of' : ''}" data-c="${esc(p.codigo)}">
-      <span class="edb"><button type="button" data-m="-1" aria-label="Subir"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-m="1" aria-label="Bajar"${i === xs.length - 1 ? ' disabled' : ''}>▼</button></span>
-      <span class="grow" style="font-weight:600">${esc(p.nombre)}</span>
-      <select class="in" data-sec aria-label="Sección">${secs.map(q => `<option value="${q.id}"${q.id === p.seccion ? ' selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select>
-      <label class="edv"><input type="checkbox" data-v${p.oculto ? '' : ' checked'}> Se ve</label></div>`).join('') || '<div class="empty">No hay productos en esta sección.</div>';
-    const dl = dest[sec];
-    $('#edD', ov).innerHTML = `${dl ? `<h3 style="margin-top:18px">Columnas de salida de ${esc((secs.find(q => q.id === sec) || {}).nombre)}</h3>
-      <p class="muted" style="margin:2px 0 8px">Son las columnas a la derecha de los vendedores en la planilla. «Supermercado» va siempre al final.</p>
-      ${dl.map((d, i) => `<div class="edr" data-d="${i}"><span class="edb"><button type="button" data-dm="-1"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-dm="1"${i === dl.length - 1 ? ' disabled' : ''}>▼</button></span>
-        <input class="in grow" data-dn value="${esc(d)}" autocomplete="off"><button type="button" class="x" data-dx aria-label="Quitar">×</button></div>`).join('')}
-      <div class="edadd"><input class="in grow" id="edDN" placeholder="Columna nueva (ej.: DEGUSTACION)" autocomplete="off"><button class="btn ghost sm" id="edDA" type="button">Agregar columna</button></div>`
-      : '<p class="muted" style="margin-top:14px">La cámara de carnes usa siempre las columnas Sale a fábrica y Sale a vendedores.</p>'}`;
+    $('#edL', ov).innerHTML = xs.map(p => `<div class="edr" data-c="${esc(p.codigo)}"><span class="grow" style="font-weight:600">${esc(p.nombre)}</span>
+      <select class="in" data-sec aria-label="Categoría de ${esc(p.nombre)}">${secs.map(q => `<option value="${q.id}"${q.id === p.seccion ? ' selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select></div>`).join('') || '<div class="empty">No hay productos en esta categoría.</div>';
+    const n = movidos().length; $('#edOk', ov).disabled = !n; $('#edOk', ov).textContent = n ? `Guardar (${n})` : 'Guardar';
   };
-  ov.addEventListener('click', e => {
-    const bs = e.target.closest('[data-s]'); if (bs) { sec = bs.dataset.s; pintar(); return; }
-    const bm = e.target.closest('[data-m]');
-    if (bm) { const c = bm.closest('[data-c]').dataset.c, xs = prods.filter(p => p.seccion === sec), i = xs.findIndex(p => p.codigo === c), j = i + Number(bm.dataset.m);
-      if (j < 0 || j >= xs.length) return; const a = prods.indexOf(xs[i]), b = prods.indexOf(xs[j]); [prods[a], prods[b]] = [prods[b], prods[a]]; cambio = true; pintar(); return; }
-    const dm = e.target.closest('[data-dm]');
-    if (dm) { const i = Number(dm.closest('[data-d]').dataset.d), j = i + Number(dm.dataset.dm), l = dest[sec]; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; cambio = true; pintar(); return; }
-    const dx = e.target.closest('[data-dx]'); if (dx) { dest[sec].splice(Number(dx.closest('[data-d]').dataset.d), 1); cambio = true; pintar(); return; }
-    if (e.target.closest('#edDA')) { const n = $('#edDN', ov).value.trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(); if (!n) return;
-      if (n === 'SUPERMERCADO' || dest[sec].indexOf(n) >= 0) return toast('Esa columna ya existe.', true); dest[sec].push(n); cambio = true; pintar(); return; }
-  });
-  ov.addEventListener('input', e => { const r = e.target.closest('[data-c]'); if (r && e.target.matches('[data-n]')) { prods.find(p => p.codigo === r.dataset.c).nombre = e.target.value; cambio = true; }
-    const d = e.target.closest('[data-d]'); if (d && e.target.matches('[data-dn]')) { dest[sec][Number(d.dataset.d)] = e.target.value; cambio = true; } });
-  ov.addEventListener('change', e => { const r = e.target.closest('[data-c]'); if (!r) return; const p = prods.find(x => x.codigo === r.dataset.c);
-    if (e.target.matches('[data-v]')) { p.oculto = !e.target.checked; cambio = true; r.classList.toggle('of', p.oculto); }
-    if (e.target.matches('[data-sec]')) { p.seccion = e.target.value; cambio = true; sec = p.seccion; pintar(); toast('Movido a ' + (secs.find(q => q.id === p.seccion) || {}).nombre); } });
-  const datos = () => ({ productos: prods.map(p => ({ codigo: p.codigo, nombre: p.nombre, seccion: p.seccion, oculto: p.oculto })),
-    destinos: Object.fromEntries(Object.keys(dest).map(k => [k, dest[k].map(x => String(x).trim()).filter(Boolean)])) });
+  ov.addEventListener('click', e => { const bs = e.target.closest('[data-s]'); if (bs) { sec = bs.dataset.s; pintar(); } });
+  ov.addEventListener('change', e => { const r = e.target.closest('[data-c]'); if (!r || !e.target.matches('[data-sec]')) return;
+    const p = prods.find(x => String(x.codigo) === r.dataset.c); p.seccion = e.target.value; toast(`«${p.nombre}» pasa a ${nSec(p.seccion)}`); pintar(); });
   $('#edOk', ov).onclick = async () => {
     const b = $('#edOk', ov), fin = botonOcupado(b, 'Guardando…');
-    try { await api('guardarConfigInventario', S.sess.token, datos()); olvidarCache(true); purgarListas(); toast('Planilla actualizada'); cambio = false; cerrar(); if (alGuardar) alGuardar(); } catch (e) { fin(); throw e; }
+    try { const r = await api('guardarConfigInventario', S.sess.token, { productos: movidos().map(p => ({ codigo: p.codigo, seccion: p.seccion })) }); olvidarCache(true); purgarListas(); toast(`Listo: ${r.movidos} producto${r.movidos === 1 ? '' : 's'} movido${r.movidos === 1 ? '' : 's'} desde hoy ✓`); cerrar(); if (alGuardar) alGuardar(); }
+    catch (e) { fin(); toast(e.message || 'No se pudo guardar.', true); }
   };
   pintar();
+}
+/** v416: lee la planilla de productos (Sección, Código, Producto [, Unidad]); la «Nómina» del bodeguero (con Kilos, Unidades…) también sirve: se ignoran las cantidades. */
+function leerProductosPlanilla(ws) {
+  const f = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }), T = x => String(x == null ? '' : x).trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), out = [];
+  for (let i = 0; i < Math.min(f.length, 15); i++) {
+    const cab = f[i].map(T), is = cab.findIndex(x => /^SECCION|^CATEGORIA/.test(x)), ip = cab.findIndex(x => /^(PRODUCTO|DESCRIPCION|NOMBRE)/.test(x)), ic = cab.findIndex(x => /^CODIGO/.test(x)), iu = cab.findIndex(x => /^UNIDAD$/.test(x));
+    if (is < 0 || ip < 0) continue;
+    for (let j = i + 1; j < f.length; j++) { const nom = String(f[j][ip] || '').trim(), sec = String(f[j][is] || '').trim(), cod = ic >= 0 ? String(f[j][ic] || '').trim() : '';
+      if (!nom && !cod) continue; out.push({ seccion: sec, codigo: cod, nombre: nom, unidad: iu >= 0 ? String(f[j][iu] || '').trim() : '' }); }
+    if (out.length) return out;
+  }
+  return out;
+}
+/** v416: «Actualizar productos desde planilla» (ADMIN/RENDICION/SUPERVISOR): vista previa con lo nuevo, lo movido y lo que se quita; vale desde hoy y no toca días anteriores. */
+function actualizarProductosUI(alTerminar) {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="sheet ancha" role="dialog" aria-modal="true" aria-label="Actualizar productos"><div class="grip"></div><div class="body">
+    <div style="font-weight:700;font-size:19px;margin-bottom:4px">Actualizar productos desde una planilla</div>
+    <div class="muted" style="margin-bottom:8px">La planilla debe traer <b>Sección</b>, <b>Código</b> y <b>Producto</b> (y, si quieres, <b>Unidad</b>: KG o UN). Los productos nuevos se crean, los que cambian de sección se mueven y los que ya no vienen se quitan de la lista. Vale <b>desde hoy</b>: los días anteriores no cambian. No cambia nombres.</div>
+    <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn ghost sm" id="apB" type="button">Bajar la lista actual</button></div>
+    <label class="f" for="apA">Planilla (Excel)</label><input class="in" type="file" id="apA" accept=".xlsx,.xls,.csv">
+    <div id="apH" style="margin-top:8px"></div><div id="apR" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" id="apX" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="apOk" type="button" disabled>Aplicar desde hoy</button></div></div></div>`;
+  document.body.appendChild(ov);
+  const cerrar = () => cerrarHoja(ov); $('#apX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
+  let wb = null, items = [];
+  const li = (t, a, cls) => a.length ? `<details class="mas" style="margin-top:6px"${cls === 'q' ? ' open' : ''}><summary><b>${a.length}</b> ${t}</summary>${a.map(x => `<div>${x}</div>`).join('')}</details>` : '';
+  const previa = async () => {
+    const hoja = $('#apS', ov) ? $('#apS', ov).value : wb.SheetNames[0];
+    items = leerProductosPlanilla(wb.Sheets[hoja]); $('#apOk', ov).disabled = true;
+    if (!items.length) { $('#apR', ov).innerHTML = '<div class="empty">No encontré productos. La hoja necesita las columnas Sección y Producto.</div>'; return; }
+    try {
+      const r = await api('actualizarNominaInventario', S.sess.token, items, false);
+      if (!r.ok) { $('#apR', ov).innerHTML = `<div class="empty" style="text-align:left"><b>Corrige la planilla:</b>${r.errores.slice(0, 12).map(x => `<div>${esc(x)}</div>`).join('')}</div>`; return; }
+      const cambios = r.nuevos.length + r.movidos.length + r.mostrar.length + r.quitar.length;
+      $('#apR', ov).innerHTML = `<div><b>${r.total}</b> productos en la planilla · <b>${r.iguales}</b> sin cambios${cambios ? '' : ' · <b style="color:#15803d">todo calza, no hay nada que actualizar</b>'}</div>
+        ${r.seccionesSinTocar.length ? `<div class="muted" style="margin-top:4px">La planilla no trae: ${esc(r.seccionesSinTocar.join(', '))}. Esas secciones no se tocan.</div>` : ''}
+        ${r.advertencias.length ? `<div style="margin-top:6px;color:#b45309">${r.advertencias.map(x => '⚠ ' + esc(x)).join('<br>')}</div>` : ''}
+        ${li('nuevos (se crean)', r.nuevos.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}${x.codigo ? ' · ' + esc(x.codigo) : ''}</span>`))}
+        ${li('se mueven de sección', r.movidos.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.de)} → ${esc(x.a)}</span>`))}
+        ${li('vuelven a mostrarse', r.mostrar.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}</span>`))}
+        ${li('se quitan de la lista (no se borran)', r.quitar.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}${Math.abs(Number(x.stock) || 0) > 0.0001 ? ' · <b style="color:#b45309">stock ' + x.stock + '</b>' : ''}</span>`), 'q')}
+        ${li('con nombre distinto al de la app (se mantiene el nombre actual)', r.nombresDistintos.map(x => `${esc(x.actual)} <span class="muted">→ planilla: ${esc(x.planilla)}</span>`))}`;
+      $('#apOk', ov).disabled = !cambios;
+    } catch (e) { $('#apR', ov).innerHTML = `<div class="empty">${esc(e.message || 'No se pudo revisar.')}</div>`; }
+  };
+  $('#apA', ov).onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; $('#apR', ov).innerHTML = 'Leyendo…';
+    try { await cargarXLSX(); wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+      $('#apH', ov).innerHTML = wb.SheetNames.length > 1 ? `<label class="f" for="apS">Hoja</label><select class="in" id="apS">${wb.SheetNames.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : '';
+      if ($('#apS', ov)) $('#apS', ov).onchange = previa; previa();
+    } catch (er) { $('#apR', ov).innerHTML = `<div class="empty">${esc(er.message || 'No se pudo leer el archivo.')}</div>`; }
+  };
+  $('#apB', ov).onclick = async () => {
+    try { await cargarXLSX(); const c = await api('getConfigInventario', S.sess.token), nom = id => (c.secciones.find(x => x.id === id) || {}).nombre || id;
+      const filas = [['Sección', 'Código', 'Producto', 'Unidad']].concat(c.productos.filter(p => !p.oculto).map(p => [nom(p.seccion), p.codigo, p.nombre, p.unidad]));
+      const wb2 = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb2, XLSX.utils.aoa_to_sheet(filas), 'Productos'); XLSX.writeFile(wb2, 'Productos inventario ' + hoyCL() + '.xlsx'); toast('Lista descargada'); }
+    catch (e) { toast(e.message || 'No se pudo bajar la lista.', true); }
+  };
+  $('#apOk', ov).onclick = async () => {
+    const b = $('#apOk', ov), fin = botonOcupado(b, 'Aplicando…');
+    try { const r = await api('actualizarNominaInventario', S.sess.token, items, true); olvidarCache(true); purgarListas(); cerrar();
+      toast(r.sinCambios ? 'No había cambios.' : `Lista actualizada desde hoy: ${r.nuevos.length} nuevos · ${r.movidos.length + r.mostrar.length} movidos · ${r.quitar.length} quitados ✓`); if (alTerminar) alTerminar(); }
+    catch (e) { fin(); toast(e.message || 'No se pudo aplicar.', true); }
+  };
 }
 
 

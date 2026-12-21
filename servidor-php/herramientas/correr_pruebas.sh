@@ -10,6 +10,7 @@ python3 -c "import sqlite3;sqlite3.connect('/tmp/prueba/naranjo.sqlite').execute
 python3 herramientas/probar_servidor.py | grep -v "^OK" ; python3 herramientas/probar_bloque1.py | grep -v "^OK"; python3 herramientas/probar_bloque2.py | grep -v "^OK"; python3 herramientas/probar_bloque3.py | grep -v "^OK"; python3 herramientas/probar_bloque4.py | grep -v "^OK"; [ -f herramientas/probar_bloque5.py ] && python3 herramientas/probar_bloque5.py | grep -v "^OK"
 python3 herramientas/probar_bloque6.py | grep -v "^OK"
 python3 herramientas/probar_bloque7.py | grep -v "^OK"
+python3 herramientas/probar_nomina.py | grep -v "^OK"
 python3 herramientas/probar_bloque8.py | grep -v "^OK"
 python3 herramientas/probar_bloque9a.py | grep -v "^OK"
 python3 herramientas/probar_bloque9b.py | grep -v "^OK"

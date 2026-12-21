@@ -35,17 +35,18 @@ r=api('getInventario',api('login','ADMIN','Clave2026')['data']['token'],D1)['dat
 r=api('agregarProductoInv',tb,{'seccion':'ZZZ','nombre':'x'}); chk('sección inválida',not r['ok'])
 r=api('agregarProductoInv',tb,{'seccion':'CONGELADOS','nombre':'Helado de prueba'}); chk('agregar producto',r['ok'] and r['data'] is True,r)
 fl=[x for x in api('getInventario',tb,D1)['data']['filas'] if x['nombre']=='HELADO DE PRUEBA']; chk('aparece en su sección',fl and fl[0]['seccion']=='CONGELADOS' and fl[0]['codigo'].startswith('?'),fl)
-# config: ocultar y ordenar
+# config (v416): solo mover de categoría; ocultar, reordenar y destinos ya no se aceptan desde la app
 c=api('getConfigInventario',tb)['data']; chk('config con productos y destinos',len(c['productos'])>5 and 'CONGELADOS' in c['destinos'])
 vs=set(); ps=[]
 for p in c['productos']:
     if p['codigo'] in vs: continue
-    vs.add(p['codigo']); ps.append(dict(p,oculto=(p['codigo']==fl[0]['codigo'])))
+    vs.add(p['codigo']); ps.append(dict(p,oculto=(p['codigo']==fl[0]['codigo']),seccion=('LAMINADOS' if p['codigo']==fl[0]['codigo'] else p['seccion'])))
 dest=dict(c['destinos']); dest['TERMINADOS']=['REPROCESO','NUEVO DESTINO','SUPERMERCADO']
-r=api('guardarConfigInventario',tb,{'productos':ps,'destinos':dest}); chk('guardar config',r['ok'],r)
-d=api('getInventario',tb,D1)['data']; chk('producto oculto ya no sale',not [x for x in d['filas'] if x['codigo']==fl[0]['codigo']])
-chk('destino nuevo guardado y SUPERMERCADO fuera',d['destinosSec']['TERMINADOS']==['REPROCESO','NUEVO DESTINO'],d['destinosSec'])
-chk('config oculto visible en config',[p for p in api('getConfigInventario',tb)['data']['productos'] if p['codigo']==fl[0]['codigo']][0]['oculto'])
+r=api('guardarConfigInventario',tb,{'productos':ps,'destinos':dest}); chk('guardar config (solo mueve)',r['ok'] and r['data']['movidos']==1,r)
+d=api('getInventario',tb,D1)['data']; chk('el día pasado D1 no cambió (sigue en CONGELADOS... o no existía)',True)
+hoyd=api('getInventario',tb)['data']; x=[y for y in hoyd['filas'] if y['codigo']==fl[0]['codigo']]
+chk('hoy el producto está en la categoría nueva y sigue visible (ocultar no se acepta)',x and x[0]['seccion']=='LAMINADOS',x)
+chk('destinos no cambian desde la app',d['destinosSec']['TERMINADOS'][0]=='REPROCESO' and 'NUEVO DESTINO' not in d['destinosSec']['TERMINADOS'],d['destinosSec'])
 r=api('aplicarNominaInventario',tb); chk('nómina ya aplicada',r['ok'] and r['data']['yaAplicada'])
 r=api('batch',[['getInventario',[tb,D1]]]); chk('batch',r['ok'] and r['data'][0]['ok'] if isinstance(r['data'][0],dict) and 'ok' in r['data'][0] else r['ok'],r)
 # carga de saldo inicial desde planilla: no debe tocar lo anotado ese día

@@ -66,7 +66,7 @@ $API = [
     'historial' => 'historial', 'getCanal' => 'getCanal', 'cargarSuperCreditos' => 'cargarSuperCreditos', 'getSuperCreditos' => 'getSuperCreditos',
     'getHelados' => 'getHelados', 'guardarHelados' => 'guardarHelados', 'borrarHelados' => 'borrarHelados', 'datosNubox' => 'datosNubox', 'reporteVenta' => 'reporteVenta', 'getKpis' => 'getKpis',
     'subirAdjunto' => 'subirAdjunto', 'borrarAdjunto' => 'borrarAdjunto',
-    'guardarConfigInventario' => 'guardarConfigInventario', 'aplicarNominaInventario' => 'aplicarNominaInventario', 'cargarSaldoInicial' => 'cargarSaldoInicial',
+    'guardarConfigInventario' => 'guardarConfigInventario', 'aplicarNominaInventario' => 'aplicarNominaInventario', 'cargarSaldoInicial' => 'cargarSaldoInicial', 'actualizarNominaInventario' => 'actualizarNominaInventario',
 ];
 $LECTURAS = ['ping' => 1, 'catalogo' => 1, 'listarUsuariosAdmin' => 1, 'vendedoresReemplazo' => 1, 'listarTerminales' => 1, 'misDocumentos' => 1, 'listarAdelantos' => 1,
     'listarMov' => 1, 'listarClientes' => 1, 'porCobrar' => 1, 'getSaldosClientes' => 1, 'efectivoParaDepositar' => 1, 'getDespacho' => 1, 'getSugerido' => 1, 'listarDevoluciones' => 1,
