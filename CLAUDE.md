@@ -1665,3 +1665,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v418 — «Actualizar productos»: la Familia del listado de Mi DTE se ignora (solo frontend: app.js, sw.js)
 - Pedido del dueño. Ya no se usa la columna Familia: el listado de Mi DTE se reconoce por Código + Descripción (sin Sección) y solo se omiten los no vigentes. Los helados, compras y envases salen ahora como «productos que la app no conoce»; botón «Marcar todos como “No va”» para despacharlos de una vez (se recuerda y no se vuelve a preguntar). Solo sintaxis verificada.
+
+## v419 — «Actualizar productos»: los códigos con ceros al inicio no son repetidos (servidor PHP `lib/inventario.php`; hay que desplegar en cPanel)
+- Caso (listado de Mi DTE del 21-12): la app decía «El código 23 está repetido (filas 2 y 12)», lo mismo con 22 y 11. En Mi DTE «023» es CARTON, «0022» CARBON y «000011» envases, distintos de 23 (cazuela ahumada), 22 (costillar) y 11 (jamón sándwich). `code_key` quita los ceros de adelante y los juntaba.
+- `cod_plan()`: en la planilla un código numérico con ceros al inicio se compara tal cual (clave `0:<código>`); el resto sigue con `code_key`. Se usa en el control de repetidos, en el cruce con productos existentes y en la lista «No va» (así marcar «0022» como «No va» no ignora al 22 real). Si alguien intenta agregar al inventario un producto con código de ceros (que chocaría con el código real en todo el sistema) sale error pidiendo marcarlo «No va». Prueba nueva en `probar_nomina.py`. No cambia `code_key` global. Solo SQLite.

@@ -86,4 +86,16 @@ chk('DTE: nuevo creado y el ausente quitado','NUEVO9' in now and real[0]['codigo
 r=api('actualizarNominaInventario',tok,dte,False,{'dte':True}); d=r['data']
 chk('DTE: segunda vez ya no pregunta por el CARTON9 (ignorado) ni hay cambios',[x['codigo'] for x in d['sinSeccion']]==[] and not d['nuevos'] and not d['quitar'],d)
 chk('P1 igual tras el listado DTE',snap(P1)==antes)
+
+# v419: «023», «0022» y «000011» son insumos distintos de 23, 22 y 11: no se tratan como repetidos
+c1=real[1]['codigo']; n1=real[1]['nombre']; c2=real[2]['codigo']; n2=real[2]['nombre']
+cer=[{'seccion':'','codigo':c1,'nombre':n1,'dte':True},{'seccion':'','codigo':'00'+str(c1),'nombre':'INSUMO CON CEROS','dte':True},
+     {'seccion':'','codigo':c2,'nombre':n2,'dte':True},{'seccion':'','codigo':'0'+str(c2),'nombre':'OTRO INSUMO','dte':True}]
+r=api('actualizarNominaInventario',tok,cer,False,{'dte':True}); d=r['data']
+chk('v419: ceros al inicio no son repetidos',r['ok'] and d['ok'] and len(d['sinSeccion'])==2,r)
+asg0={'00'+str(c1):'NO','0'+str(c2):'NO'}
+r=api('actualizarNominaInventario',tok,cer,False,{'dte':True,'asignar':asg0}); d=r['data']
+chk('v419: «No va» de los de ceros no ignora el producto real',r['ok'] and d['ok'] and not d['sinSeccion'] and not d['nuevos'],r)
+asg1={'00'+str(c1):'Congelados y cárnicos','0'+str(c2):'NO'}
+r=api('actualizarNominaInventario',tok,cer,False,{'dte':True,'asignar':asg1}); chk('v419: no deja agregar uno con ceros al inventario',r['ok'] and not r['data'].get('ok'),r)
 print('TODO OK' if ok else 'HAY FALLAS')

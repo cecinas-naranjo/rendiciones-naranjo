@@ -206,6 +206,8 @@ function nomina_seccion_de($t): string {
     foreach (['TERMINAD' => 'TERMINADOS', 'CONGELAD' => 'CONGELADOS', 'LAMINAD' => 'LAMINADOS', 'CAMARA' => 'CAMARA'] as $f => $id) if (strpos($k, $f) !== false) return $id;
     return '';
 }
+/** v419: en la planilla «023», «0022» o «000011» NO son 23, 22 ni 11 (son insumos distintos en Mi DTE): un código con ceros al inicio se compara tal cual. */
+function cod_plan(string $c): string { $c = trim($c); return preg_match('/^0\d+$/', $c) ? '0:' . $c : code_key($c); }
 /** Compara la planilla con la lista vigente. $aplicar = false solo muestra; true además escribe (vale desde hoy). */
 function actualizarNominaInventario($token, $items = [], $aplicar = false, $opc = []) {
     $u = auth($token, ['RENDICION', 'SUPERVISOR']); $items = (array)$items;
@@ -221,7 +223,7 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false, $opc 
             $sec = nomina_seccion_de($x['seccion'] ?? ''); $nombre = strtoupper(trim((string)($x['nombre'] ?? ''))); $cod = trim((string)($x['codigo'] ?? ''));
             if ($nombre === '' && $cod === '') continue;
             if ($sec === '' && $dte && trim((string)($x['seccion'] ?? '')) === '') {   // v417: listado de Mi DTE (sin Sección): lo que ya existe conserva su sección; lo nuevo se elige en pantalla
-                $ck0 = $cod !== '' && $cod[0] !== '?' ? code_key($cod) : ''; $cand = $ck0 !== '' ? ($porCod[$ck0] ?? null) : null; if (!$cand) $cand = $porNom[clave_inv($nombre)] ?? null;
+                $ck0 = $cod !== '' && $cod[0] !== '?' ? cod_plan($cod) : ''; $cand = $ck0 !== '' ? ($porCod[$ck0] ?? null) : null; if (!$cand) $cand = $porNom[clave_inv($nombre)] ?? null;
                 if ($cand) { $pp = $elegir($cand, ''); $sec = $pp['seccion']; }
                 if ($sec === '') { $clave = $ck0 !== '' ? (string)$ck0 : clave_inv($nombre);
                     if (in_array($clave, $ignorar, true)) continue;
@@ -231,7 +233,8 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false, $opc 
             }
             if ($sec === '') { $errores[] = 'Fila ' . $fila . ' («' . $nombre . '»): la sección «' . ($x['seccion'] ?? '') . '» no se reconoce.'; continue; }
             if ($nombre === '') { $errores[] = 'Fila ' . $fila . ': falta el nombre del producto.'; continue; }
-            $ck = $cod !== '' && $cod[0] !== '?' ? code_key($cod) : '';
+            $ck = $cod !== '' && $cod[0] !== '?' ? cod_plan($cod) : '';
+            if ($ck !== '' && $ck[0] === '0' && $ck[1] === ':' && !isset($porNom[clave_inv($nombre)])) { $errores[] = 'Fila ' . $fila . ' («' . $nombre . '»): el código ' . $cod . ' empieza con ceros y no se puede agregar al inventario. Márcalo como «No va».'; continue; }
             if ($ck !== '') { if (isset($cods[$ck])) { $errores[] = 'El código ' . $cod . ' está repetido (filas ' . $cods[$ck] . ' y ' . $fila . ').'; continue; } $cods[$ck] = $fila; }
             $nk = $sec . '|' . clave_inv($nombre); if (isset($noms[$nk])) { $errores[] = '«' . $nombre . '» está repetido en la misma sección (filas ' . $noms[$nk] . ' y ' . $fila . ').'; continue; } $noms[$nk] = $fila;
             $uni = strtoupper(trim((string)($x['unidad'] ?? ''))); $uni = in_array($uni, ['KG', 'UN'], true) ? $uni : '';
