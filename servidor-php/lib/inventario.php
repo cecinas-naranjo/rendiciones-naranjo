@@ -207,10 +207,11 @@ function nomina_seccion_de($t): string {
     return '';
 }
 /** Compara la planilla con la lista vigente. $aplicar = false solo muestra; true además escribe (vale desde hoy). */
-function actualizarNominaInventario($token, $items = [], $aplicar = false) {
+function actualizarNominaInventario($token, $items = [], $aplicar = false, $opc = []) {
     $u = auth($token, ['RENDICION', 'SUPERVISOR']); $items = (array)$items;
     if (!$items) falla('La planilla no trae productos.');
-    $hacer = function () use ($items, $aplicar, $u) {
+    $hacer = function () use ($items, $aplicar, $u, $opc) {
+        $dte = !empty($opc['dte']); $asignar = (array)($opc['asignar'] ?? []); $ignorar = json_decode((string)config_leer('NOMINA_IGNORAR'), true) ?: []; $ignNuevos = []; $sinSec = [];
         $prods = leer('PRODUCTOS'); $secUni = []; foreach (negocio()['SECCIONES_INV'] as $s) $secUni[$s[0]] = $s[2] ?: 'UN';
         $porCod = []; $porNom = [];
         foreach ($prods as $p) { if ($p['seccion'] !== '' || strtoupper($p['activo']) !== 'FALSE') { $porCod[code_key($p['codigo'])][] = $p; } $porNom[clave_inv(nombre_inv_de($p))][] = $p; $porNom[clave_inv($p['nombre'])][] = $p; }
@@ -219,6 +220,15 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false) {
         foreach ($items as $i => $x) { $fila = $i + 2;
             $sec = nomina_seccion_de($x['seccion'] ?? ''); $nombre = strtoupper(trim((string)($x['nombre'] ?? ''))); $cod = trim((string)($x['codigo'] ?? ''));
             if ($nombre === '' && $cod === '') continue;
+            if ($sec === '' && $dte && trim((string)($x['seccion'] ?? '')) === '') {   // v417: listado de Mi DTE (sin Sección): lo que ya existe conserva su sección; lo nuevo se elige en pantalla
+                $ck0 = $cod !== '' && $cod[0] !== '?' ? code_key($cod) : ''; $cand = $ck0 !== '' ? ($porCod[$ck0] ?? null) : null; if (!$cand) $cand = $porNom[clave_inv($nombre)] ?? null;
+                if ($cand) { $pp = $elegir($cand, ''); $sec = $pp['seccion']; }
+                if ($sec === '') { $clave = $ck0 !== '' ? (string)$ck0 : clave_inv($nombre);
+                    if (in_array($clave, $ignorar, true)) continue;
+                    $a = strtoupper(trim((string)($asignar[$cod] ?? $asignar[$clave] ?? '')));
+                    if ($a === 'NO') { $ignNuevos[] = $clave; continue; }
+                    $sec = nomina_seccion_de($a); if ($sec === '') { $sinSec[] = ['codigo' => $cod, 'nombre' => $nombre]; continue; } }
+            }
             if ($sec === '') { $errores[] = 'Fila ' . $fila . ' («' . $nombre . '»): la sección «' . ($x['seccion'] ?? '') . '» no se reconoce.'; continue; }
             if ($nombre === '') { $errores[] = 'Fila ' . $fila . ': falta el nombre del producto.'; continue; }
             $ck = $cod !== '' && $cod[0] !== '?' ? code_key($cod) : '';
@@ -228,12 +238,14 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false) {
             $lista[] = ['sec' => $sec, 'cod' => $ck, 'codOrig' => $cod, 'nombre' => $nombre, 'unidad' => $uni]; $secIncl[$sec] = 1;
         }
         if ($errores) return ['ok' => false, 'errores' => $errores];
-        if (!$lista) falla('La planilla no trae productos.');
+        if (!$lista && !$sinSec) falla('La planilla no trae productos.');
         $visibles = []; foreach (productos_inv(false) as $p) $visibles[$p['codigo']] = $p;
-                $nuevos = $mover = $mostrar = $renombres = []; $igual = 0; $tocados = []; $seq = []; $plan = [];
+                $nuevos = $mover = $mostrar = $renombres = []; $igual = 0; $fin = [];
+        $ordMax = function (string $sec) use ($prods) { $m = 0; foreach ($prods as $p) if ($p['seccion'] === $sec && $p['orden_inv'] !== '') $m = max($m, num($p['orden_inv'])); return $m; }; $tocados = []; $seq = []; $plan = [];
         foreach ($lista as $it) {
             $c = $it['cod'] !== '' ? ($porCod[$it['cod']] ?? null) : null; if (!$c) $c = $porNom[clave_inv($it['nombre'])] ?? null;
             $seq[$it['sec']] = ($seq[$it['sec']] ?? 0) + 1; $ord = $seq[$it['sec']] * 10;
+            if ($dte) { $fin[$it['sec']] = ($fin[$it['sec']] ?? $ordMax($it['sec'])) + 10; $ord = $fin[$it['sec']]; }
             if ($c) { $p = $elegir($c, $it['sec']); $ck = code_key($p['codigo']); $tocados[$ck] = 1;
                 $vis = isset($visibles[$ck]); $nomAct = nombre_inv_de($p);
                 if (clave_inv($nomAct) !== clave_inv($it['nombre'])) $renombres[] = ['codigo' => (string)$ck, 'actual' => $nomAct, 'planilla' => $it['nombre']];
@@ -249,14 +261,16 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false) {
         // los que están en la lista vigente, en una sección que la planilla trae, y no vienen: se quitan (se ocultan; el historial queda)
         $quitar = []; $stock = [];
         foreach (inventario_dia(hoy())['filas'] as $f) $stock[$f['codigo']] = $f['final'];
-        foreach ($visibles as $ck => $p) if (isset($secIncl[$p['seccion']]) && !isset($tocados[$ck])) $quitar[] = ['codigo' => (string)$ck, 'nombre' => $p['nombre'], 'seccion' => $p['seccion'], 'stock' => $stock[(string)$ck] ?? 0];
+        foreach ($visibles as $ck => $p) if (isset($secIncl[$p['seccion']]) && !isset($tocados[$ck]) && (!$dte || ((string)$p['codigo'] !== '' && $p['codigo'][0] !== '?'))) $quitar[] = ['codigo' => (string)$ck, 'nombre' => $p['nombre'], 'seccion' => $p['seccion'], 'stock' => $stock[(string)$ck] ?? 0];
         $adv = [];
         if (count($quitar) > 0 && count($quitar) * 2 > count($visibles)) $adv[] = 'Se van a quitar ' . count($quitar) . ' de ' . count($visibles) . ' productos. Revisa que la planilla sea la lista completa.';
         foreach ($quitar as $q) if (abs((float)$q['stock']) > 0.0001) $adv[] = '«' . $q['nombre'] . '» tiene stock ' . $q['stock'] . ' y se va a quitar de la lista.';
         $secNo = []; foreach (negocio()['SECCIONES_INV'] as $s) if (!isset($secIncl[$s[0]])) $secNo[] = $s[1];
         $res = ['ok' => true, 'desde' => hoy(), 'total' => count($lista), 'iguales' => $igual, 'nuevos' => $nuevos, 'movidos' => $mover, 'mostrar' => $mostrar, 'quitar' => $quitar,
-            'nombresDistintos' => $renombres, 'seccionesSinTocar' => $secNo, 'advertencias' => array_values(array_unique($adv)), 'aplicado' => false];
+            'sinSeccion' => $sinSec, 'nombresDistintos' => $renombres, 'seccionesSinTocar' => $secNo, 'advertencias' => array_values(array_unique($adv)), 'aplicado' => false];
         if (!$aplicar) return $res;
+        if ($sinSec) falla('Falta elegir la sección de ' . count($sinSec) . ' producto(s) nuevo(s).');
+        if ($ignNuevos) { config_guardar('NOMINA_IGNORAR', json_encode(array_values(array_unique(array_merge($ignorar, $ignNuevos))))); }
         if (!$nuevos && !$mover && !$mostrar && !$quitar) { $res['sinCambios'] = true; return $res; }
         nomina_foto_antes(hoy());
         $usados = []; foreach ($prods as $p) $usados[code_key($p['codigo'])] = 1;
@@ -268,7 +282,7 @@ function actualizarNominaInventario($token, $items = [], $aplicar = false) {
                     'activo' => 'TRUE', 'seccion' => $it['sec'], 'nombre_inv' => $it['nombre'], 'orden_inv' => $x['ord'], 'inv_oculto' => '']; continue; }
             $p = $x['p']; $cambio = [];
             if ($x['tipo'] === 'mostrar') $cambio = ['activo' => 'TRUE', 'seccion' => $x['sec'], 'inv_oculto' => '', 'orden_inv' => $x['ord']];
-            elseif ($p['seccion'] !== $x['sec'] || (string)$p['orden_inv'] !== (string)$x['ord']) $cambio = ['seccion' => $x['sec'], 'orden_inv' => $x['ord']];
+            elseif ($p['seccion'] !== $x['sec'] || (!$dte && (string)$p['orden_inv'] !== (string)$x['ord'])) $cambio = ['seccion' => $x['sec'], 'orden_inv' => $x['ord']];
             if ($cambio) cambiar('PRODUCTOS', $p['_row'], $cambio);
         }
         foreach ($quitar as $q) foreach ($prods as $p) if (code_key($p['codigo']) === $q['codigo'] && $p['seccion'] === $q['seccion']) { cambiar('PRODUCTOS', $p['_row'], ['inv_oculto' => 'TRUE']); break; }

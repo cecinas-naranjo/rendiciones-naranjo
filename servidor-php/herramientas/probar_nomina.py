@@ -65,4 +65,25 @@ chk('P1 y P2 siguen iguales tras mover',snap(P1)==antes and snap(P2)==antes2)
 items2=items+[{'seccion':'Productos terminados','codigo':Bq['codigo'],'nombre':Bq['nombre']}]
 r=api('actualizarNominaInventario',tok,items2,True); chk('vuelve el quitado (mostrar)',r['ok'] and len(r['data']['mostrar'])==1 and Bq['codigo'] in {x['codigo'] for x in filas(tok)},r)
 chk('P1 igual otra vez',snap(P1)==antes)
+
+# v417: listado de Mi DTE (sin Sección): lo existente conserva sección y orden; lo nuevo pide sección; lo no vigente/ausente con código se quita
+vis=[x for x in api('getInventario',tok)['data']['filas']]
+real=[x for x in vis if x['codigo'] and str(x['codigo'])[0]!='?']
+dte=[{'seccion':'','codigo':x['codigo'],'nombre':x['nombre'],'dte':True} for x in real if x['codigo']!=real[0]['codigo']]
+dte.append({'seccion':'','codigo':'CARTON9','nombre':'CARTON PRUEBA','dte':True}); dte.append({'seccion':'','codigo':'NUEVO9','nombre':'PRODUCTO DTE NUEVO','dte':True})
+ord0={x['codigo']:(x['seccion'],x['nombre']) for x in vis}
+r=api('actualizarNominaInventario',tok,dte,False,{'dte':True}); d=r['data']
+chk('DTE: pide sección de los 2 nuevos',r['ok'] and d['ok'] and len(d['sinSeccion'])==2 and not d['movidos'],r)
+chk('DTE: quita solo el ausente con código',len(d['quitar'])==1 and d['quitar'][0]['codigo']==str(real[0]['codigo']),d.get('quitar'))
+r=api('actualizarNominaInventario',tok,dte,True,{'dte':True}); chk('DTE: no aplica sin elegir sección',not r['ok'],r)
+asg={'CARTON9':'NO','NUEVO9':'Congelados y cárnicos'}
+r=api('actualizarNominaInventario',tok,dte,False,{'dte':True,'asignar':asg}); d=r['data']
+chk('DTE: elegido → 1 nuevo, sin pendientes',not d['sinSeccion'] and len(d['nuevos'])==1 and d['nuevos'][0]['seccion']=='CONGELADOS',d)
+r=api('actualizarNominaInventario',tok,dte,True,{'dte':True,'asignar':asg}); chk('DTE: aplica',r['ok'] and r['data']['aplicado'],r)
+now={x['codigo']:(x['seccion'],x['nombre']) for x in api('getInventario',tok)['data']['filas']}
+chk('DTE: los demás conservan sección',all(now.get(k)==v for k,v in ord0.items() if k!=real[0]['codigo']))
+chk('DTE: nuevo creado y el ausente quitado','NUEVO9' in now and real[0]['codigo'] not in now)
+r=api('actualizarNominaInventario',tok,dte,False,{'dte':True}); d=r['data']
+chk('DTE: segunda vez ya no pregunta por el CARTON9 (ignorado) ni hay cambios',[x['codigo'] for x in d['sinSeccion']]==[] and not d['nuevos'] and not d['quitar'],d)
+chk('P1 igual tras el listado DTE',snap(P1)==antes)
 print('TODO OK' if ok else 'HAY FALLAS')

@@ -5164,6 +5164,11 @@ function leerProductosPlanilla(ws) {
   const f = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }), T = x => String(x == null ? '' : x).trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), out = [];
   for (let i = 0; i < Math.min(f.length, 15); i++) {
     const cab = f[i].map(T), is = cab.findIndex(x => /^SECCION|^CATEGORIA/.test(x)), ip = cab.findIndex(x => /^(PRODUCTO|DESCRIPCION|NOMBRE)/.test(x)), ic = cab.findIndex(x => /^CODIGO/.test(x)), iu = cab.findIndex(x => /^UNIDAD$/.test(x));
+    const ifa = cab.findIndex(x => /^FAMILIA/.test(x)), ivg = cab.findIndex(x => /^VIGENCIA/.test(x));
+    if (is < 0 && ifa >= 0 && ip >= 0 && ic >= 0) {   // v417: listado de productos de Mi DTE (Código, Descripción, Precio, Impuesto, Familia, Vigencia): sin sección; no vigentes y familias que no son de inventario se omiten
+      for (let j = i + 1; j < f.length; j++) { const nom = String(f[j][ip] || '').replace(/\s+/g, ' ').trim(), cod = String(f[j][ic] || '').trim(), fam = T(f[j][ifa]), vg = ivg >= 0 ? T(f[j][ivg]) : 'TRUE';
+        if (!nom && !cod) continue; if (/^(FALSE|NO|0)$/.test(vg) || /^(HELADOS|COMPRAS|OTROS)$/.test(fam)) continue; out.push({ seccion: '', codigo: cod, nombre: nom, unidad: '', dte: true }); }
+      if (out.length) return out; continue; }
     if (is < 0 || ip < 0) continue;
     for (let j = i + 1; j < f.length; j++) { const nom = String(f[j][ip] || '').trim(), sec = String(f[j][is] || '').trim(), cod = ic >= 0 ? String(f[j][ic] || '').trim() : '';
       if (!nom && !cod) continue; out.push({ seccion: sec, codigo: cod, nombre: nom, unidad: iu >= 0 ? String(f[j][iu] || '').trim() : '' }); }
@@ -5176,32 +5181,36 @@ function actualizarProductosUI(alTerminar) {
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="sheet ancha" role="dialog" aria-modal="true" aria-label="Actualizar productos"><div class="grip"></div><div class="body">
     <div style="font-weight:700;font-size:19px;margin-bottom:4px">Actualizar productos desde una planilla</div>
-    <div class="muted" style="margin-bottom:8px">La planilla debe traer <b>Sección</b>, <b>Código</b> y <b>Producto</b> (y, si quieres, <b>Unidad</b>: KG o UN). Los productos nuevos se crean, los que cambian de sección se mueven y los que ya no vienen se quitan de la lista. Vale <b>desde hoy</b>: los días anteriores no cambian. No cambia nombres.</div>
+    <div class="muted" style="margin-bottom:8px">La planilla debe traer <b>Sección</b>, <b>Código</b> y <b>Producto</b> (y, si quieres, <b>Unidad</b>: KG o UN). También sirve el listado de productos de Mi DTE tal como baja (Código, Descripción, Familia…): lo que ya está conserva su sección y solo se te pregunta por los nuevos. Los productos nuevos se crean, los que cambian de sección se mueven y los que ya no vienen se quitan de la lista. Vale <b>desde hoy</b>: los días anteriores no cambian. No cambia nombres.</div>
     <div class="row" style="gap:8px;margin-bottom:8px"><button class="btn ghost sm" id="apB" type="button">Bajar la lista actual</button></div>
     <label class="f" for="apA">Planilla (Excel)</label><input class="in" type="file" id="apA" accept=".xlsx,.xls,.csv">
     <div id="apH" style="margin-top:8px"></div><div id="apR" style="margin-top:8px"></div>
     <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" id="apX" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="apOk" type="button" disabled>Aplicar desde hoy</button></div></div></div>`;
   document.body.appendChild(ov);
   const cerrar = () => cerrarHoja(ov); $('#apX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
-  let wb = null, items = [];
+  let wb = null, items = [], elegidas = {};
+  const dteModo = () => items.length && items.every(x => x.dte), opciones = () => ({ dte: dteModo(), asignar: elegidas });
   const li = (t, a, cls) => a.length ? `<details class="mas" style="margin-top:6px"${cls === 'q' ? ' open' : ''}><summary><b>${a.length}</b> ${t}</summary>${a.map(x => `<div>${x}</div>`).join('')}</details>` : '';
   const previa = async () => {
     const hoja = $('#apS', ov) ? $('#apS', ov).value : wb.SheetNames[0];
-    items = leerProductosPlanilla(wb.Sheets[hoja]); $('#apOk', ov).disabled = true;
+    items = leerProductosPlanilla(wb.Sheets[hoja]); elegidas = elegidas || {}; $('#apOk', ov).disabled = true;
     if (!items.length) { $('#apR', ov).innerHTML = '<div class="empty">No encontré productos. La hoja necesita las columnas Sección y Producto.</div>'; return; }
     try {
-      const r = await api('actualizarNominaInventario', S.sess.token, items, false);
+      const r = await api('actualizarNominaInventario', S.sess.token, items, false, opciones());
       if (!r.ok) { $('#apR', ov).innerHTML = `<div class="empty" style="text-align:left"><b>Corrige la planilla:</b>${r.errores.slice(0, 12).map(x => `<div>${esc(x)}</div>`).join('')}</div>`; return; }
-      const cambios = r.nuevos.length + r.movidos.length + r.mostrar.length + r.quitar.length;
+      const cambios = r.nuevos.length + r.movidos.length + r.mostrar.length + r.quitar.length, sinS = r.sinSeccion || [];
+      const selS = c => `<select class="in" data-sc="${esc(c)}" style="width:auto;max-width:230px"><option value="">Elige sección…</option><option value="TERMINADOS">Productos terminados</option><option value="CONGELADOS">Congelados y cárnicos</option><option value="LAMINADOS">Laminados, quesos y verduras</option><option value="CAMARA">Cámara de carnes</option><option value="NO">No va en el inventario</option></select>`;
       $('#apR', ov).innerHTML = `<div><b>${r.total}</b> productos en la planilla · <b>${r.iguales}</b> sin cambios${cambios ? '' : ' · <b style="color:#15803d">todo calza, no hay nada que actualizar</b>'}</div>
         ${r.seccionesSinTocar.length ? `<div class="muted" style="margin-top:4px">La planilla no trae: ${esc(r.seccionesSinTocar.join(', '))}. Esas secciones no se tocan.</div>` : ''}
         ${r.advertencias.length ? `<div style="margin-top:6px;color:#b45309">${r.advertencias.map(x => '⚠ ' + esc(x)).join('<br>')}</div>` : ''}
+        ${sinS.length ? `<div style="margin-top:8px;padding:8px;border:1px solid #f0b429;border-radius:8px;background:#fffbeb"><b>${sinS.length} producto${sinS.length === 1 ? '' : 's'} que la app no conoce.</b> Elige dónde va cada uno (o «No va en el inventario»; no se vuelve a preguntar).${sinS.map(x => `<div class="row" style="gap:8px;padding:5px 0;align-items:center"><span class="grow">${esc(x.nombre)} <span class="muted">· ${esc(x.codigo)}</span></span>${selS(x.codigo || x.nombre)}</div>`).join('')}</div>` : ''}
         ${li('nuevos (se crean)', r.nuevos.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}${x.codigo ? ' · ' + esc(x.codigo) : ''}</span>`))}
         ${li('se mueven de sección', r.movidos.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.de)} → ${esc(x.a)}</span>`))}
         ${li('vuelven a mostrarse', r.mostrar.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}</span>`))}
         ${li('se quitan de la lista (no se borran)', r.quitar.map(x => `${esc(x.nombre)} <span class="muted">· ${esc(x.seccion)}${Math.abs(Number(x.stock) || 0) > 0.0001 ? ' · <b style="color:#b45309">stock ' + x.stock + '</b>' : ''}</span>`), 'q')}
         ${li('con nombre distinto al de la app (se mantiene el nombre actual)', r.nombresDistintos.map(x => `${esc(x.actual)} <span class="muted">→ planilla: ${esc(x.planilla)}</span>`))}`;
-      $('#apOk', ov).disabled = !cambios;
+      $('#apOk', ov).disabled = !cambios || sinS.length > 0;
+      $$('select[data-sc]', ov).forEach(sel => { sel.value = elegidas[sel.dataset.sc] || ''; sel.onchange = () => { elegidas[sel.dataset.sc] = sel.value; if (sel.value) previa(); }; });
     } catch (e) { $('#apR', ov).innerHTML = `<div class="empty">${esc(e.message || 'No se pudo revisar.')}</div>`; }
   };
   $('#apA', ov).onchange = async e => {
@@ -5219,7 +5228,7 @@ function actualizarProductosUI(alTerminar) {
   };
   $('#apOk', ov).onclick = async () => {
     const b = $('#apOk', ov), fin = botonOcupado(b, 'Aplicando…');
-    try { const r = await api('actualizarNominaInventario', S.sess.token, items, true); olvidarCache(true); purgarListas(); cerrar();
+    try { const r = await api('actualizarNominaInventario', S.sess.token, items, true, opciones()); olvidarCache(true); purgarListas(); cerrar();
       toast(r.sinCambios ? 'No había cambios.' : `Lista actualizada desde hoy: ${r.nuevos.length} nuevos · ${r.movidos.length + r.mostrar.length} movidos · ${r.quitar.length} quitados ✓`); if (alTerminar) alTerminar(); }
     catch (e) { fin(); toast(e.message || 'No se pudo aplicar.', true); }
   };
