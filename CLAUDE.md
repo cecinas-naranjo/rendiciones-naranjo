@@ -1703,3 +1703,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v427 — «Avance de vendedores» cuenta los folios igual que la ficha (servidor PHP `lib/resumen.php`; hay que desplegar en cPanel)
 - Caso (Javier Robles 21-12): la ficha decía «Venta neta (15 docs)» y Avance «16 de 16». `getAvance` contaba los documentos por el vendedor guardado en la tabla; la ficha/Resumen usan `vendedor_rend` (reclasifica en memoria a Helados, distribuidor, supermercado). Un folio de Javier a un cliente de la base de helados (por RUT, v425) cuenta en Helados en la ficha pero seguía en Javier en Avance. Ahora `getAvance` aplica `vendedor_rend` antes de contar. Sin prueba propia; no visto con datos reales.
+
+## v428 — Los terminales NARANJOT# nunca pasan a Helados (servidor PHP `lib/dias.php`; hay que desplegar en cPanel)
+- Corrección a v425 por aviso del dueño: la regla «cliente de la base de helados → Helados» ahora solo vale para documentos de oficina/bodega (`es_oficina`). Un folio emitido desde un terminal NARANJOT# sigue siendo de su vendedor aunque el cliente también esté en la base de helados (caso Javier Robles 21-12: 15 vs 16 folios). Prueba nueva en `probar_clihel.py`. Si la vendedora de helados emite desde un NARANJOT#, hay que asignarle ese terminal a su usuario. Solo SQLite.
