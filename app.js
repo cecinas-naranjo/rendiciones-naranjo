@@ -3437,7 +3437,10 @@ function leerLibro(buf) {
     if (hi < 0) { const r0 = rows.find(r => r.some(c => String(c).trim() !== '')); if (r0) vistos.push(nombre + ': ' + r0.map(c => String(c).trim()).filter(Boolean).slice(0, 8).join(' | ')); continue; }
     const head = rows[hi].map(h => norm(h));
     if (head.includes('cliente') && head.includes('monto factura') && head.includes('saldo a credito'))
-      return { tipo: 'creditos', ...leerRegistroCreditos(rows, hi, head) };
+    { // v433: el mismo archivo trae la hoja CHEQUES (cartera y protestados): se carga junto con los créditos
+      const ch = []; let hay = false;
+      wb.SheetNames.forEach(n => { if (n === nombre || hay) return; const f = leerChequesPlanilla(wb.Sheets[n]); if (f.length) { hay = true; ch.push(...f); } });
+      return { tipo: 'creditos', ...leerRegistroCreditos(rows, hi, head), cheques: ch, chequesHoja: hay }; }
     if (head.includes('cliente') && head.includes('monto') && head.some(h => /^¿?pag[oó]\??$/.test(h)))
       return { tipo: 'creditos', filas: leerCreditos(rows, hi, head) };
     const h2 = rows[hi].map(h => encabezado(h));
@@ -3628,7 +3631,8 @@ async function vImportar(m) {
       if (l.tipo === 'creditos' && l.registro) { const r = l.resumen;
         return `<div class="card fcard"><div class="row"><div class="grow"><b>Registro de créditos</b><div class="muted">${esc(l.nombre)}${l.base ? ' · al ' + esc(fechaLarga(l.base)) : ''} · actualiza lo que sigue por cobrar y cierra lo ya pagado</div></div>
           <span class="chip warn">${r.abiertas - r.cheques} por cobrar</span><span class="chip cu">${r.cheques} en cheque</span><span class="chip">${clp(r.monto)}</span></div>
-          <div class="muted" style="margin-top:6px">${r.pagadas.toLocaleString('es-CL')} facturas pagadas (cierran las que estén abiertas)${r.aparte ? ` · ${r.aparte} incobrables o cheques protestados quedan aparte` : ''}</div><div id="res${i}"></div></div>`; }
+          <div class="muted" style="margin-top:6px">${r.pagadas.toLocaleString('es-CL')} facturas pagadas (cierran las que estén abiertas)${r.aparte ? ` · ${r.aparte} incobrables o cheques protestados quedan aparte` : ''}</div>
+          ${l.chequesHoja ? `<div class="muted" style="margin-top:4px">Hoja CHEQUES: <b>${l.cheques.filter(x => x.estado !== 'PROTESTADO').length}</b> cheques en cartera${l.cheques.some(x => x.estado === 'PROTESTADO') ? ` y ${l.cheques.filter(x => x.estado === 'PROTESTADO').length} protestados` : ''} (${clp(l.cheques.reduce((a, x) => a + x.monto, 0))}) · se cargan junto con los créditos</div>` : ''}<div id="res${i}"></div></div>`; }
       if (l.tipo === 'creditos') { const ch = l.filas.filter(x => x.estado === 'CHEQUE'), tot = l.filas.reduce((a, x) => a + x.monto, 0);
         return `<div class="card fcard"><div class="row"><div class="grow"><b>Control de crédito</b><div class="muted">${esc(l.nombre)} · solo los documentos que siguen abiertos</div></div>
           <span class="chip warn">${l.filas.length - ch.length} por cobrar</span><span class="chip cu">${ch.length} en cheque</span><span class="chip">${clp(tot)}</span></div><div id="res${i}"></div></div>`; }
@@ -3658,7 +3662,7 @@ async function vImportar(m) {
       const NOM = { dte: 'Ventas Diarias', detalle: 'Informe de ventas (kilos)', creditos: 'Control de crédito' };
       const nomL = l => l.registro ? 'Registro de créditos' : NOM[l.tipo];
       const items = leidos.map((l, i) => [l, i]).filter(([l]) => !l.error);
-      let T = 0, D = 0; items.forEach(([l]) => T += lotesDe(l).length);
+      let T = 0, D = 0; items.forEach(([l]) => T += lotesDe(l).length + (l.registro && l.chequesHoja ? 1 : 0));
       const pp = document.createElement('div'); pp.className = 'card impp run';
       pp.innerHTML = `<div class="row"><span class="spin" id="impsp"></span><b class="grow" id="impt">Guardando en la base de datos…</b><span class="muted" id="impn">0%</span></div>
         <div class="pbar"><i id="impb"></i></div>
@@ -3682,8 +3686,15 @@ async function vImportar(m) {
                 ['nuevos', 'actualizados', 'saltados', 'duplicados', 'cerrados', 'reabiertos', 'aparte', 'sinCambios'].forEach(c => r[c] += x[c] || 0);
                 r.conRut = x.conRut; r.sinRut = x.sinRut; r.sinRutClientes = x.sinRutClientes;
               }
+              let chTxt = '';
+              if (l.chequesHoja) {
+                paso(i, 'run', 'Cheques…');
+                try { const c = await api('cargarChequesCartera', S.sess.token, l.cheques, true, { completa: true }); D++; barra(0);
+                  chTxt = `<br>Cheques: <b>${c.nuevos}</b> nuevos en cartera${c.yaEstaban ? ` · ${c.yaEstaban} ya estaban` : ''}${c.cobrados ? ` · ${c.cobrados} dados por cobrados` : ''}${c.protestados ? ` · ${c.protestados} protestados` : ''}.`; }
+                catch (e) { D++; chTxt = `<br><b>Los cheques no se pudieron cargar:</b> ${esc(e.message)}`; errores.push('Cheques (' + l.nombre + '): ' + e.message); }
+              }
               $('#res' + i).innerHTML = `<div class="alert ok" style="margin-bottom:0">Créditos nuevos: <b>${r.nuevos}</b> · actualizados: <b>${r.actualizados}</b>${r.reabiertos ? ` (${r.reabiertos} se reabrieron)` : ''} · cerrados por pago: <b>${r.cerrados}</b>${r.aparte ? ` · pasaron a aparte: ${r.aparte}` : ''}${r.sinCambios ? ` · sin cambios: ${r.sinCambios}` : ''}.
-                <b>${r.conRut}</b> ya tienen RUT${r.sinRut ? `, <b>${r.sinRut}</b> no` : ''}.</div>${r.sinRut ? `<button class="btn ghost sm" style="margin-top:8px" data-sinrut>Completar RUT de ${r.sinRutClientes.length} cliente${r.sinRutClientes.length > 1 ? 's' : ''}</button>` : ''}`;
+                <b>${r.conRut}</b> ya tienen RUT${r.sinRut ? `, <b>${r.sinRut}</b> no` : ''}.${chTxt}</div>${r.sinRut ? `<button class="btn ghost sm" style="margin-top:8px" data-sinrut>Completar RUT de ${r.sinRutClientes.length} cliente${r.sinRutClientes.length > 1 ? 's' : ''}</button>` : ''}`;
             } else {
             r = await api('cargarCreditos', S.sess.token, l.filas);
             $('#res' + i).innerHTML = `<div class="alert ok" style="margin-bottom:0">Cargados <b>${r.nuevos}</b> documentos nuevos${r.actualizados ? ` y actualizados ${r.actualizados}` : ''}${r.saltados || r.duplicados ? ` (${[r.saltados ? r.saltados + ' sin folio o monto' : '', r.duplicados ? r.duplicados + ' repetidos en el archivo' : ''].filter(Boolean).join(', ')}: omitidos)` : ''}.

@@ -47,6 +47,17 @@ chk('el aparte no cuenta como deuda',deuda('REG CLIENTE DOS') is None or deuda('
 r=api('cargarCreditos',tok,[fila(81003,'REG CLIENTE DOS',70000)],opc)['data']; chk('si la planilla lo vuelve a abrir, se reabre',r['reabiertos']==1,r)
 chk('y vuelve a ser deuda',deuda('REG CLIENTE DOS')['deuda']==70000,deuda('REG CLIENTE DOS'))
 h=api('historialCreditos',tok); chk('historial responde',h['ok'],h)
+# v433: la hoja CHEQUES del mismo archivo se carga junto con los créditos
+api('cargarCreditos',tok,[fila(81003,'REG CLIENTE DOS',70000,'CHEQUE',chequeNumero='555',chequeBanco='santander',chequeFecha='2026-07-01',recepcion='2026-06-01')],opc)
+def chq(num,monto,cli,est='CARTERA'): return {'empresa':'CARNES SPA','recibido':'2026-06-01','cliente':cli,'monto':monto,'fechaCheque':'2026-07-01','banco':'SANTANDER','numero':num,'folios':'81003','estado':est}
+r=api('cargarChequesCartera',tok,[chq('555',70000,'REG CLIENTE DOS'),chq('777',33000,'OTRO CLIENTE'),chq('888',44000,'PROT CLIENTE','PROTESTADO')],True,{'completa':True}); chk('cheques cargados',r['ok'],r)
+lst=api('listarCheques',tok)['data']['cheques']
+chk('el cheque 555 no sale duplicado (ya es crédito del registro)',len([x for x in lst if x['numero']=='555' and x['clave'][0] in 'PX'])==1,[x['clave'] for x in lst if x['numero']=='555'])
+chk('el 777 y el protestado 888 sí salen',len([x for x in lst if x['numero'] in ('777','888')])==2,[x['numero'] for x in lst])
+r=api('cargarChequesCartera',tok,[chq('555',70000,'REG CLIENTE DOS'),chq('888',44000,'PROT CLIENTE','PROTESTADO')],True,{'completa':True})['data']
+chk('el 777 que ya no viene en cartera se da por cobrado',r['cobrados']==1,r)
+lst=api('listarCheques',tok)['data']['cheques']; x7=[x for x in lst if x['numero']=='777']
+chk('777 queda COBRADO',x7 and x7[0]['estado']=='COBRADO',x7)
 # la planilla de control antigua sigue funcionando igual
 r=api('cargarCreditos',tok,[{'tipo':'Factura','folio':'81099','cliente':'VIEJO','fecha':'2026-05-01','monto':1000,'estado':'CREDITO'}])['data']
 chk('formato antiguo sin cambios',r['nuevos']==1 and r['cerrados']==0,r)

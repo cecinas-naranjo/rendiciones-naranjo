@@ -146,7 +146,9 @@ function cheques_todos(): array {
         $poner('P|' . $x['folio_key'], ['origen' => 'Planilla de control', 'rut' => $x['rut'] ? rut_fmt($x['rut']) : '', 'cliente' => $razon($x['rut'], $x['cliente_excel']),
             'documento' => trim(str_replace(' Electrónica', '', (string)$x['tipo']) . ' ' . $x['folio']), 'monto' => $x['monto'], 'numero' => (string)($x['cheque_numero'] ?? ''), 'banco' => (string)($x['cheque_banco'] ?? ''), 'recibido' => (string)$x['recepcion'],
             'fechaCheque' => (string)($x['cheque_fecha'] ?? ''), 'vendedor' => $x['vendedor'] ?: '', 'titular' => '', 'obs' => $x['metodo'] ?: '']); }
+    $numP = []; foreach ($out as $o) if (strpos($o['clave'], 'P|') === 0 && ltrim(trim((string)$o['numero']), '0') !== '') $numP[ltrim(trim((string)$o['numero']), '0')] = true;
     foreach (cheques_cargados() as $k => $x) {                               // cheques cargados desde la planilla de cheques (no tocan deudas)
+        if (isset($numP[ltrim(trim((string)($x['numero'] ?? '')), '0')]) && ltrim(trim((string)($x['numero'] ?? '')), '0') !== '') continue;   // v433: el mismo cheque ya sale como crédito del registro
         $esRut = (bool)preg_match('/^\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]$/', trim((string)($x['cliente'] ?? ''))); $rutX = $esRut ? trim($x['cliente']) : '';
         $poner('X|' . $k, ['origen' => 'Planilla de cheques', 'rut' => $rutX ? rut_fmt($rutX) : '', 'cliente' => $esRut ? $razon($rutX, $rutX) : (string)($x['cliente'] ?? ''), 'documento' => $x['folios'] ? 'Folio ' . $x['folios'] : 'Cheque',
             'monto' => $x['monto'], 'numero' => (string)($x['numero'] ?? ''), 'banco' => (string)($x['banco'] ?? ''), 'recibido' => (string)($x['recibido'] ?? ''),
@@ -158,7 +160,8 @@ function cheques_todos(): array {
 function cheques_cargados(): array { return json_decode((string)config_leer('CHEQUES_CARGADOS'), true) ?: []; }
 /** filas = [{empresa, recibido, cliente, monto, fechaCheque, banco, numero, folios, estado: CARTERA|PROTESTADO}]. Recargar no duplica (misma clave = se reemplaza).
  *  Con aplicar=false solo cuenta. Un cheque ya marcado COBRADO en la app no se vuelve a cartera. */
-function cargarChequesCartera($token, $filas = [], $aplicar = false) {
+function cargarChequesCartera($token, $filas = [], $aplicar = false, $opc = []) {
+    $completa = is_array($opc) && !empty($opc['completa']);   // v433: la hoja trae TODOS los cheques; los que ya no vienen en cartera se dan por cobrados
     $u = auth($token, ['RENDICION', 'SUPERVISOR']);
     $filas = is_array($filas) ? $filas : []; if (count($filas) > 1500) falla('Son demasiados cheques de una vez (máximo 1.500).');
     $nuevos = []; $prot = []; $descartados = [];
@@ -172,13 +175,16 @@ function cargarChequesCartera($token, $filas = [], $aplicar = false) {
         $nuevos[$k] = $x; if (strtoupper((string)($f['estado'] ?? '')) === 'PROTESTADO') $prot[] = 'X|' . $k;
     }
     $ya = cheques_cargados(); $repetidos = count(array_intersect_key($nuevos, $ya));
-    $res = ['aplicado' => false, 'total' => count($nuevos), 'nuevos' => count($nuevos) - $repetidos, 'yaEstaban' => $repetidos, 'protestados' => count($prot),
+    $estX = []; foreach (leer('CHEQUES_ESTADO') as $e) $estX[$e['clave']] = true;
+    $seCobraron = []; if ($completa) foreach ($ya as $k => $x) if (!isset($nuevos[$k]) && !isset($estX['X|' . $k])) $seCobraron[] = 'X|' . $k;
+    $res = ['aplicado' => false, 'cobrados' => count($seCobraron), 'total' => count($nuevos), 'nuevos' => count($nuevos) - $repetidos, 'yaEstaban' => $repetidos, 'protestados' => count($prot),
             'monto' => array_sum(array_column($nuevos, 'monto')), 'descartados' => $descartados];
     if (!$aplicar) return $res;
-    con_candado(function () use ($nuevos, $prot, $u) {
+    con_candado(function () use ($nuevos, $prot, $u, $seCobraron) {
         $cur = cheques_cargados(); foreach ($nuevos as $k => $x) $cur[$k] = $x; config_guardar('CHEQUES_CARGADOS', json_encode($cur, JSON_UNESCAPED_UNICODE));
         $ex = []; foreach (leer('CHEQUES_ESTADO') as $e) $ex[$e['clave']] = true; $filasEst = [];
         foreach ($prot as $c) if (!isset($ex[$c])) $filasEst[] = ['clave' => $c, 'estado' => 'PROTESTADO', 'fecha' => hoy(), 'registrado_por' => $u['usuario'], 'registrado' => ahora(), 'obs' => 'Según planilla de cheques'];
+        foreach ($seCobraron as $c) if (!isset($ex[$c])) $filasEst[] = ['clave' => $c, 'estado' => 'COBRADO', 'fecha' => hoy(), 'registrado_por' => $u['usuario'], 'registrado' => ahora(), 'obs' => 'Cobrado según planilla'];
         if ($filasEst) agregar('CHEQUES_ESTADO', $filasEst);
     });
     error_log('cargarChequesCartera por ' . $u['usuario'] . ': ' . count($nuevos) . ' cheques');
