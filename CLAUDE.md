@@ -1718,3 +1718,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 - Pantalla Caja chica: selector Todas / Bodega / Fábrica (`S.ccCaja`). En «Todas» se ven los saldos de cada caja y cada fila lleva su etiqueta; en una caja solo lo suyo. Los botones «Sacar caja chica», «Anotar un gasto» y «Reponer» abren con esa caja ya elegida (o piden elegirla). Los gastos de los vendedores no pertenecen a una caja: la caja es de dónde sale la plata al reponer.
 - Los movimientos hechos antes de este cambio quedan «Sin asignar» (no se reasignan: se borran con la × y se anotan de nuevo). No cambia el efectivo a depositar (la plata sacada es la misma, solo se rotula).
 - Prueba: `probar_bloque8.py` (cajas separadas, sin caja se rechaza, caja inválida). Solo SQLite; la creación de la columna en MySQL real y la pantalla no están probadas.
+
+## v431 — Lo antiguo de Caja chica sin caja cuenta como Bodega (servidor PHP `lib/caja.php` + app.js, sw.js; hay que desplegar en cPanel)
+- Pedido del dueño: lo que estaba como «Sin asignar» era de la caja de Bodega. `getCajaChica` trata todo movimiento sin caja como `BODEGA` (no hay que reasignar ni tocar la base); desaparece el botón y el saldo «Sin asignar». Solo sintaxis verificada.

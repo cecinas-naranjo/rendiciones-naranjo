@@ -2,7 +2,7 @@
 // Bloque 8: caja chica y pozo de monedas. Port de getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica,
 // getPozoMonedas, guardarDepositoMonedas y borrarDepositoMonedas.
 
-/** v430: la caja chica se separa en dos cajas: BODEGA y FABRICA. Cada movimiento lleva su caja; los antiguos sin caja salen como «Sin asignar». */
+/** v430: la caja chica se separa en dos cajas: BODEGA y FABRICA. Cada movimiento lleva su caja; los antiguos sin caja cuentan como BODEGA (v431). */
 const CAJAS_CC = ['BODEGA' => 'Bodega', 'FABRICA' => 'Fábrica'];
 function asegurar_col_caja(): void {
     static $ok = false; if ($ok) return; $ok = true;
@@ -30,7 +30,7 @@ function getCajaChica($token) {
     $movs = [];
     foreach (leer('CAJA_CHICA') as $x) {
         $m = ['id' => (string)$x['id'], 'fecha' => norm_fecha($x['fecha']), 'tipo' => $x['tipo'], 'fechaGasto' => norm_fecha($x['fecha_gasto']), 'vendedor' => $x['vendedor'] ?: '', 'nombre' => $nom[$x['vendedor']] ?? ($x['vendedor'] ?: ''),
-            'monto' => r0(num($x['monto'])), 'obs' => $x['obs'] ?: '', 'por' => $nom[$x['registrado_por']] ?? ($x['registrado_por'] ?: ''), 'registrado' => $x['registrado'] ?: '', 'billetes' => null, 'caja' => isset(CAJAS_CC[$x['caja'] ?? '']) ? $x['caja'] : ''];
+            'monto' => r0(num($x['monto'])), 'obs' => $x['obs'] ?: '', 'por' => $nom[$x['registrado_por']] ?? ($x['registrado_por'] ?: ''), 'registrado' => $x['registrado'] ?: '', 'billetes' => null, 'caja' => isset(CAJAS_CC[$x['caja'] ?? '']) ? $x['caja'] : 'BODEGA'];
         if ($x['tipo'] === 'INGRESO' || $x['tipo'] === 'REPOSICION') $m['billetes'] = ['20000' => r0(num($x['b20000'])), '10000' => r0(num($x['b10000'])), '5000' => r0(num($x['b5000'])), '2000' => r0(num($x['b2000'])), '1000' => r0(num($x['b1000']))];
         if ($x['tipo'] === 'REPOSICION') $m['detalle'] = gastos_detalle($m['fechaGasto'], $m['vendedor']);
         $movs[] = $m;

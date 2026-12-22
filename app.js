@@ -4850,7 +4850,7 @@ function pedirMonto(titulo, detalle, monto, conNota, alOk) {
 /** v150: elegir un día, ver cuánto efectivo se recaudó y sacar un monto para la caja chica. */
 /** v430: cajas chicas separadas (Bodega / Fábrica). Select con la caja; `pre` va primero si ya se sabe. */
 const CAJAS_CC = [['BODEGA', 'Bodega'], ['FABRICA', 'Fábrica']];
-const cajaNom = k => (CAJAS_CC.find(c => c[0] === k) || [0, 'Sin asignar'])[1];
+const cajaNom = k => (CAJAS_CC.find(c => c[0] === k) || [0, 'Bodega'])[1];
 const opcCaja = pre => pre && CAJAS_CC.some(c => c[0] === pre) ? CAJAS_CC.filter(c => c[0] === pre).concat(CAJAS_CC.filter(c => c[0] !== pre)) : [['', 'Elige la caja…']].concat(CAJAS_CC);
 function sacarCajaChica(fecha0, alOk, caja0) {
   const ov = document.createElement('div'); ov.className = 'ov'; const hoy = hoyCL(), BIL = [20000, 10000, 5000, 2000, 1000];
