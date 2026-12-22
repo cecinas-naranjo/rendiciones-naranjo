@@ -393,6 +393,7 @@ CREATE TABLE IF NOT EXISTS `CAJA_CHICA` (
   `b5000` DECIMAL(18,4) NULL,
   `b2000` DECIMAL(18,4) NULL,
   `b1000` DECIMAL(18,4) NULL,
+  `caja` VARCHAR(255) NULL,
   KEY `i_fecha` (`fecha`),
   KEY `i_fecha_gasto` (`fecha_gasto`),
   KEY `i_vendedor` (`vendedor`)

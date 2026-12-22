@@ -4848,12 +4848,17 @@ function pedirMonto(titulo, detalle, monto, conNota, alOk) {
   };
 }
 /** v150: elegir un día, ver cuánto efectivo se recaudó y sacar un monto para la caja chica. */
-function sacarCajaChica(fecha0, alOk) {
+/** v430: cajas chicas separadas (Bodega / Fábrica). Select con la caja; `pre` va primero si ya se sabe. */
+const CAJAS_CC = [['BODEGA', 'Bodega'], ['FABRICA', 'Fábrica']];
+const cajaNom = k => (CAJAS_CC.find(c => c[0] === k) || [0, 'Sin asignar'])[1];
+const opcCaja = pre => pre && CAJAS_CC.some(c => c[0] === pre) ? CAJAS_CC.filter(c => c[0] === pre).concat(CAJAS_CC.filter(c => c[0] !== pre)) : [['', 'Elige la caja…']].concat(CAJAS_CC);
+function sacarCajaChica(fecha0, alOk, caja0) {
   const ov = document.createElement('div'); ov.className = 'ov'; const hoy = hoyCL(), BIL = [20000, 10000, 5000, 2000, 1000];
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Sacar caja chica"><div class="grip"></div><div class="body">
     <div style="font-weight:700;font-size:19px;margin-bottom:4px">Sacar caja chica del efectivo</div>
     <div class="muted" style="margin-bottom:10px">Elige el día y cuánto sacas de cada tipo de billete contado. Se descuenta, con ese mismo detalle, del efectivo a depositar de ese día.</div>
-    <label class="f" for="scD">Día</label><input class="in" type="date" id="scD" max="${hoy}" value="${fecha0 || hoy}">
+    <label class="f" for="scC">¿Para qué caja chica?</label><select class="in" id="scC">${opcCaja(caja0).map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>
+    <label class="f" for="scD" style="margin-top:10px">Día</label><input class="in" type="date" id="scD" max="${hoy}" value="${fecha0 || hoy}">
     <div class="dbox" style="margin:10px 0"><span>Billetes disponibles ese día</span><b id="scE">…</b><small id="scS"></small></div>
     <div class="bill">${BIL.map(b => `<label><span>${clp(b)}</span><input class="in n" inputmode="numeric" data-sb="${b}" placeholder="0" aria-label="Total que se saca en billetes de ${clp(b)}"><em class="sub" data-sd="${b}"></em></label>`).join('')}</div>
     <div class="dbox" style="margin:10px 0"><span>Total caja chica</span><b id="scT">$0</b></div>
@@ -4875,10 +4880,11 @@ function sacarCajaChica(fecha0, alOk) {
     catch (x) { disp = {}; $('#scE', ov).textContent = '—'; $('#scS', ov).textContent = String(x.message || x); } };
   $('#scD', ov).onchange = cargar; cargar(); setTimeout(() => { const i = $('[data-sb]', ov); if (i) i.focus(); }, 60);
   $('#scOk', ov).onclick = async () => {
+    if (!$('#scC', ov).value) return toast('Elige si es la caja chica de Bodega o de Fábrica.', true);
     const { cant, total } = montos(); if (!(total > 0)) return toast('Escribe cuánto sacas de cada billete.', true);
     if (!pintar()) return toast('Revisa los billetes: cada monto debe ser múltiplo de su billete y no pasar lo disponible.', true);
     const b = $('#scOk', ov), fin = botonOcupado(b, 'Guardando…');
-    try { const o = await api('guardarCajaChica', S.sess.token, 'INGRESO', { fecha: $('#scD', ov).value, billetes: cant, obs: $('#scN', ov).value }); olvidarCache(true); purgarListas(); toast(o.aviso || 'Caja chica anotada', !!o.aviso); cerrar(); await alOk(); } catch (e) { fin(); throw e; }
+    try { const o = await api('guardarCajaChica', S.sess.token, 'INGRESO', { caja: $('#scC', ov).value, fecha: $('#scD', ov).value, billetes: cant, obs: $('#scN', ov).value }); olvidarCache(true); purgarListas(); toast(o.aviso || 'Caja chica anotada', !!o.aviso); cerrar(); await alOk(); } catch (e) { fin(); throw e; }
   };
 }
 /** v403: reponer gastos con el detalle de billetes (lo que no es billete queda como monedas). */
@@ -4889,7 +4895,8 @@ function reponerGastos(x, alOk) {
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Reponer gastos"><div class="grip"></div><div class="body">
     <div style="font-weight:700;font-size:19px;margin-bottom:4px">Reponer gastos de ${esc(x.n)}</div>
     <div class="muted" style="margin-bottom:10px">Gastos del ${esc(fechaCortaTxt(x.f))}. Se suma a la rendición de ese día y baja el saldo de la caja chica. Anota cuánto entregas de cada billete; lo que falte para el monto se toma como monedas.</div>
-    <label class="f" for="rpM">Monto a reponer</label><input class="in n" inputmode="numeric" id="rpM" value="${esc(String(x.m))}">
+    <label class="f" for="rpC">¿De qué caja chica sale?</label><select class="in" id="rpC">${opcCaja(x.c).map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>
+    <label class="f" for="rpM" style="margin-top:10px">Monto a reponer</label><input class="in n" inputmode="numeric" id="rpM" value="${esc(String(x.m))}">
     <div class="bill" style="margin-top:10px">${BIL.map(b => `<label><span>${clp(b)}</span><input class="in n" inputmode="numeric" data-rb="${b}" placeholder="0" aria-label="Total en billetes de ${clp(b)}"><em class="sub" data-rd="${b}"></em></label>`).join('')}</div>
     <div class="dbox" style="margin:10px 0"><span>Monedas (lo que falta)</span><b id="rpMo">$0</b></div>
     <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" id="rpX" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="rpOk" type="button">Reponer</button></div></div></div>`;
@@ -4901,10 +4908,11 @@ function reponerGastos(x, alOk) {
     if (t > mt) ok = false; $('#rpMo', ov).textContent = t > mt ? 'Billetes de más' : clp(mt - t); return { mt, t, cant, ok }; };
   ov.addEventListener('input', calc); calc(); setTimeout(() => { const i = $('[data-rb]', ov); if (i) i.focus(); }, 60);
   $('#rpOk', ov).onclick = async () => { const { mt, t, cant, ok } = calc();
+    if (!$('#rpC', ov).value) return toast('Elige de qué caja chica sale: Bodega o Fábrica.', true);
     if (!(mt > 0)) return toast('Escribe el monto.', true); if (!ok) return toast('Revisa los billetes: múltiplos de cada billete y sin pasar el monto.', true);
     if (t === 0 && mt >= 1000) return toast('Anota con qué billetes se repone.', true);
     const b = $('#rpOk', ov), fin = botonOcupado(b, 'Guardando…');
-    try { const o = await api('guardarCajaChica', S.sess.token, 'REPOSICION', { fechaGasto: x.f, vendedor: x.v, monto: mt, billetes: cant }); olvidarCache(true); purgarListas(); toast(o.aviso || 'Reposición anotada', !!o.aviso); cerrar(); await alOk(); } catch (e) { fin(); throw e; } };
+    try { const o = await api('guardarCajaChica', S.sess.token, 'REPOSICION', { caja: $('#rpC', ov).value, fechaGasto: x.f, vendedor: x.v, monto: mt, billetes: cant }); olvidarCache(true); purgarListas(); toast(o.aviso || 'Reposición anotada', !!o.aviso); cerrar(); await alOk(); } catch (e) { fin(); throw e; } };
 }
 /** v171: hoja con campos para anotar un gasto de la caja chica o un depósito de monedas. campos: [{id, label, tipo, ph, valor, opciones}] */
 /** Cambiar cómo pagó un cobro ya registrado (efectivo / transferencia / cheque). */
@@ -5087,28 +5095,32 @@ const detalleGastos = l => (l || []).length ? `<div class="muted" style="margin-
 async function vCajaChica(m) {
   const r = await api('getCajaChica', S.sess.token), puede = S.sess.rol !== 'GERENCIA';
   const llamar = async (fn, ...a) => { const x = await api(fn, S.sess.token, ...a); olvidarCache(true); purgarListas(); return x; };
+  const cj = r.cajas || {}, sel = S.ccCaja || '', key = sel === 'SIN' ? '' : sel, k0 = sel === '' ? r : (cj[key] || { saldo: 0, ingresos: 0, repuesto: 0, gastosCaja: 0 }), pre = CAJAS_CC.some(c => c[0] === sel) ? sel : '';
+  const delC = x => !sel || (x.caja || '') === key, chipC = x => !sel ? `<span class="chip ${x.caja ? 'ok' : 'warn'}">${cajaNom(x.caja || '')}</span> ` : '';
   render(m, `<h2>Caja chica</h2>
-    
-    <div class="kpis"><div class="cash"><span>Saldo de caja chica</span><b>${clp(r.saldo)}</b>${r.saldo < 0 ? '<small>Falta anotar plata que entró a la caja</small>' : ''}</div>
-      <div><span>Ha entrado</span><b>${clp(r.ingresos)}</b></div><div><span>Repuesto a vendedores</span><b>${clp(r.repuesto)}</b></div><div><span>Gastos de la caja</span><b>${clp(r.gastosCaja || 0)}</b></div></div>
+    <div class="seg" role="tablist" aria-label="Caja chica" style="margin:6px 0 12px"><button type="button" data-cc="" class="${sel === '' ? 'on' : ''}">Todas</button>${CAJAS_CC.map(c => `<button type="button" data-cc="${c[0]}" class="${sel === c[0] ? 'on' : ''}">${c[1]}</button>`).join('')}${cj[''] ? `<button type="button" data-cc="SIN" class="${sel === 'SIN' ? 'on' : ''}">Sin asignar</button>` : ''}</div>
+    ${!sel ? `<div class="kpis" style="margin-bottom:8px">${CAJAS_CC.map(c => `<div><span>Saldo · ${c[1]}</span><b>${clp((cj[c[0]] || {}).saldo || 0)}</b></div>`).join('')}${cj[''] ? `<div><span>Saldo · Sin asignar</span><b>${clp(cj[''].saldo)}</b></div>` : ''}</div>` : ''}
+    <div class="kpis"><div class="cash"><span>Saldo de caja chica${sel ? ' · ' + cajaNom(sel === 'SIN' ? '' : sel) : ' (total)'}</span><b>${clp(k0.saldo)}</b>${k0.saldo < 0 ? '<small>Falta anotar plata que entró a la caja</small>' : ''}</div>
+      <div><span>Ha entrado</span><b>${clp(k0.ingresos)}</b></div><div><span>Repuesto a vendedores</span><b>${clp(k0.repuesto)}</b></div><div><span>Gastos de la caja</span><b>${clp(k0.gastosCaja || 0)}</b></div></div>
     ${puede ? '<div class="row" style="margin:12px 0;gap:8px;flex-wrap:wrap"><button class="btn cu" id="ccIn" type="button">+ Sacar caja chica del efectivo de un día</button><button class="btn ghost" id="ccGa" type="button">+ Anotar un gasto de la caja chica</button></div>' : ''}
     <h3>Por día ${r.pendientes.length ? `<small class="muted">· faltan reponer ${clp(r.pendientes.reduce((t, x) => t + x.falta, 0))}</small>` : ''}</h3>
     ${(r.dias || []).length ? r.dias.map(d => `<section class="ccd"><header class="ccdh"><b>${fechaLarga(d.fecha)}</b>${d.estado === 'CERRADA' ? ' <span class="muted">· día cerrado</span>' : ''}
       <span class="grow"></span>${d.gastos ? `<span class="chip ${d.falta ? 'warn' : 'ok'}">${d.falta ? 'Falta reponer ' + clp(d.falta) : 'Repuesto ✓'}</span>` : ''}</header>
       ${d.vendedores.length ? `<div class="ccs"><div class="ccst">Gastos de vendedores</div>${d.vendedores.map(x => `<div class="ccr"><span class="grow"><b>${esc(x.nombre)}</b>
         <div class="muted">Gastó ${clp(x.gastos)}${x.repuesto ? ' · repuesto ' + clp(x.repuesto) : ''}</div>${detalleGastos(x.detalle)}
-        ${x.repos.map(q => `<div class="muted">Repuesto ${clp(q.monto)} el ${fcorta(q.fecha)}${detBil(q.billetes, q.monto)}${puede ? ` <button class="x" type="button" data-d="${esc(q.id)}" aria-label="Borrar reposición">×</button>` : ''}</div>`).join('')}</span>
-        <b class="ccm">${x.falta ? clp(x.falta) : '✓'}</b>${puede && x.falta ? `<button class="btn cu sm" type="button" data-f="${d.fecha}" data-v="${esc(x.vendedor)}" data-n="${esc(x.nombre)}" data-m="${x.falta}">Reponer</button>` : '<span></span>'}</div>`).join('')}
+        ${x.repos.filter(delC).map(q => `<div class="muted">${chipC(q)}Repuesto ${clp(q.monto)} el ${fcorta(q.fecha)}${detBil(q.billetes, q.monto)}${puede ? ` <button class="x" type="button" data-d="${esc(q.id)}" aria-label="Borrar reposición">×</button>` : ''}</div>`).join('')}</span>
+        <b class="ccm">${x.falta ? clp(x.falta) : '✓'}</b>${puede && x.falta ? `<button class="btn cu sm" type="button" data-f="${d.fecha}" data-v="${esc(x.vendedor)}" data-n="${esc(x.nombre)}" data-m="${x.falta}" data-c="${esc(pre)}">Reponer</button>` : '<span></span>'}</div>`).join('')}
         <div class="ccsum"><span>Total del día</span><span>Gastado <b>${clp(d.gastos)}</b> · Repuesto <b>${clp(d.repuesto)}</b> · Falta <b>${clp(d.falta)}</b></span></div></div>` : ''}
-      ${d.gastosCaja.length ? `<div class="ccs"><div class="ccst">Gastos de la caja chica</div>${d.gastosCaja.map(x => `<div class="ccr"><span class="grow">${esc(x.obs)}<div class="muted">${esc(x.por)}</div></span><b class="ccm">− ${clp(x.monto)}</b>${puede ? `<button class="x" type="button" data-d="${esc(x.id)}" aria-label="Borrar">×</button>` : '<span></span>'}</div>`).join('')}</div>` : ''}
-      ${d.ingresos.length ? `<div class="ccs"><div class="ccst">Plata sacada del efectivo</div>${d.ingresos.map(x => `<div class="ccr"><span class="grow">${[20000, 10000, 5000, 2000, 1000].filter(b => x.billetes && x.billetes[b]).map(b => x.billetes[b] + ' × ' + clp(b)).join(' · ') || 'Caja chica'}${x.obs ? ' · ' + esc(x.obs) : ''}<div class="muted">${esc(x.por)}</div></span><b class="ccm">+ ${clp(x.monto)}</b>${puede ? `<button class="x" type="button" data-d="${esc(x.id)}" aria-label="Borrar">×</button>` : '<span></span>'}</div>`).join('')}</div>` : ''}
+      ${d.gastosCaja.filter(delC).length ? `<div class="ccs"><div class="ccst">Gastos de la caja chica</div>${d.gastosCaja.filter(delC).map(x => `<div class="ccr"><span class="grow">${chipC(x)}${esc(x.obs)}<div class="muted">${esc(x.por)}</div></span><b class="ccm">− ${clp(x.monto)}</b>${puede ? `<button class="x" type="button" data-d="${esc(x.id)}" aria-label="Borrar">×</button>` : '<span></span>'}</div>`).join('')}</div>` : ''}
+      ${d.ingresos.filter(delC).length ? `<div class="ccs"><div class="ccst">Plata sacada del efectivo</div>${d.ingresos.filter(delC).map(x => `<div class="ccr"><span class="grow">${chipC(x)}${[20000, 10000, 5000, 2000, 1000].filter(b => x.billetes && x.billetes[b]).map(b => x.billetes[b] + ' × ' + clp(b)).join(' · ') || 'Caja chica'}${x.obs ? ' · ' + esc(x.obs) : ''}<div class="muted">${esc(x.por)}</div></span><b class="ccm">+ ${clp(x.monto)}</b>${puede ? `<button class="x" type="button" data-d="${esc(x.id)}" aria-label="Borrar">×</button>` : '<span></span>'}</div>`).join('')}</div>` : ''}
     </section>`).join('') : '<div class="empty">Aún no hay movimientos.</div>'}`);
+  $$('[data-cc]', m).forEach(b => b.onclick = () => { S.ccCaja = b.dataset.cc; ir('cajachica', true); });
   const bi = $('#ccIn', m);
-  if (bi) bi.onclick = () => sacarCajaChica(S.fecha, async () => ir('cajachica', true));
+  if (bi) bi.onclick = () => sacarCajaChica(S.fecha, async () => ir('cajachica', true), pre);
   const bg = $('#ccGa', m);
   if (bg) bg.onclick = () => hojaForm('Gasto de la caja chica', 'Algo que se pagó directo con la plata de la caja chica. Baja el saldo.',
-    [{ id: 'o', label: 'En qué se gastó', ph: 'Ej.: bolsas, artículos de aseo' }, { id: 'm', label: 'Monto', tipo: 'monto', ph: '$ 0' }, { id: 'f', label: 'Día del gasto', tipo: 'fecha', valor: hoyCL() }], 'Guardar gasto',
-    async v => { if (!v.o) throw new Error('Escribe en qué se gastó.'); if (!(v.m > 0)) throw new Error('Escribe el monto.'); await llamar('guardarCajaChica', 'GASTO', { fecha: v.f, monto: v.m, obs: v.o }); toast('Gasto anotado'); ir('cajachica', true); });
+    [{ id: 'c', label: '¿De qué caja chica?', opciones: opcCaja(pre) }, { id: 'o', label: 'En qué se gastó', ph: 'Ej.: bolsas, artículos de aseo' }, { id: 'm', label: 'Monto', tipo: 'monto', ph: '$ 0' }, { id: 'f', label: 'Día del gasto', tipo: 'fecha', valor: hoyCL() }], 'Guardar gasto',
+    async v => { if (!v.c) throw new Error('Elige de qué caja chica es: Bodega o Fábrica.'); if (!v.o) throw new Error('Escribe en qué se gastó.'); if (!(v.m > 0)) throw new Error('Escribe el monto.'); await llamar('guardarCajaChica', 'GASTO', { caja: v.c, fecha: v.f, monto: v.m, obs: v.o }); toast('Gasto anotado'); ir('cajachica', true); });
   $$('[data-f]', m).forEach(b => b.onclick = () => { const x = b.dataset;
     reponerGastos(x, async () => ir('cajachica', true)); });
   $$('[data-d]', m).forEach(b => b.onclick = async () => { if (!confirm('¿Borrar este movimiento?')) return; await llamar('borrarCajaChica', b.dataset.d); toast('Movimiento borrado'); ir('cajachica', true); });

@@ -104,7 +104,7 @@ const SCHEMA = {
   CHEQUES_ESTADO: ['clave','estado','fecha','registrado_por','registrado','obs'],
   NC_EMITIDAS: ['clave','nc_folio','fecha','registrado_por','registrado'],
   SUPER_CREDITOS: ['tipo','cliente','rut','folio','fecha','total','nota','pagadas_n','pagadas_monto','dias_prom','cargado','cargado_por','hasta'],
-  CAJA_CHICA:  ['id','fecha','tipo','fecha_gasto','vendedor','monto','obs','registrado_por','registrado','b20000','b10000','b5000','b2000','b1000'],
+  CAJA_CHICA:  ['id','fecha','tipo','fecha_gasto','vendedor','monto','obs','registrado_por','registrado','b20000','b10000','b5000','b2000','b1000','caja'],
   POZO_MONEDAS: ['id','fecha','tipo','monto','banco','operacion','obs','registrado_por','registrado'],
   HELADOS_MOV: ['id','lote','fecha','tipo','codigo','cantidad','documento','obs','registrado_por','registrado'],
   RENDICIONES: ['fecha','estado','cerrado_por','cerrado','archivo_url','resumen_json'],

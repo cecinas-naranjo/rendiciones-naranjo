@@ -2,6 +2,14 @@
 // Bloque 8: caja chica y pozo de monedas. Port de getCajaChica, guardarCajaChica, efectivoCajaChica, borrarCajaChica,
 // getPozoMonedas, guardarDepositoMonedas y borrarDepositoMonedas.
 
+/** v430: la caja chica se separa en dos cajas: BODEGA y FABRICA. Cada movimiento lleva su caja; los antiguos sin caja salen como «Sin asignar». */
+const CAJAS_CC = ['BODEGA' => 'Bodega', 'FABRICA' => 'Fábrica'];
+function asegurar_col_caja(): void {
+    static $ok = false; if ($ok) return; $ok = true;
+    if (es_sqlite()) { $hay = false; foreach (pdo()->query('PRAGMA table_info(`CAJA_CHICA`)') as $c) if ($c['name'] === 'caja') $hay = true; }
+    else $hay = (bool)pdo()->query("SHOW COLUMNS FROM `CAJA_CHICA` LIKE 'caja'")->fetch();
+    if (!$hay) { pdo()->exec('ALTER TABLE `CAJA_CHICA` ADD COLUMN `caja` VARCHAR(255) NULL'); olvidar('CAJA_CHICA'); }
+}
 function cc_billetes_contados(string $fecha): array {
     $o = []; foreach (BILLETES as $b) $o[(string)$b] = 0;
     foreach (por_fecha('CONTEO_EFECTIVO', $fecha) as $x) { if ($x['vendedor'] === 'GENERAL') continue; foreach (BILLETES as $b) $o[(string)$b] += r0(num($x['b' . $b] ?? 0)); }
@@ -17,12 +25,12 @@ function gastos_detalle(string $fecha, string $v): array {
     return $o;
 }
 function getCajaChica($token) {
-    auth($token, ['RENDICION', 'SUPERVISOR', 'GERENCIA']);
+    auth($token, ['RENDICION', 'SUPERVISOR', 'GERENCIA']); asegurar_col_caja();
     $nom = []; foreach (leer('USUARIOS') as $u) $nom[$u['usuario']] = $u['nombre'] ?: $u['usuario']; $nom['GENERAL'] = 'General planta';
     $movs = [];
     foreach (leer('CAJA_CHICA') as $x) {
         $m = ['id' => (string)$x['id'], 'fecha' => norm_fecha($x['fecha']), 'tipo' => $x['tipo'], 'fechaGasto' => norm_fecha($x['fecha_gasto']), 'vendedor' => $x['vendedor'] ?: '', 'nombre' => $nom[$x['vendedor']] ?? ($x['vendedor'] ?: ''),
-            'monto' => r0(num($x['monto'])), 'obs' => $x['obs'] ?: '', 'por' => $nom[$x['registrado_por']] ?? ($x['registrado_por'] ?: ''), 'registrado' => $x['registrado'] ?: '', 'billetes' => null];
+            'monto' => r0(num($x['monto'])), 'obs' => $x['obs'] ?: '', 'por' => $nom[$x['registrado_por']] ?? ($x['registrado_por'] ?: ''), 'registrado' => $x['registrado'] ?: '', 'billetes' => null, 'caja' => isset(CAJAS_CC[$x['caja'] ?? '']) ? $x['caja'] : ''];
         if ($x['tipo'] === 'INGRESO' || $x['tipo'] === 'REPOSICION') $m['billetes'] = ['20000' => r0(num($x['b20000'])), '10000' => r0(num($x['b10000'])), '5000' => r0(num($x['b5000'])), '2000' => r0(num($x['b2000'])), '1000' => r0(num($x['b1000']))];
         if ($x['tipo'] === 'REPOSICION') $m['detalle'] = gastos_detalle($m['fechaGasto'], $m['vendedor']);
         $movs[] = $m;
@@ -45,7 +53,7 @@ function getCajaChica($token) {
     foreach ($movs as $x) {
         if ($x['tipo'] === 'REPOSICION' && $x['fechaGasto'] >= $d45) { $f = $dia($x['fechaGasto']);
             $dias[$f]['vend'][$x['vendedor']] ??= ['vendedor' => $x['vendedor'], 'nombre' => $x['nombre'], 'gastos' => 0, 'repuesto' => 0, 'falta' => 0, 'detalle' => [], 'repos' => []];
-            $dias[$f]['vend'][$x['vendedor']]['repuesto'] += $x['monto']; $dias[$f]['vend'][$x['vendedor']]['repos'][] = ['id' => $x['id'], 'monto' => $x['monto'], 'fecha' => $x['fecha'], 'por' => $x['por'], 'billetes' => $x['billetes']]; }
+            $dias[$f]['vend'][$x['vendedor']]['repuesto'] += $x['monto']; $dias[$f]['vend'][$x['vendedor']]['repos'][] = ['id' => $x['id'], 'monto' => $x['monto'], 'fecha' => $x['fecha'], 'por' => $x['por'], 'billetes' => $x['billetes'], 'caja' => $x['caja']]; }
         elseif ($x['tipo'] === 'GASTO' && $x['fechaGasto'] >= $d45) { $f = $dia($x['fechaGasto']); $dias[$f]['gastosCaja'][] = $x; }
         elseif ($x['tipo'] === 'INGRESO' && $x['fecha'] >= $d45) { $f = $dia($x['fecha']); $dias[$f]['ingresos'][] = $x; }
     }
@@ -56,17 +64,23 @@ function getCajaChica($token) {
         $outD[] = ['fecha' => $f, 'estado' => estado_dia($f), 'gastos' => $tg, 'repuesto' => $tr, 'falta' => $tf, 'vendedores' => $vs, 'gastosCaja' => $d['gastosCaja'],
             'totalGastosCaja' => array_sum(array_map(fn($x) => $x['monto'], $d['gastosCaja'])), 'ingresos' => $d['ingresos'], 'totalIngresos' => array_sum(array_map(fn($x) => $x['monto'], $d['ingresos']))]; }
     usort($movs, fn($a, $b) => strcmp((string)$b['registrado'], (string)$a['registrado']));
-    return ['saldo' => $ing - $rep - $gc, 'ingresos' => $ing, 'repuesto' => $rep, 'gastosCaja' => $gc, 'pendientes' => $pend, 'dias' => $outD, 'movimientos' => array_slice($movs, 0, 80)];
+    $cajas = []; foreach (array_merge(array_keys(CAJAS_CC), ['']) as $k) {
+        $f = array_filter($movs, fn($x) => $x['caja'] === $k); if ($k === '' && !$f) continue;
+        $sm = fn($t) => array_sum(array_map(fn($x) => $x['monto'], array_filter($f, fn($x) => $x['tipo'] === $t)));
+        $cajas[$k] = ['caja' => $k, 'nombre' => $k === '' ? 'Sin asignar' : CAJAS_CC[$k], 'ingresos' => $sm('INGRESO'), 'repuesto' => $sm('REPOSICION'), 'gastosCaja' => $sm('GASTO'), 'saldo' => $sm('INGRESO') - $sm('REPOSICION') - $sm('GASTO')]; }
+    return ['cajas' => $cajas, 'saldo' => $ing - $rep - $gc, 'ingresos' => $ing, 'repuesto' => $rep, 'gastosCaja' => $gc, 'pendientes' => $pend, 'dias' => $outD, 'movimientos' => array_slice($movs, 0, 80)];
 }
 function guardarCajaChica($token, $tipo = '', $datos = []) {
     $u = auth($token, ['RENDICION', 'SUPERVISOR']); $tipo = strtoupper((string)$tipo); $datos = (array)$datos;
     if (!in_array($tipo, ['INGRESO', 'REPOSICION', 'GASTO'], true)) falla('Tipo de movimiento no válido.');
+    $caja = strtoupper(trim((string)($datos['caja'] ?? ''))); if (!isset(CAJAS_CC[$caja])) falla('Elige de qué caja chica es: Bodega o Fábrica.');
+    asegurar_col_caja();
     $monto = r0(num($datos['monto'] ?? 0)); $bil = null;
     if ($tipo === 'INGRESO') { $bil = []; $monto = 0;
         foreach (BILLETES as $b) { $c = r0(num(((array)($datos['billetes'] ?? []))[$b] ?? 0)); if ($c < 0) falla('Cantidad de billetes no válida.'); $bil[(string)$b] = $c; $monto += $c * $b; } }
     if (!($monto > 0)) falla($tipo === 'INGRESO' ? 'Indica cuántos billetes de cada tipo saca la caja chica.' : 'Escribe un monto mayor a cero.');
-    return con_candado(function () use ($u, $tipo, $datos, $monto, $bil) {
-        $o = ['id' => uid(), 'fecha' => hoy(), 'tipo' => $tipo, 'fecha_gasto' => '', 'vendedor' => '', 'monto' => $monto, 'obs' => trim((string)($datos['obs'] ?? '')), 'registrado_por' => $u['usuario'], 'registrado' => ahora()];
+    return con_candado(function () use ($u, $tipo, $datos, $monto, $bil, $caja) {
+        $o = ['caja' => $caja, 'id' => uid(), 'fecha' => hoy(), 'tipo' => $tipo, 'fecha_gasto' => '', 'vendedor' => '', 'monto' => $monto, 'obs' => trim((string)($datos['obs'] ?? '')), 'registrado_por' => $u['usuario'], 'registrado' => ahora()];
         $aviso = '';
         if ($tipo === 'INGRESO') {
             $o['fecha'] = norm_fecha($datos['fecha'] ?? '') ?: hoy(); $e = efectivo_dia_cc($o['fecha']);
