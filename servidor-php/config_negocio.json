@@ -543,7 +543,11 @@
    "recepcion",
    "metodo",
    "obs",
-   "cargado"
+   "cargado",
+   "base",
+   "cheque_numero",
+   "cheque_banco",
+   "cheque_fecha"
   ],
   "DEVOLUCIONES": [
    "id",

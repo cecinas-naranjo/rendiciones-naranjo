@@ -4,6 +4,18 @@
 // listarNotasCredito, marcarNotaEmitida, historialCreditos, listarBoletasSinCliente y asignarVendedor.
 // La «planilla única de créditos» y la «planilla por cobrar» (Google Sheets) NO se portan.
 
+/** PAGADO = pagado según la planilla. APARTE = incobrable o cheque protestado (la planilla los deja fuera de lo por cobrar). */
+function cred_cerrado($e): bool { return in_array((string)$e, ['PAGADO', 'APARTE'], true); }
+/** Columnas que se agregaron después a CREDITOS_CARGA (registro de créditos). Se crean solas la primera vez. */
+function asegurar_cols_creditos(): void {
+    static $ok = false; if ($ok) return; $ok = true; $agrego = false;
+    foreach (['base', 'cheque_numero', 'cheque_banco', 'cheque_fecha'] as $col) {
+        if (es_sqlite()) { $hay = false; foreach (pdo()->query('PRAGMA table_info(`CREDITOS_CARGA`)') as $c) if ($c['name'] === $col) $hay = true; }
+        else $hay = (bool)pdo()->query("SHOW COLUMNS FROM `CREDITOS_CARGA` LIKE '$col'")->fetch();
+        if (!$hay) { pdo()->exec("ALTER TABLE `CREDITOS_CARGA` ADD COLUMN `$col` VARCHAR(255) NULL"); $agrego = true; }
+    }
+    if ($agrego) olvidar('CREDITOS_CARGA');
+}
 function tipo_doc_txt($t): string { return preg_match('/bol/i', (string)$t) ? 'Boleta Electrónica' : 'Factura Electrónica'; }
 function clave_credito(string $tipo, string $folio, $cliente): string {
     return folio_key($tipo, preg_match('/^\d+$/', $folio) ? $folio : $folio . '·' . substr(norm_txt($cliente), 0, 24));
@@ -32,31 +44,55 @@ function sin_rut_clientes(array $sin): array {
     $m = []; foreach ($sin as $x) { $k = norm_txt($x['cliente_excel']); if (!isset($m[$k])) $m[$k] = ['alias' => $k, 'cliente' => $x['cliente_excel'], 'docs' => 0, 'monto' => 0]; $m[$k]['docs']++; $m[$k]['monto'] += num($x['monto']); }
     $o = array_values($m); usort($o, fn($a, $b) => $b['monto'] <=> $a['monto']); return $o;
 }
-function cargarCreditos($token, $filas = []) {
-    auth($token, ['RENDICION', 'SUPERVISOR']);
-    return con_candado(function () use ($filas) {
+/** filas = créditos de la planilla de control (formato antiguo: monto = crédito completo, estado CREDITO|CHEQUE)
+ *  o del «Registro de créditos» (opc.registro = true; monto = saldo que queda por cobrar, estado CREDITO|CHEQUE|PAGADO|APARTE).
+ *  Con el registro la planilla manda: lo que viene PAGADO cierra el crédito que estaba abierto (no se agrega si no existía),
+ *  APARTE (incobrable / cheque protestado) sale de lo por cobrar y un crédito abierto de nuevo se reabre.
+ *  opc.base = fecha de la planilla: los cobros de la app hechos hasta ese día ya están dentro de su saldo y no se descuentan otra vez. */
+function cargarCreditos($token, $filas = [], $opc = []) {
+    auth($token, ['RENDICION', 'SUPERVISOR']); asegurar_cols_creditos();
+    $registro = is_array($opc) && !empty($opc['registro']); $base = $registro ? (norm_fecha($opc['base'] ?? '') ?: '') : '';
+    return con_candado(function () use ($filas, $registro, $base) {
         $ex = []; foreach (leer('CREDITOS_CARGA') as $x) $ex[$x['folio_key']] = $x;
         $docs = []; foreach (leer('DOCUMENTOS') as $d) $docs[$d['folio_key']] = $d;
-        $nuevos = []; $vistos = []; $actualizados = 0; $saltados = 0; $duplicados = 0;
+        $nuevos = []; $vistos = []; $actualizados = 0; $saltados = 0; $duplicados = 0; $cerrados = 0; $sinCambios = 0; $reabiertos = 0; $aparte = 0; $pagadasSinRegistro = 0;
         foreach ((array)$filas as $f) {
             $tipo = tipo_doc_txt($f['tipo'] ?? ''); $folio = trim((string)($f['folio'] ?? '')); $monto = (int)round(num($f['monto'] ?? 0));
-            if ($folio === '' || !($monto > 0)) { $saltados++; continue; }
-            $key = clave_credito($tipo, $folio, $f['cliente'] ?? ''); $d = $docs[$key] ?? null;
+            $estIn = (string)($f['estado'] ?? '');
+            if ($folio === '' || trim((string)($f['cliente'] ?? '')) === '') { $saltados++; continue; }
+            $key = clave_credito($tipo, $folio, $f['cliente'] ?? ''); $d = $docs[$key] ?? null; $p = $ex[$key] ?? null;
+            if ($registro && ($estIn === 'PAGADO' || $estIn === 'APARTE')) {         // la planilla lo da por cerrado
+                if (!$p) { $pagadasSinRegistro++; continue; }
+                if ((string)$p['estado'] !== $estIn) { cambiar('CREDITOS_CARGA', $p['_row'], ['estado' => $estIn, 'base' => $base, 'obs' => $estIn === 'APARTE' ? substr((string)($f['obs'] ?? ''), 0, 250) : (string)$p['obs'], 'cargado' => ahora()]); $ex[$key]['estado'] = $estIn; if ($estIn === 'APARTE') $aparte++; else $cerrados++; }
+                continue;
+            }
+            if ($monto <= 0) { $saltados++; continue; }
             if (isset($vistos[$key])) { $duplicados++; continue; }
             $vistos[$key] = true;
             $o = ['folio_key' => $key, 'rut' => $d && rut_norm($d['rut']) ? rut_fmt($d['rut']) : '', 'cliente_excel' => trim((string)($f['cliente'] ?? '')), 'tipo' => $tipo, 'folio' => $folio,
                 'fecha' => (string)($f['fecha'] ?? ''), 'monto' => $monto, 'condicion' => num($f['condicion'] ?? 0) ?: '', 'vendedor' => trim((string)($f['vendedor'] ?? '')),
-                'estado' => ($f['estado'] ?? '') === 'CHEQUE' ? 'CHEQUE' : 'CREDITO', 'recepcion' => substr((string)($f['recepcion'] ?? ''), 0, 10), 'metodo' => (string)($f['metodo'] ?? ''),
-                'obs' => (string)($f['obs'] ?? ''), 'cargado' => ahora()];
-            $p = $ex[$key] ?? null;
-            if ($p) { if (rut_norm($p['rut'])) $o['rut'] = $p['rut']; if ((string)$p['estado'] === 'PAGADO') continue; $o['cargado'] = $p['cargado']; actualizar('CREDITOS_CARGA', $p['_row'], $o); $actualizados++; }
-            else { $nuevos[] = $o; $ex[$key] = $o; }
+                'estado' => $estIn === 'CHEQUE' ? 'CHEQUE' : 'CREDITO', 'recepcion' => substr((string)($f['recepcion'] ?? ''), 0, 10), 'metodo' => (string)($f['metodo'] ?? ''),
+                'obs' => (string)($f['obs'] ?? ''), 'cargado' => ahora(), 'base' => $base,
+                'cheque_numero' => $registro ? substr(trim((string)($f['chequeNumero'] ?? '')), 0, 60) : '', 'cheque_banco' => $registro ? strtoupper(substr(trim((string)($f['chequeBanco'] ?? '')), 0, 60)) : '',
+                'cheque_fecha' => $registro ? substr((string)($f['chequeFecha'] ?? ''), 0, 10) : ''];
+            if ($p) {
+                if (rut_norm($p['rut'])) $o['rut'] = $p['rut'];
+                if ((string)$p['estado'] === 'PAGADO' || (string)$p['estado'] === 'APARTE') { if (!$registro) continue; $reabiertos++; }
+                if (!$registro) $o['cargado'] = $p['cargado'];
+                else {                                                                            // sin cambios: no se toca ni se cuenta
+                    $igual = true; foreach (['monto', 'estado', 'vendedor', 'fecha', 'obs', 'base', 'cheque_numero', 'cheque_banco', 'cheque_fecha', 'recepcion', 'metodo'] as $c)
+                        if ((string)($c === 'monto' ? (int)round(num($p[$c])) : $p[$c]) !== (string)$o[$c]) { $igual = false; break; }
+                    if ($igual) { $sinCambios++; continue; }
+                }
+                actualizar('CREDITOS_CARGA', $p['_row'], $o); $actualizados++; $ex[$key] = array_merge($p, $o);
+            } else { $nuevos[] = $o; $ex[$key] = $o; }
         }
         if ($nuevos) agregar('CREDITOS_CARGA', $nuevos);
         $resueltos = resolver_rut();
-        $todos = leer('CREDITOS_CARGA'); $sin = array_values(array_filter($todos, fn($x) => !rut_norm($x['rut']) && (string)$x['estado'] !== 'PAGADO'));
+        $todos = leer('CREDITOS_CARGA'); $sin = array_values(array_filter($todos, fn($x) => !rut_norm($x['rut']) && !cred_cerrado($x['estado'])));
         return ['nuevos' => count($nuevos), 'actualizados' => $actualizados, 'saltados' => $saltados, 'duplicados' => $duplicados, 'conRut' => count($todos) - count($sin),
-            'sinRut' => count($sin), 'resueltos' => $resueltos, 'sinRutClientes' => sin_rut_clientes($sin)];
+            'sinRut' => count($sin), 'resueltos' => $resueltos, 'sinRutClientes' => sin_rut_clientes($sin),
+            'cerrados' => $cerrados, 'sinCambios' => $sinCambios, 'reabiertos' => $reabiertos, 'aparte' => $aparte, 'pagadasSinRegistro' => $pagadasSinRegistro];
     });
 }
 function vincularRut($token, $alias = '', $rut = '', $razon = '') {
@@ -73,7 +109,7 @@ function vincularRut($token, $alias = '', $rut = '', $razon = '') {
 function reintentarRut($token) {
     auth($token, ['RENDICION', 'SUPERVISOR']);
     return con_candado(function () {
-        $n = resolver_rut(); $sin = array_values(array_filter(leer('CREDITOS_CARGA'), fn($x) => !rut_norm($x['rut']) && (string)$x['estado'] !== 'PAGADO'));
+        $n = resolver_rut(); $sin = array_values(array_filter(leer('CREDITOS_CARGA'), fn($x) => !rut_norm($x['rut']) && !cred_cerrado($x['estado'])));
         return ['resueltos' => $n, 'sinRut' => count($sin), 'sinRutClientes' => sin_rut_clientes($sin)];
     });
 }
@@ -108,8 +144,8 @@ function cheques_todos(): array {
             'vendedor' => $nom[$x['vendedor']] ?? $x['vendedor'], 'titular' => $x['cheque_titular'] ?: '']); }
     foreach (leer('CREDITOS_CARGA') as $x) { if ((string)$x['estado'] !== 'CHEQUE') continue;
         $poner('P|' . $x['folio_key'], ['origen' => 'Planilla de control', 'rut' => $x['rut'] ? rut_fmt($x['rut']) : '', 'cliente' => $razon($x['rut'], $x['cliente_excel']),
-            'documento' => trim(str_replace(' Electrónica', '', (string)$x['tipo']) . ' ' . $x['folio']), 'monto' => $x['monto'], 'numero' => '', 'banco' => '', 'recibido' => (string)$x['recepcion'],
-            'fechaCheque' => '', 'vendedor' => $x['vendedor'] ?: '', 'titular' => '', 'obs' => $x['metodo'] ?: '']); }
+            'documento' => trim(str_replace(' Electrónica', '', (string)$x['tipo']) . ' ' . $x['folio']), 'monto' => $x['monto'], 'numero' => (string)($x['cheque_numero'] ?? ''), 'banco' => (string)($x['cheque_banco'] ?? ''), 'recibido' => (string)$x['recepcion'],
+            'fechaCheque' => (string)($x['cheque_fecha'] ?? ''), 'vendedor' => $x['vendedor'] ?: '', 'titular' => '', 'obs' => $x['metodo'] ?: '']); }
     foreach (cheques_cargados() as $k => $x) {                               // cheques cargados desde la planilla de cheques (no tocan deudas)
         $esRut = (bool)preg_match('/^\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]$/', trim((string)($x['cliente'] ?? ''))); $rutX = $esRut ? trim($x['cliente']) : '';
         $poner('X|' . $k, ['origen' => 'Planilla de cheques', 'rut' => $rutX ? rut_fmt($rutX) : '', 'cliente' => $esRut ? $razon($rutX, $rutX) : (string)($x['cliente'] ?? ''), 'documento' => $x['folios'] ? 'Folio ' . $x['folios'] : 'Cheque',
@@ -247,7 +283,7 @@ function historialCreditos($token) {
             'montoPlanilla' => (int)round(num($x['monto'])), 'estadoPlanilla' => (string)$x['estado'], 'obs' => $x['obs'] ?: '', 'pagos' => [], 'soloPlanilla' => true]; }
     $abonos = 0; foreach ([$r['clientes'], $r['supermercados'] ?? [], $r['distribuidores'] ?? []] as $l) foreach ($l as $c) foreach ($c['abonos'] as $a) $abonos += $a['monto'];
     $enP = array_merge(array_values(array_filter($filas, fn($f) => $f['enPlanilla'])), $soloPlan);
-    $plAbierta = array_values(array_filter($enP, fn($f) => $f['estadoPlanilla'] !== 'PAGADO'));
+    $plAbierta = array_values(array_filter($enP, fn($f) => !cred_cerrado($f['estadoPlanilla'])));
     return ['hoy' => $r['hoy'], 'cargado' => $cargado, 'filas' => array_merge($filas, $soloPlan), 'abonos' => $abonos,
         'planilla' => ['documentos' => count($plAbierta), 'monto' => array_sum(array_column($plAbierta, 'montoPlanilla')), 'saldoApp' => array_sum(array_column($plAbierta, 'saldo'))]];
 }

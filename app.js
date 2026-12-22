@@ -3293,6 +3293,36 @@ function leerCreditos(rows, hi, head) {
   return out;
 }
 
+/** «Registro de créditos» (REGISTRO CREDITOS 2026): una fila por factura del año, con saldo, abonos, cheques y estado de pago.
+ *  Se mandan las que siguen por cobrar (con su saldo), las que son cheque en cartera y, aparte, las ya pagadas o fuera de cobro
+ *  (así el servidor cierra las que antes estaban abiertas). Las pagadas que la app no conocía no se agregan. */
+function leerRegistroCreditos(rows, hi, head) {
+  const ix = f => head.findIndex(h => f.test(h));
+  const c = { vend: ix(/^vendedor$/), cliente: ix(/^cliente$/), tipo: ix(/^documento$/), folio: ix(/^folio$/), fecha: ix(/^fecha factura$/), saldo: ix(/^saldo a credito$/), monto: ix(/^monto factura$/),
+    cond: ix(/^condicion/), pago: ix(/^¿?pag[oó]\??$/), metodo: ix(/^metodo de pago$/), estado: ix(/^pagada \/ no pagada$/), nch: ix(/^n.? ?cheque$/), banco: ix(/^banco$/),
+    recep: ix(/^fecha recepcion cheque$/), cobro: ix(/^fecha cobro cheque$/), cobrado: ix(/^¿?cheque cobrado\??$/), origen: ix(/^origen$/) };
+  const fecha = v => typeof v === 'number' ? serialAFecha(v) : (m => m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : (String(v || '').match(/^\d{4}-\d{2}-\d{2}/) || [''])[0])(String(v || '').match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/));
+  const txt = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim(), up = v => txt(v).toUpperCase();
+  const abiertas = [], cerradas = [], r = { aparte: 0, cheques: 0, pagadas: 0, abiertas: 0, monto: 0 };
+  let al = ''; for (const f of rows.slice(0, hi)) for (const v of f) if (typeof v === 'number' && v > 40000 && v < 60000) al = al || serialAFecha(v);
+  rows.slice(hi + 1).forEach(f => {
+    const cliente = txt(f[c.cliente]); if (!cliente) return;
+    const pago = up(f[c.pago]), est = up(f[c.estado]), cobrado = up(f[c.cobrado]), folio = txt(f[c.folio]);
+    const base = { tipo: txt(f[c.tipo]) || 'Factura Electrónica', cliente, folio, fecha: fecha(f[c.fecha]), vendedor: txt(f[c.vend]), condicion: Number(f[c.cond]) || '' };
+    if (!folio) return;                                   // sin folio no se puede enlazar
+    if (est === 'INCOBRABLE' || est === 'PROTESTADO' || cobrado === 'PROTESTADO') {
+      cerradas.push({ ...base, monto: 0, estado: 'APARTE', obs: est === 'INCOBRABLE' ? 'INCOBRABLE' : 'CHEQUE PROTESTADO' }); r.aparte++; return; }
+    if (pago === 'SI' || est === 'PAGADA') { cerradas.push({ ...base, monto: 0, estado: 'PAGADO' }); r.pagadas++; return; }
+    const saldo = Math.round(Number(f[c.saldo]) || 0); if (!(saldo > 0)) return;
+    const esCheque = pago === 'CHEQUE', ac = /acuerdo|ac\. de pago/i.test(txt(f[c.metodo]));
+    const o = { ...base, monto: saldo, estado: esCheque ? 'CHEQUE' : 'CREDITO', metodo: txt(f[c.metodo]).slice(0, 60),
+      obs: [pago === 'PENDIENTE' ? 'PENDIENTE' : '', ac ? 'ACUERDO DE PAGO' : '', up(f[c.origen]) === 'KREEMS' ? 'KREEMS' : ''].filter(Boolean).join(' · ') };
+    if (esCheque) { o.chequeNumero = txt(f[c.nch]); o.chequeBanco = txt(f[c.banco]); o.chequeFecha = fecha(f[c.cobro]); o.recepcion = fecha(f[c.recep]); r.cheques++; }
+    abiertas.push(o); r.abiertas++; r.monto += saldo;
+  });
+  return { filas: abiertas.concat(cerradas), registro: true, base: al, resumen: r };
+}
+
 /** Busca en todas las hojas del Excel la tabla con encabezado "Folio" y reconoce si es Ventas Diarias o Informe de ventas. */
 /* ===== ORDENAR LOS INFORMES DE MI DTE (lo que antes se hacía a mano) ===== */
 const sinTilde = t => String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -3406,6 +3436,8 @@ function leerLibro(buf) {
     const hi = rows.findIndex(r => r.some(c => encabezado(c) === 'folio'));
     if (hi < 0) { const r0 = rows.find(r => r.some(c => String(c).trim() !== '')); if (r0) vistos.push(nombre + ': ' + r0.map(c => String(c).trim()).filter(Boolean).slice(0, 8).join(' | ')); continue; }
     const head = rows[hi].map(h => norm(h));
+    if (head.includes('cliente') && head.includes('monto factura') && head.includes('saldo a credito'))
+      return { tipo: 'creditos', ...leerRegistroCreditos(rows, hi, head) };
     if (head.includes('cliente') && head.includes('monto') && head.some(h => /^¿?pag[oó]\??$/.test(h)))
       return { tipo: 'creditos', filas: leerCreditos(rows, hi, head) };
     const h2 = rows[hi].map(h => encabezado(h));
@@ -3593,6 +3625,10 @@ async function vImportar(m) {
     };
     $('#pv').innerHTML = leidos.map((l, i) => {
       if (l.error) return `<div class="card fcard"><b>${esc(l.nombre)}</b><div class="alert" style="margin-bottom:0">${esc(l.error)}</div></div>`;
+      if (l.tipo === 'creditos' && l.registro) { const r = l.resumen;
+        return `<div class="card fcard"><div class="row"><div class="grow"><b>Registro de créditos</b><div class="muted">${esc(l.nombre)}${l.base ? ' · al ' + esc(fechaLarga(l.base)) : ''} · actualiza lo que sigue por cobrar y cierra lo ya pagado</div></div>
+          <span class="chip warn">${r.abiertas - r.cheques} por cobrar</span><span class="chip cu">${r.cheques} en cheque</span><span class="chip">${clp(r.monto)}</span></div>
+          <div class="muted" style="margin-top:6px">${r.pagadas.toLocaleString('es-CL')} facturas pagadas (cierran las que estén abiertas)${r.aparte ? ` · ${r.aparte} incobrables o cheques protestados quedan aparte` : ''}</div><div id="res${i}"></div></div>`; }
       if (l.tipo === 'creditos') { const ch = l.filas.filter(x => x.estado === 'CHEQUE'), tot = l.filas.reduce((a, x) => a + x.monto, 0);
         return `<div class="card fcard"><div class="row"><div class="grow"><b>Control de crédito</b><div class="muted">${esc(l.nombre)} · solo los documentos que siguen abiertos</div></div>
           <span class="chip warn">${l.filas.length - ch.length} por cobrar</span><span class="chip cu">${ch.length} en cheque</span><span class="chip">${clp(tot)}</span></div><div id="res${i}"></div></div>`; }
@@ -3614,18 +3650,19 @@ async function vImportar(m) {
       $$('[data-pf]').forEach(bt => bt.onclick = () => { moverFolio(bt.dataset.pf, bt.dataset.pt, bt.dataset.pm === '1' ? null : hoyCL()); if (bt.dataset.pm !== '1') S.pasarQ = ''; pintar(); }); }
     $$('[data-nc]').forEach(inp => inp.onchange = () => { if (!inp.value) return; moverNC(inp.dataset.nc, inp.value); pintar(); });
     const b = $('#imp'); if (!b) return;
-    const lotesDe = l => l.tipo === 'creditos' ? [l.filas] : l.tipo === 'dte' ? tandas(l.filas, 1200) : tandas(l.filas, 2000, x => String(x.Nombre) + '|' + String(x.Folio));
+    const lotesDe = l => l.tipo === 'creditos' ? (l.registro ? tandas(l.filas, 1500) : [l.filas]) : l.tipo === 'dte' ? tandas(l.filas, 1200) : tandas(l.filas, 2000, x => String(x.Nombre) + '|' + String(x.Folio));
     b.onclick = async () => {
       b.hidden = true; const sinT = new Set(); let fechas = []; const ag = $('#agr'); if (ag) ag.remove();
       const resumen = [], errores = [];
       // panel de avance: se ve qué archivo se está guardando y cuánto falta
       const NOM = { dte: 'Ventas Diarias', detalle: 'Informe de ventas (kilos)', creditos: 'Control de crédito' };
+      const nomL = l => l.registro ? 'Registro de créditos' : NOM[l.tipo];
       const items = leidos.map((l, i) => [l, i]).filter(([l]) => !l.error);
       let T = 0, D = 0; items.forEach(([l]) => T += lotesDe(l).length);
       const pp = document.createElement('div'); pp.className = 'card impp run';
       pp.innerHTML = `<div class="row"><span class="spin" id="impsp"></span><b class="grow" id="impt">Guardando en la base de datos…</b><span class="muted" id="impn">0%</span></div>
         <div class="pbar"><i id="impb"></i></div>
-        <ul class="imps">${items.map(([l, i]) => `<li data-i="${i}" class="wait"><span class="pt"></span><span class="grow">${NOM[l.tipo]} <span class="muted">· ${l.filas.length} ${l.tipo === 'dte' ? 'documentos' : l.tipo === 'detalle' ? 'líneas' : 'créditos'}</span></span><small>En espera</small></li>`).join('')}</ul>
+        <ul class="imps">${items.map(([l, i]) => `<li data-i="${i}" class="wait"><span class="pt"></span><span class="grow">${nomL(l)} <span class="muted">· ${l.filas.length} ${l.tipo === 'dte' ? 'documentos' : l.tipo === 'detalle' ? 'líneas' : 'créditos'}</span></span><small>En espera</small></li>`).join('')}</ul>
         <p class="muted" style="margin:10px 0 0">No cierres ni cambies de pantalla hasta que termine.</p>`;
       b.parentNode.insertBefore(pp, b);
       const barra = (extra) => { const p = Math.round(D / T * 100); $('#impn', pp).textContent = p + '%'; $('#impb', pp).style.width = Math.max(extra ? 7 : 0, Math.min(100, (D + (extra || 0)) / T * 100)) + '%'; };
@@ -3636,11 +3673,24 @@ async function vImportar(m) {
         paso(i, 'run', 'Guardando…'); barra(0.35);
         try {
           if (l.tipo === 'creditos') {
-            const r = await api('cargarCreditos', S.sess.token, l.filas);
+            let r;
+            if (l.registro) {
+              const lt = lotesDe(l); r = { nuevos: 0, actualizados: 0, saltados: 0, duplicados: 0, cerrados: 0, reabiertos: 0, aparte: 0, sinCambios: 0, conRut: 0, sinRut: 0, sinRutClientes: [] };
+              for (const [k, lote] of lt.entries()) {
+                if (lt.length > 1) paso(i, 'run', `Parte ${k + 1} de ${lt.length}`);
+                const x = await api('cargarCreditos', S.sess.token, lote, { registro: true, base: l.base || '' }); D++; barra(0);
+                ['nuevos', 'actualizados', 'saltados', 'duplicados', 'cerrados', 'reabiertos', 'aparte', 'sinCambios'].forEach(c => r[c] += x[c] || 0);
+                r.conRut = x.conRut; r.sinRut = x.sinRut; r.sinRutClientes = x.sinRutClientes;
+              }
+              $('#res' + i).innerHTML = `<div class="alert ok" style="margin-bottom:0">Créditos nuevos: <b>${r.nuevos}</b> · actualizados: <b>${r.actualizados}</b>${r.reabiertos ? ` (${r.reabiertos} se reabrieron)` : ''} · cerrados por pago: <b>${r.cerrados}</b>${r.aparte ? ` · pasaron a aparte: ${r.aparte}` : ''}${r.sinCambios ? ` · sin cambios: ${r.sinCambios}` : ''}.
+                <b>${r.conRut}</b> ya tienen RUT${r.sinRut ? `, <b>${r.sinRut}</b> no` : ''}.</div>${r.sinRut ? `<button class="btn ghost sm" style="margin-top:8px" data-sinrut>Completar RUT de ${r.sinRutClientes.length} cliente${r.sinRutClientes.length > 1 ? 's' : ''}</button>` : ''}`;
+            } else {
+            r = await api('cargarCreditos', S.sess.token, l.filas);
             $('#res' + i).innerHTML = `<div class="alert ok" style="margin-bottom:0">Cargados <b>${r.nuevos}</b> documentos nuevos${r.actualizados ? ` y actualizados ${r.actualizados}` : ''}${r.saltados || r.duplicados ? ` (${[r.saltados ? r.saltados + ' sin folio o monto' : '', r.duplicados ? r.duplicados + ' repetidos en el archivo' : ''].filter(Boolean).join(', ')}: omitidos)` : ''}.
               <b>${r.conRut}</b> ya tienen RUT${r.sinRut ? `, <b>${r.sinRut}</b> no` : ''}.</div>${r.sinRut ? `<button class="btn ghost sm" style="margin-top:8px" data-sinrut>Completar RUT de ${r.sinRutClientes.length} cliente${r.sinRutClientes.length > 1 ? 's' : ''}</button>` : ''}`;
+            }
             const bb = $('[data-sinrut]', $('#res' + i)); if (bb) bb.onclick = () => abrirSinRut(r.sinRutClientes);
-            
+            paso(i, 'ok', 'Listo');
             continue;
           }
           const lotes = lotesDe(l);
@@ -3665,7 +3715,7 @@ async function vImportar(m) {
               (r.productosNuevos.length ? `<br>Productos nuevos agregados como inactivos (revísalos en la hoja PRODUCTOS): ${esc(r.productosNuevos.join(', '))}.` : '')) + '</div>';
           paso(i, 'ok', 'Listo');
           resumen.push(l.tipo === 'dte' ? { t: 'dte', n: r.importados, rep: r.repetidos, cor: r.corregidos, ad: r.adApl, adr: r.adRev } : { t: 'det', n: r.lineas, rep: r.omitidas, cor: r.corregidas });
-        } catch (e) { $('#res' + i).innerHTML = `<div class="alert" style="margin-bottom:0">${esc(e.message)}</div>`; paso(i, 'err', 'Con error'); errores.push(NOM[l.tipo] + ' (' + l.nombre + '): ' + e.message); }
+        } catch (e) { $('#res' + i).innerHTML = `<div class="alert" style="margin-bottom:0">${esc(e.message)}</div>`; paso(i, 'err', 'Con error'); errores.push(nomL(l) + ' (' + l.nombre + '): ' + e.message); }
       }
       b.remove(); S.impPendiente = false;
       olvidarCache(true); api('catalogo', S.sess.token).then(c => S.cat = c).catch(() => {});
@@ -3678,7 +3728,7 @@ async function vImportar(m) {
           : '');
         toast(conErr ? 'La importación terminó con errores' : 'Importación lista. Ya puedes seguir trabajando.', conErr); }
       const f = [...new Set(fechas)];
-      { const d = resumen.filter(x => x.t === 'dte'), k = resumen.filter(x => x.t === 'det'), sum = (a, c) => a.reduce((z, x) => z + x[c], 0);
+      if (resumen.length) { const d = resumen.filter(x => x.t === 'dte'), k = resumen.filter(x => x.t === 'det'), sum = (a, c) => a.reduce((z, x) => z + x[c], 0);
         const nuevo = sum(d, 'n') + sum(k, 'n'), rep = sum(d, 'rep'), cor = sum(d, 'cor');
         const ad = sum(d, 'ad'), adr = sum(d, 'adr');
         const caja = document.createElement('div');

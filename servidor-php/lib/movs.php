@@ -178,6 +178,13 @@ function saldos_clientes(): array {
         if (preg_match('/cr[eé]dito/iu', (string)$d['tipo'])) { $superNC[] = $d; continue; }
         $cred[$d['folio_key']] = num($d['total']);   // siempre crédito por el total, diga contado o crédito (o se haya detallado de otra forma)
     }
+    // el «Registro de créditos» manda: lo que da por pagado o aparte sale de la deuda, aunque la app lo tuviera como crédito
+    $regBase = [];
+    foreach (leer('CREDITOS_CARGA') as $x) {
+        if ((string)($x['base'] ?? '') === '') continue;
+        $regBase[$x['folio_key']] = (string)$x['base'];
+        if (cred_cerrado($x['estado'])) unset($cred[$x['folio_key']]);
+    }
     $porFolio = []; $porKey = [];
     foreach ($cred as $fk => $monto) {
         $fk = (string)$fk; $d = $docs[$fk] ?? null; if (!$d || $monto <= 0) continue;
@@ -190,12 +197,12 @@ function saldos_clientes(): array {
     // 1b) créditos cargados desde la planilla de control, salvo los que ya están como crédito en la app
     $vNom = []; foreach (vendedores() as $v) $vNom[norm_txt($v['nombre'])] = $v;
     foreach (leer('CREDITOS_CARGA') as $x) {
-        if (($cred[$x['folio_key']] ?? 0) > 0 || (string)$x['estado'] === 'PAGADO') continue;
+        if (($cred[$x['folio_key']] ?? 0) > 0 || cred_cerrado($x['estado'])) continue;
         $ce = $estCh['P|' . $x['folio_key']] ?? ''; if ($ce === 'COBRADO') continue;
         $c = $cli($x['rut'], $x['cliente_excel']); $v = $vNom[norm_txt($x['vendedor'])] ?? null;
         if ($x['condicion'] !== '' && num($x['condicion']) && !$c->condicion) $c->condicion = num($x['condicion']);
         $f = (object)['folio_key' => $x['folio_key'], 'fecha' => (string)$x['fecha'], 'tipo' => $x['tipo'], 'folio' => (string)$x['folio'], 'total' => num($x['monto']), 'credito' => num($x['monto']), 'pagado' => 0,
-            'vendedor' => $v ? $v['usuario'] : trim((string)$x['vendedor']), 'vendedorNombre' => $v ? $v['nombre'] : trim((string)$x['vendedor']), 'pagos' => [], 'origen' => 'CARGA',
+            'vendedor' => $v ? $v['usuario'] : trim((string)$x['vendedor']), 'vendedorNombre' => $v ? $v['nombre'] : trim((string)$x['vendedor']), 'pagos' => [], 'origen' => 'CARGA', 'base' => (string)($x['base'] ?? ''),
             'cheque' => (string)$x['estado'] === 'CHEQUE' && $ce !== 'PROTESTADO', 'metodo' => $x['metodo'] ?? '', 'obs' => $x['obs'] ?? '', 'recepcion' => (string)($x['recepcion'] ?? '')];
         $c->facturas[] = $f; $c->vendedores[$f->vendedorNombre] = 1; $porKey[$x['folio_key']] = [$c, $f];
         $porFolio[folio_num($x['folio'])][] = [$c, $f];
@@ -207,12 +214,15 @@ function saldos_clientes(): array {
         foreach ($clientes as $c) { $m = norm_txt($c->cliente); if (strpos($m, $n) !== false || strpos($n, $m) !== false) return $c; }
         return null;
     };
-    $aplicar = function ($f, $monto, $pago) { $q = min($monto, $f->credito - $f->pagado); if ($q <= 0) return 0; $f->pagado += $q; $f->pagos[] = ['fecha' => $pago['fecha'], 'monto' => $q, 'forma' => $pago['forma']]; return $q; };
+    $aplicar = function ($f, $monto, $pago) { $q = min($monto, $f->credito - $f->pagado); if ($q <= 0) return 0;
+        if (!empty($f->base) && substr((string)$pago['fecha'], 0, 10) <= $f->base) return $q;   // ya está dentro del saldo de la planilla
+        $f->pagado += $q; $f->pagos[] = ['fecha' => $pago['fecha'], 'monto' => $q, 'forma' => $pago['forma']]; return $q; };
     foreach ($superNC as $d) { $c = $cli($d['rut'], $d['cliente']); $m = abs(num($d['total'])); if ($m > 0) $c->abonos[] = ['fecha' => $d['fecha'], 'monto' => (int)round($m), 'forma' => 'NOTA_CREDITO', 'folio' => (string)$d['folio']]; }
     // 2) pagos: primero los que traen folio, después el resto (en orden de fecha)
     $cobros = array_map(fn($x) => ['fecha' => $x['fecha'], 'cliente' => $x['cliente'], 'rut' => $x['rut'], 'folio' => folio_num($x['folio']), 'folio_key' => $x['folio_key'], 'monto' => num($x['monto']), 'forma' => $x['forma']], leer('COBRANZA'));
     usort($cobros, fn($a, $b) => (($a['folio'] !== '' ? 0 : 1) <=> ($b['folio'] !== '' ? 0 : 1)) ?: strcmp((string)$a['fecha'], (string)$b['fecha']));
     foreach ($cobros as $p) {
+        if ($p['folio_key'] !== '' && isset($regBase[$p['folio_key']]) && !isset($porKey[$p['folio_key']]) && substr((string)$p['fecha'], 0, 10) <= $regBase[$p['folio_key']]) continue;   // folio que la planilla ya dio por cerrado
         $resto = $p['monto']; $c = null;
         $cp = ($p['rut'] !== '' && isset($clientes['R' . rut_norm($p['rut'])])) ? $clientes['R' . rut_norm($p['rut'])] : $buscarCliente($p['cliente']);
         if ($p['folio_key'] !== '' && isset($porKey[$p['folio_key']])) { [$c, $f] = $porKey[$p['folio_key']]; $resto -= $aplicar($f, $resto, $p); }
