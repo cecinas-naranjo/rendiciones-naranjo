@@ -99,7 +99,7 @@ function tipo_cliente(array $d): ?array {
     $k = $porNombre[norm_txt($d['cliente'] ?? '')] ?? null;
     return $k !== null ? $lista[$k] : null;
 }
-function es_oficina(array $d): bool { $t = strtoupper(trim((string)($d['terminal'] ?? ''))); return $t === '' || $t === 'SUPERMERCADO' || $t === 'BODEGA' || (bool)preg_match('/^(DESKTOP|PC-|OFICINA)/', $t); }
+function es_oficina(array $d): bool { $t = strtoupper(trim((string)($d['terminal'] ?? ''))); return $t === '' || $t === 'SUPERMERCADO' || $t === 'BODEGA' || (bool)preg_match('/^(DESKTOP|LAPTOP|PC-|OFICINA)/', $t); }
 function es_boleta_generica(array $d): bool { return (bool)preg_match('/^66666666/', preg_replace('/[^0-9kK]/', '', (string)($d['rut'] ?? ''))) || norm_txt($d['cliente'] ?? '') === 'CLIENTE BOLETA'; }
 function canal_de_doc(array $d): string {
     if (!es_oficina($d)) return '';

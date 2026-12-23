@@ -3363,7 +3363,7 @@ function leerRegistroCreditos(rows, hi, head) {
 /* ===== ORDENAR LOS INFORMES DE MI DTE (lo que antes se hacía a mano) ===== */
 const sinTilde = t => String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 // Mi DTE entrega las ventas del mostrador con el nombre del computador de oficina. Se separan según el cliente.
-const EQUIPO_OFICINA = /^(DESKTOP|PC-|OFICINA)/;
+const EQUIPO_OFICINA = /^(DESKTOP|LAPTOP|PC-|OFICINA)/;
 // Lista de clientes entregada por la empresa (RUT sin dígito → [tipo, nombre]). S = supermercado, D = distribuidor, B = venta en bodega.
 // Los clientes de ruta (cada uno con su vendedor) no se listan: salen con el terminal del vendedor.
 const CLIENTES_TIPO = {6467072:['B',"JAIME ULISES PARADA CANCINO"],8571343:['B',"LUIS ANDRES SAEZ THIELEMANN"],10240346:['B',"JUAN GATICA VEGA"],10594880:['D',"JUAN CARLOS SILVA AYALA"],10967967:['D',"CESAR RICARDO CAMPOS MORA"],11603891:['B',"RODRIGO ROLANDO FIGUEROA MANRIQUEZ"],12990206:['B',"MIGUEL FERNANDEZ SAEZ"],14076345:['B',"SIMON ZAPATA SANHUEZA"],14219974:['B',"JOEL LEIVA VARAS"],14299882:['B',"MANUEL ALBERTO CAMPOMANES GUTIERREZ"],15651662:['D',"OSCAR ELADIO LAGOS LAGOS"],16389061:['B',"ELICEO ANDRES RIOS BRIONES"],16707893:['B',"MARIA TERESA TRONCOSO RIVERA"],18727612:['B',"LEONARDO ANDRES SAN MARTIN PEREZ"],19198892:['B',"JAVIER ROBLES CANARIO"],19923028:['B',"CARLA LEIVA"],20645043:['B',"ADRIELA ESCARLETH CARDENAS RODRIGUEZ"],20872678:['B',"SAMUEL BENJAMIN RUBILAR MUNOZ"],20947573:['B',"RODOLFO ISLA"],21143098:['B',"SERGIO CERNA ARANCIBIA"],21255436:['B',"CARLOS GONZALES ISLA"],27004862:['B',"YORMAN RAFAEL MORENO DIAZ"],27038200:['B',"JUAN MEJIA"],27531771:['B',"BRIAN JOSE DIAZ FLORES"],76062357:['S',"DISTRIBUIDORA Y MAYORISTA CRISTIAN MORENO SPA"],76128330:['S',"COMERCIAL SUPERUNICO STA BARBARA LTDA"],76278969:['S',"COMERCIAL SUPERUNICO LAJA LTDA"],76279855:['S',"COMERCIAL SUPERUNICO ANGOL LTDA"],76965456:['D',"SOCIEDAD CECINAS PICHIHUILLINCO LIMITADA"],77180289:['S',"DISTRIBUIDORA Y SUPERMERCADOS SUPEROFERTA SPA"],77228386:['D',"COMERCIALIZADORA PATRICIO MONTES INOSTROZA E.I.R.L"],77349320:['S',"COMERCIAL AMAR HERMANOS Y COMPANIA LTDA"],77759355:['B',"SCHNEEBERGER EVENTOS Y PRODUCCIONES SPA"],77822839:['B',"INVERSIONES Y COMERCIALIZADORA LUCAR SPA"],78006381:['S',"OPERADORA DE COMERCIO"],78007363:['D',"ANBA SPA"],78390639:['D',"COMERCIALIZADORA AAMF SUR SPA"],81096600:['S',"KUNCAR Y CIA LTDA."]};
@@ -3821,7 +3821,7 @@ async function vImportar(m) {
     if (dias && dias.length) S.diasTerm = dias;
     const ds = (S.diasTerm && S.diasTerm.length ? S.diasTerm : [S.fecha]).slice().sort();
     const t = await api('listarTerminales', S.sess.token, ds);
-    const internos = /^(OFICINA|DESKTOP|PC-)/i;
+    const internos = /^(OFICINA|DESKTOP|LAPTOP|PC-)/i;
     $('#term').innerHTML = `<div class="tw"><table><thead><tr><th>Terminal</th>${ds.map(d => `<th class="r">Docs ${fcorta(d)}</th>`).join('')}<th>Vendedor de siempre</th>${ds.map(d => `<th>Solo el ${fcorta(d)}</th>`).join('')}</tr></thead><tbody>${t.map(x => `
       <tr><td><b>${esc(x.terminal)}</b> ${resaltar.includes(x.terminal) || (!x.vendedor && x.documentos) ? '<span class="chip bad">sin asignar</span>' : ''}
         ${internos.test(x.terminal) && !x.vendedor ? '<span class="chip">uso interno</span>' : ''}</td>${ds.map(d => `<td class="r">${(x.porFecha || {})[d] || 0}</td>`).join('')}
@@ -3942,7 +3942,7 @@ async function vResumen(m) {
       return `<section class="gsec ${cl}"><header class="gh"><div class="grow"><h4>${tit}</h4><small>${L.length} ${L.length === 1 ? 'rendición' : 'rendiciones'}${!nDoc ? ' · sin folios' : pend ? ' · ' + pend + ' folios por detallar' : ' · todo detallado'}</small></div><div class="gsum"><span>Venta del grupo</span><b>${clp(L.reduce((s, v) => s + (v.venta || 0), 0))}</b></div></header><div class="vcards">${L.map(v => cardRes(v, r)).join('')}</div></section>`; }).join('')}` : '<div class="empty"><b>Sin movimientos este día</b>Parte importando los informes de Mi DTE.</div>'}
     ${r.sinAsignar.length ? `<h3>Documentos sin vendedor</h3><div class="tw"><table><thead><tr><th>Documento</th><th>Cliente</th><th>Terminal</th><th class="r">Total</th><th>Asignar a</th></tr></thead><tbody>
       ${r.sinAsignar.map(d => `<tr><td>${esc(d.tipo.replace(' Electrónica', ''))} ${esc(d.folio)}</td><td>${esc(d.cliente)}</td><td>${esc(d.terminal)}</td><td class="r">${clp(d.total)}</td>
-        <td><select class="in" style="min-height:38px" data-fk="${esc(d.folio_key)}"><option value="">Elegir…</option>${opcVend('')}</select></td></tr>`).join('')}</tbody></table></div>
+        <td><select class="in" style="min-height:38px" data-fk="${esc(d.folio_key)}"><option value="">Elegir…</option>${opcVend('', false, false, true)}</select></td></tr>`).join('')}</tbody></table></div>
       ` : ''}
     <h3>Otros movimientos</h3><div class="kpis"><div><span>Proveedores</span><b>${clp(t.proveedores)}</b></div><div><span>Consumo (venta en bodega)</span><b>${clp(t.consumo)}</b></div></div>
     ${r.alertas.length ? `<details class="alert avz" id="avisos"><summary><b>Antes de cerrar</b><span class="muted">${r.alertas.length} ${r.alertas.length === 1 ? 'aviso' : 'avisos'}</span></summary><ul>${r.alertas.map(a => `<li>${esc(a)}</li>`).join('')}</ul></details>`
