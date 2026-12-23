@@ -1743,3 +1743,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v435 — «Salida adicional (retiro de fábrica)» también en los distribuidores (solo frontend: app.js, sw.js)
 - Pedido del dueño: los distribuidores también sacan producto de fábrica durante el día. El botón de v163 (`#dxb`) ahora sale en cada distribuidor (`DIST:…`); sigue sin salir en Venta en bodega y Consumo. Se guarda igual (suma a la salida y deja `EXTRA hh:mm …` en `DESPACHO.obs`; se puede editar/quitar). Solo sintaxis verificada.
+
+## v436 — Los retornos se suman al inicial del día siguiente aunque haya conteo (servidor PHP `lib/inventario.php` + app.js, sw.js; hay que desplegar en cPanel)
+- Caso: el bodeguero cuenta por la tarde, antes de que lleguen los retornos. Con conteo, el final del día era solo el conteo (los retornos se perdían) y el inicial del día siguiente quedaba corto (descuadres). Ahora final = conteo + retornos de vendedores; la diferencia («calza / faltan / sobran») compara el conteo con lo que debería haber ANTES de los retornos (`teórico − retornos`). «Debería haber» en Contar y anotar muestra ese valor. Sin conteo no cambia nada. Distribuidores/consumo/sala siguen restando su (salida − retorno) en «otras salidas». Solo sintaxis verificada.

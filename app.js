@@ -2474,8 +2474,9 @@ async function vInventario(m) {
   const calc = e => {
     const f = e.f, ini = e.inicialEditable ? dec(e.inicial) : f.inicial;
     const t = ini - sum(f.salVend) - sum(e.desp) - sum(e.otras) + dec(e.ingreso) + dec(e.ingreso2) + dec(e.cuad) + sum(f.retVend);
-    const final = e.conteo === '' ? t : dec(e.conteo);
-    return { t, final, ajuste: e.conteo === '' ? 0 : final - t };
+    const ret = sum(f.retVend), tc = t - ret;      // v436: el conteo se hace antes de los retornos; lo que vuelve se suma encima
+    const final = e.conteo === '' ? t : dec(e.conteo) + ret;
+    return { t, tc, final, ajuste: e.conteo === '' ? 0 : dec(e.conteo) - tc };
   };
   const nombreSec = id => (inv.secciones.find(x => x.id === id) || {}).nombre || id;
   const fqU = f => v => f.unidad !== 'UN' ? (f.seccion === 'CAMARA' ? (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('es-CL', { maximumFractionDigits: 2 }) : kg(v)) : (f.modo === 'PACK_ANOTA' || f.modo === 'PACK_VENTA') && f.pack ? `${nk(v)} <small class="pkq">(${nk(Math.round(v / f.pack * 100) / 100)} packs)</small>` : nk(v);
@@ -2521,7 +2522,7 @@ async function vInventario(m) {
       }
       const det = cam ? '' : [sal ? `salió ${fq(sal)}` : '', ret ? `volvió ${fq(ret)}` : '', sum(e.desp) ? `supermercado y otros ${fq(sum(e.desp))}` : ''].filter(Boolean).join(' · ');
       return `<tr data-c="${esc(f.codigo)}" class="${e.cambio ? 'mod' : ''}">${nom.replace('</td>', det ? `<small>${det}</small></td>` : '</td>')}
-        <td data-col="Empezó">${e.inicialEditable ? ip('inicial', '0', e.inicial) : fq(f.inicial)}</td><td class="q dh" data-col="Debería haber">${fq(c.t)}</td>
+        <td data-col="Empezó">${e.inicialEditable ? ip('inicial', '0', e.inicial) : fq(f.inicial)}</td><td class="q dh" data-col="Debería haber">${fq(c.tc)}</td>
         <td data-col="${cam ? 'Entra producto' : 'Entra de fábrica'}">${ip('ingreso', '0', e.ingreso)}</td>
         <td data-col="Entrada de fábrica">${ip('ingreso2', '0', e.ingreso2)}</td>
         ${cam ? '' : `<td data-col="Laminados">${ip('o:LAMINADO', '0', e.otras.LAMINADO || '')}</td><td data-col="Reproceso">${ip('o:REPROCESO', '0', e.otras.REPROCESO || '')}</td>`}
@@ -2548,7 +2549,7 @@ async function vInventario(m) {
     if (k.startsWith('o:')) st.otras[k.slice(2)] = vv; else st[k] = vv;
     st.cambio = true; box.classList.add('mod');
     const c = calc(st), dh = $('.dh', box), df = $('.df', box);
-    if (dh) { dh.innerHTML = fq(c.t); dh.classList.toggle('neg', c.final < -0.001); }
+    if (dh) { dh.innerHTML = fq(c.tc); dh.classList.toggle('neg', c.final < -0.001); }
     if (df) df.innerHTML = st.conteo === '' ? '' : Math.abs(c.ajuste) < 0.001 ? '<span class="chip okc">calza</span>' : `<span class="chip difc">${c.ajuste < 0 ? 'faltan ' + fq(-c.ajuste) : 'sobran ' + fq(c.ajuste)}</span>`;
     const n = Object.values(est).filter(x => x.cambio).length;
     $('#cambios').textContent = n + ' producto(s) con cambios sin guardar';
