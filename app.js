@@ -2079,7 +2079,7 @@ async function vDespacho(m) {
     <div class="seg dseg" id="seg" role="tablist"><button type="button" data-m="salida"><b>Salida</b></button><button type="button" data-m="retorno"><b>Retorno</b></button></div>
     <p class="dvh" id="dvh"></p>${pseudo ? `<p class="muted dvn">${esc(NOTA[pseudo])}</p>` : ''}
     <div id="dvg"></div>
-    ${pseudo || r.retornoBloqueado ? '' : `<div class="dxw" id="dxw"><button type="button" class="btn ghost sm" id="dxb">+ Salida adicional (retiro de fábrica)</button><div id="dxl" class="dxl" hidden></div></div>`}
+    ${(pseudo && pseudo !== 'dist') || r.retornoBloqueado ? '' : `<div class="dxw" id="dxw"><button type="button" class="btn ghost sm" id="dxb">+ Salida adicional (retiro de fábrica)</button><div id="dxl" class="dxl" hidden></div></div>`}
     <div id="sgc"></div>
     <div id="vac" class="vac" hidden></div>
     <div id="bdev" class="bdev" hidden></div>

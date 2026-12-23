@@ -1740,3 +1740,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v434 — Pasar un folio de «Sin clasificar» a Venta en bodega (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño. En la ficha de «Sin clasificar» (Resumen → tocar la tarjeta), cada folio (RENDICION/SUPERVISOR/ADMIN) lleva el botón «Pasar a venta en bodega» (un toque) y el selector «Otro destino…» (vendedores de ruta y Helados). Usa `asignarFolioDestino` (v429, sin cambios en el servidor): destino `SALA` = Venta en bodega. Al cambiar, la ficha y el Resumen se refrescan. Día cerrado: el servidor lo rechaza con su aviso. El cambio sigue disponible también dentro del detalle del folio («Rendir este folio en»). Solo sintaxis verificada; suite del servidor igual que antes.
+
+## v435 — «Salida adicional (retiro de fábrica)» también en los distribuidores (solo frontend: app.js, sw.js)
+- Pedido del dueño: los distribuidores también sacan producto de fábrica durante el día. El botón de v163 (`#dxb`) ahora sale en cada distribuidor (`DIST:…`); sigue sin salir en Venta en bodega y Consumo. Se guarda igual (suma a la salida y deja `EXTRA hh:mm …` en `DESPACHO.obs`; se puede editar/quitar). Solo sintaxis verificada.
