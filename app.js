@@ -3624,16 +3624,20 @@ async function vImportar(m) {
     };
     const tarjetaPasar = () => {
       const dte = leidos.filter(l => !l.error && l.tipo === 'dte'); if (!dte.length) return '';
-      const q = String(S.pasarQ || '').trim().toLowerCase(), hoy = hoyCL(), nombreDoc = f => /boleta/i.test(f.Documento) ? 'Boleta' : 'Factura';
+      // v437: el destino es el día más reciente de los informes subidos (si traen 2 o más días); con un solo día sigue siendo hoy
+      const fechasIn = [...new Set(dte.flatMap(l => l.filas.filter(f => !esNCoGuia(l, f)).map(f => isoFecha(f.Fecha))).filter(Boolean))].sort();
+      const hoy = (S.pasarD && fechasIn.includes(S.pasarD)) ? S.pasarD : (fechasIn.length > 1 ? fechasIn[fechasIn.length - 1] : hoyCL());
+      const q = String(S.pasarQ || '').trim().toLowerCase(), nombreDoc = f => /boleta/i.test(f.Documento) ? 'Boleta' : 'Factura';
       const docs = dte.flatMap(l => l.filas.filter(f => !esNCoGuia(l, f)).map(f => ({ f, tipo: tipoDoc(l, f) })));
       const movidos = docs.filter(x => x.f._aHoy);
       const hallados = q ? docs.filter(x => !x.f._aHoy && isoFecha(x.f.Fecha) !== hoy && (String(x.f.Folio).includes(q) || String(x.f['Nombre Cliente'] || '').toLowerCase().includes(q))).slice(0, 6) : [];
       const fila = (x, mov) => `<li><span class="grow">${nombreDoc(x.f)} ${esc(x.f.Folio)} · ${esc(x.f['Nombre Cliente'])} · <b>${clp(x.f.Total)}</b> <span class="muted">· ${esc(fcorta(mov ? x.f._fPrev : isoFecha(x.f.Fecha)))}</span></span>
-          <button class="btn ${mov ? 'ghost' : 'cu'} sm" data-pf="${esc(x.f.Folio)}" data-pt="${x.tipo}" data-pm="${mov ? 1 : 0}">${mov ? 'Volver a su día' : 'Pasar a hoy'}</button></li>`;
-      return `<div class="card ordc"><b>Pasar un folio a hoy</b>
-        <p class="muted" style="margin:4px 0 8px">Si una factura de hoy salió con fecha de ayer, sube el informe de ayer, búscala aquí y pásala a hoy: entra a la rendición de hoy.</p>
+          <button class="btn ${mov ? 'ghost' : 'cu'} sm" data-pf="${esc(x.f.Folio)}" data-pt="${x.tipo}" data-pm="${mov ? 1 : 0}" data-pd="${hoy}">${mov ? 'Volver a su día' : (hoy === hoyCL() ? 'Pasar a hoy' : 'Pasar al ' + esc(fcorta(hoy)))}</button></li>`;
+      return `<div class="card ordc"><b>Pasar un folio a otro día</b>
+        <p class="muted" style="margin:4px 0 8px">Si un folio salió con fecha de otro día, búscalo aquí y pásalo al día de destino${fechasIn.length > 1 ? ' (por defecto, el más reciente de los informes subidos)' : ' (hoy)'}.</p>
+        ${fechasIn.length > 2 ? `<select class="in" id="pasard" style="margin-bottom:8px">${fechasIn.map(d => `<option value="${d}"${d === hoy ? ' selected' : ''}>Pasar al ${esc(fcorta(d))}</option>`).join('')}</select>` : ''}
         <input class="in" id="pasarq" placeholder="N° de folio o cliente" value="${esc(S.pasarQ || '')}" autocomplete="off">
-        ${movidos.length ? `<div class="muted" style="margin:10px 0 4px">Pasarán a hoy (${movidos.length})</div><ul class="ordl">${movidos.map(x => fila(x, true)).join('')}</ul>` : ''}
+        ${movidos.length ? `<div class="muted" style="margin:10px 0 4px">Se pasarán de día (${movidos.length})</div><ul class="ordl">${movidos.map(x => fila(x, true)).join('')}</ul>` : ''}
         ${q ? (hallados.length ? `<ul class="ordl" style="margin-top:8px">${hallados.map(x => fila(x, false)).join('')}</ul>` : '<p class="muted" style="margin:8px 0 0">No hay folios de otros días con eso.</p>') : ''}</div>`;
     };
     autoNC();
@@ -3670,9 +3674,10 @@ async function vImportar(m) {
     $$('[data-antes]').forEach(c => c.onchange = () => { antes[c.dataset.antes] = c.checked; pintarTodo(); });
     S.impPendiente = leidos.length > 0;
     { const f2 = $('#fi2'); if (f2) f2.onchange = e => { const a = [...e.target.files]; e.target.value = ''; procesar(a); }; }
+    { const pd = $('#pasard'); if (pd) pd.onchange = () => { S.pasarD = pd.value; pintar(); }; }
     { const pq = $('#pasarq');
       if (pq) { pq.oninput = () => { S.pasarQ = pq.value; const pos = pq.selectionStart; pintar(); const n = $('#pasarq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }; }
-      $$('[data-pf]').forEach(bt => bt.onclick = () => { moverFolio(bt.dataset.pf, bt.dataset.pt, bt.dataset.pm === '1' ? null : hoyCL()); if (bt.dataset.pm !== '1') S.pasarQ = ''; pintar(); }); }
+      $$('[data-pf]').forEach(bt => bt.onclick = () => { moverFolio(bt.dataset.pf, bt.dataset.pt, bt.dataset.pm === '1' ? null : bt.dataset.pd); if (bt.dataset.pm !== '1') S.pasarQ = ''; pintar(); }); }
     $$('[data-nc]').forEach(inp => inp.onchange = () => { if (!inp.value) return; moverNC(inp.dataset.nc, inp.value); pintar(); });
     const b = $('#imp'); if (!b) return;
     const lotesDe = l => l.tipo === 'creditos' ? (l.registro ? tandas(l.filas, 1500) : [l.filas]) : l.tipo === 'dte' ? tandas(l.filas, 1200) : tandas(l.filas, 2000, x => String(x.Nombre) + '|' + String(x.Folio));
