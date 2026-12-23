@@ -1130,9 +1130,9 @@ function ir(t, silencioso) {
   if (salir && !(window.matchMedia && matchMedia('(min-width:900px)').matches)) { m.classList.add('sale'); setTimeout(arrancar, 60); } else arrancar();
 }
 const progreso = p => { const i = $('#prog'); if (i) i.style.width = Math.round(p * 100) + '%'; };
-const NO_RUTA = u => /^(SUPERMERCADOS?|SALA|DISTRIBUIDOR|CONSUMO)$/i.test(u) || String(u).indexOf('DIST:') === 0;
+const NO_RUTA = u => /^(SUPERMERCADOS?|SALA|DISTRIBUIDOR|CONSUMO|HELADOS)$/i.test(u) || String(u).indexOf('DIST:') === 0;
 const opcVend = (sel, todos, soloRuta, conHel) => (todos ? '<option value="">Todos los vendedores</option>' : '') +
-  S.cat.vendedores.filter(v => !soloRuta || !NO_RUTA(v.usuario)).concat(conHel && S.cat.heladosOn ? [{ usuario: 'HELADOS', nombre: 'Helados' }] : []).concat(!soloRuta && String(sel || '').indexOf('DIST:') === 0 && !S.cat.vendedores.some(v => v.usuario === sel) ? [{ usuario: sel, nombre: 'Distribuidor ' + String(sel).slice(5).toLowerCase() }] : [])
+  S.cat.vendedores.filter(v => !soloRuta || !NO_RUTA(v.usuario)).concat(conHel && S.cat.heladosOn && (soloRuta || !S.cat.vendedores.some(v => v.usuario === 'HELADOS')) ? [{ usuario: 'HELADOS', nombre: 'Helados' }] : []).concat(!soloRuta && String(sel || '').indexOf('DIST:') === 0 && !S.cat.vendedores.some(v => v.usuario === sel) ? [{ usuario: sel, nombre: 'Distribuidor ' + String(sel).slice(5).toLowerCase() }] : [])
     .map(v => `<option value="${esc(v.usuario)}" ${v.usuario === sel ? 'selected' : ''}>${esc(v.nombre)}</option>`).join('');
 
 /* ============ HOY (inicio del vendedor): qué hacer y cómo va el día ============ */
@@ -2039,7 +2039,7 @@ async function vDevoluciones(m) {
 /* ============ DESPACHO Y RETORNO ============ */
 const pluralDia = d => /s$/.test(d) ? d : d + 's';   // lunes, martes… no cambian; sábado → sábados
 async function vDespacho(m) {
-  if (!S.vend) S.vend = S.cat.vendedores[0] && S.cat.vendedores[0].usuario;
+  if (!S.vend) S.vend = (S.cat.vendedores.find(v => v.usuario !== 'HELADOS') || {}).usuario;
   const r = await api('getDespacho', S.sess.token, S.fecha, S.vend);
   const reg = {}; r.filas.forEach(f => reg[f.codigo] = f);
   const val = x => x === '' || x == null ? '' : x;
@@ -2050,7 +2050,7 @@ async function vDespacho(m) {
   if (!S.cat.vendedores.some(v => v.usuario === 'SALA')) extras.push({ usuario: 'SALA', nombre: 'Venta en bodega', pseudo: 'sala' });
   extras.push({ usuario: 'CONSUMO', nombre: 'Consumo', pseudo: 'consumo' });
   const dv = dists.map(d => ({ usuario: 'DIST:' + d, nombre: 'Distribuidor ' + cap(d), pseudo: 'dist', corto: cap(d) }));
-  const vends = S.cat.vendedores.concat(extras, dv), esDist = u => String(u).indexOf('DIST:') === 0;
+  const vends = S.cat.vendedores.filter(v => v.usuario !== 'HELADOS').concat(extras, dv), esDist = u => String(u).indexOf('DIST:') === 0;
   const idx = vends.findIndex(v => v.usuario === S.vend), sig = vends[idx + 1];
   const nomDe = u => ((vends.find(v => v.usuario === u) || {}).nombre) || u;
   const pseudo = (vends[idx] || {}).pseudo;

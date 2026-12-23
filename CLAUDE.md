@@ -1749,3 +1749,8 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v437 — Pasar un folio al día más reciente de los informes subidos (solo frontend: app.js, sw.js)
 - Caso: subir los informes del 21 y del 22 y pasar un folio del 21 al 22. `tarjetaPasar` (Importar) ya no manda siempre a «hoy»: el destino es el día más reciente de los informes subidos (si traen 2+ días; con un solo día sigue siendo hoy). Con 3+ días aparece un selector «Pasar al …» (`#pasard`, `S.pasarD`). Título «Pasar un folio a otro día». Sigue valiendo solo si el folio aún no se importó/detalló (el servidor solo agrega folios nuevos). Solo sintaxis verificada.
+
+## v438 — Usuario «Helados» (solo frontend: app.js, sw.js)
+- Pedido del dueño: un usuario que vea lo mismo que un vendedor pero se llame «Helados», y conteo de efectivo para helados. No hizo falta código de servidor: Helados ya es un rendidor (`HELADOS`, v425) y su efectivo sale en «Efectivo del día» como cualquier vendedor (aparece cuando ese día tiene folios, cobranza, gastos o depósitos).
+- Para crearlo: Usuarios → Nuevo, nombre «Helados», rol Vendedor, RUT o correo de quien lo usa, sin terminales. El código se arma solo del nombre y queda `HELADOS`, igual al rendidor virtual, así esa persona ve sus folios (por RUT de cliente, o los que la encargada le pase con «Rendir este folio en»), cobranza, gastos y depósito. Si ya existe un usuario con ese código hay que editarlo.
+- Frontend: Helados no sale en Despacho (no tiene salida/retorno) y no se duplica en los selectores (`NO_RUTA`, `opcVend`). Solo sintaxis verificada.
