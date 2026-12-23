@@ -165,3 +165,28 @@ function asignarFolioDestino($token, $folio_key = '', $destino = '') {
         return ['folio_key' => $k, 'destino' => $destino, 'nombre' => $destino === '' ? '' : nombre_rend($destino)];
     });
 }
+
+/** v439: la encargada pasa un folio (factura/boleta) a otro día, aunque ya esté importado o detallado. Mueve el documento, sus líneas de kilos, sus pagos, descuentos y anulaciones. Ambos días deben estar abiertos. */
+function moverFolioDia($token, $folio_key = '', $fecha_nueva = '') {
+    $u = auth($token, ['RENDICION','SUPERVISOR','ADMIN']);
+    $nf = norm_fecha($fecha_nueva);
+    if ($nf === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $nf)) falla('Elige el día al que se pasa el folio.');
+    if ($nf > hoy()) falla('No se puede pasar un folio a un día futuro.');
+    return con_candado(function () use ($u, $folio_key, $nf) {
+        $k = (string)$folio_key;
+        $d = doc_por_key($k); if (!$d) falla('Documento no encontrado.');
+        if (es_nc($d['tipo']) || preg_match('/gu[ií]a/iu', (string)$d['tipo'])) falla('Solo se pueden pasar facturas y boletas.');
+        $ant = (string)$d['fecha'];
+        if ($ant === $nf) falla('El folio ya está en ese día.');
+        $vend = vendedor_rend($d);
+        asegurar_abierta($ant, $vend);
+        asegurar_abierta($nf, $vend);
+        cambiar('DOCUMENTOS', $d['_row'], ['fecha' => $nf]);
+        $n = ['lineas' => 0, 'pagos' => 0];
+        foreach (consultar('VENTAS_DETALLE', ['folio_key' => $k]) as $r) { cambiar('VENTAS_DETALLE', $r['_row'], ['fecha' => $nf]); $n['lineas']++; }
+        foreach (consultar('PAGOS', ['folio_key' => $k]) as $r) { cambiar('PAGOS', $r['_row'], ['fecha' => $nf]); $n['pagos']++; }
+        foreach (['DESCUENTOS', 'ANULACIONES'] as $t) foreach (consultar($t, ['folio_key' => $k]) as $r) cambiar($t, $r['_row'], ['fecha' => $nf]);
+        error_log('FOLIO_MOVIDO_DIA ' . $u['usuario'] . ' folio ' . $d['folio'] . ' ' . $ant . ' -> ' . $nf);
+        return ['folio_key' => $k, 'desde' => $ant, 'hasta' => $nf] + $n;
+    });
+}

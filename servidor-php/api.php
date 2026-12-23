@@ -46,7 +46,7 @@ $API = [
     'catalogo' => 'catalogo',
     'importarDTE' => 'importarDTE', 'importarDetalle' => 'importarDetalle', 'listarTerminales' => 'listarTerminales', 'asignarTerminal' => 'asignarTerminal', 'asignarTerminalDia' => 'asignarTerminalDia',
     'reasignarSinVendedor' => 'reasignarSinVendedor', 'misDocumentos' => 'misDocumentos',
-    'guardarDetalle' => 'guardarDetalle', 'guardarDetalleVarios' => 'guardarDetalleVarios', 'guardarVarios' => 'guardarVarios', 'asignarClienteDoc' => 'asignarClienteDoc', 'asignarFolioDestino' => 'asignarFolioDestino',
+    'guardarDetalle' => 'guardarDetalle', 'guardarDetalleVarios' => 'guardarDetalleVarios', 'guardarVarios' => 'guardarVarios', 'asignarClienteDoc' => 'asignarClienteDoc', 'asignarFolioDestino' => 'asignarFolioDestino', 'moverFolioDia' => 'moverFolioDia',
     'adelantarFolio' => 'adelantarFolio', 'adelantarVarios' => 'adelantarVarios', 'reintentarAdelantos' => 'reintentarAdelantos', 'listarAdelantos' => 'listarAdelantos',
     'editarAdelanto' => 'editarAdelanto', 'borrarAdelanto' => 'borrarAdelanto', 'aplicarAdelantoConNC' => 'aplicarAdelantoConNC',
     'listarMov' => 'listarMov', 'guardarMov' => 'guardarMov', 'editarCobranza' => 'editarCobranza', 'borrarMov' => 'borrarMov', 'guardarCobro' => 'guardarCobro',

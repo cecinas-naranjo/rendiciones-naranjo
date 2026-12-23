@@ -1234,10 +1234,25 @@ function htmlMoverFolio(d) {
     .concat(vs.map(v => `<option value="${esc(v.usuario)}"${cur === v.usuario ? ' selected' : ''}>${v.usuario === 'SALA' ? 'Venta en bodega' : esc(v.nombre)}</option>`))
     .concat(S.cat.heladosOn ? [`<option value="HELADOS"${cur === 'HELADOS' ? ' selected' : ''}>Helados</option>`] : []);
   return `<label class="f" style="margin:6px 0 2px;font-size:13px">Rendir este folio en
-    <select class="in" id="mvF">${ops.join('')}</select></label>`;
+    <select class="in" id="mvF">${ops.join('')}</select></label>
+    <div style="margin:8px 0 2px;font-size:13px"><span class="muted">Pasar este folio a otro día</span>
+      <div class="row" style="gap:8px;margin-top:4px"><input class="in" type="date" id="mvD" max="${hoyCL()}" value="${esc(d.fecha || '')}" style="flex:1"><button type="button" class="btn ghost sm" id="mvDb">Mover…</button></div></div>`;
 }
 function engancharMoverFolio(ov, d, cerrada) {
   const s = $('#mvF', ov); if (!s) return;
+  const bd = $('#mvDb', ov), fd = $('#mvD', ov);
+  if (bd) { if (cerrada) { bd.disabled = true; fd.disabled = true; } else bd.onclick = async () => {
+    const nf = fd.value;
+    if (!nf || nf === d.fecha) { toast('Elige otro día para pasar el folio', true); return; }
+    const ok = await confirmarHoja('¿Pasar el folio ' + d.folio + ' al ' + fechaLarga(nf) + '?', 'Hoy está en ' + esc(fechaLarga(d.fecha)) + '. Se mueven el documento, sus kilos y sus pagos. Los dos días deben estar abiertos.', 'Sí, mover');
+    if (!ok) return;
+    bd.disabled = true;
+    try {
+      await api('moverFolioDia', S.sess.token, d.folio_key, nf);
+      olvidarCache(false); purgarListas(); cerrarHoja(ov);
+      toast('Folio ' + d.folio + ' pasó al ' + fechaLarga(nf)); ir(S.tab, true);
+    } catch (x) { toast(x.message || 'No se pudo mover el folio', true); bd.disabled = false; }
+  }; }
   if (cerrada) { s.disabled = true; return; }
   s.onchange = async () => {
     const nuevo = s.value, antes = d.destinoManual || '';
