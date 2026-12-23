@@ -2947,6 +2947,24 @@ async function abrirVendedor(usuario) {
   const difEf = t.efContado === null || t.efContado === undefined ? null : t.efContado - t.entregar;
   const debe = t.debeEntregar !== undefined ? t.debeEntregar : t.entregar, porRep = t.porReponer || 0;
   const cuentaCorta = 'Ventas ' + clp(t.efVentas) + ' + cobranza ' + clp(t.efCob) + (t.devoluciones ? ' − devoluciones ' + clp(t.devoluciones) : '') + (t.depositos ? ' − depositado ' + clp(t.depositos) : '');
+  // v434: en «Sin clasificar» la encargada pasa cada folio a Venta en bodega (un toque) o a otro vendedor / Helados
+  const puedeMover = v.vendedor === 'SIN_CLASIFICAR' && ['RENDICION', 'SUPERVISOR', 'ADMIN'].includes(S.sess.rol);
+  const movSC = f => {
+    if (!puedeMover) return '';
+    const otros = S.cat.vendedores.filter(x => !/^(SUPERMERCADOS?|DISTRIBUIDOR|CONSUMO|SALA)$/i.test(x.usuario) && String(x.usuario).indexOf('DIST:') !== 0)
+      .concat(S.cat.heladosOn ? [{ usuario: 'HELADOS', nombre: 'Helados' }] : []);
+    return `<div class="row movsc"><button type="button" class="btn ghost" data-sala="${esc(f.folio_key)}">Pasar a venta en bodega</button>
+      <select class="in" data-otro="${esc(f.folio_key)}" aria-label="Pasar a otro destino"><option value="">Otro destino…</option>${otros.map(x => `<option value="${esc(x.usuario)}">${esc(x.nombre)}</option>`).join('')}</select></div>`;
+  };
+  const mover = async (k, destino, el) => {
+    el.disabled = true;
+    try {
+      const r = await api('asignarFolioDestino', S.sess.token, k, destino);
+      toast('Folio pasado a ' + (r.nombre || 'venta en bodega'));
+      olvidarCache(false); purgarListas(); cerrar(); abrirVendedor(usuario);
+      if (S.tab === 'resumen') ir('resumen', true);
+    } catch (x) { toast(x.message || 'No se pudo cambiar', true); el.disabled = false; if (el.tagName === 'SELECT') el.value = ''; }
+  };
   const pintar = () => {
     const folios = v.folios.filter(f => filtro === 'todos' || (filtro === 'pend' ? f.estado !== 'DETALLADO' : f.estado === 'DETALLADO'))
       .sort((a, b) => (a.estado === 'DETALLADO') - (b.estado === 'DETALLADO') || String(a.folio).localeCompare(String(b.folio), 'es', { numeric: true }));
@@ -2997,7 +3015,7 @@ async function abrirVendedor(usuario) {
           <div class="row"><span class="grow"><b>${esc(f.cliente)}</b> <span class="muted">${esc(f.tipo)} ${esc(f.folio)}</span>${f.rut ? `<span class="rutl">RUT ${esc(f.rut)}</span>` : ''}</span><b>${clp(f.total)}</b></div>
           <div class="muted">${f.estado === 'DETALLADO' ? f.pagos.map(p => esc(textoPago(p)) + (f.pagos.length > 1 ? ' ' + clp(p.monto) : '')).join(' + ')
             + (f.descAprob ? ' · descuento ' + clp(f.descAprob) : '') + (f.detalladoPor ? ' · por ' + esc(f.detalladoPor.split(' ')[0]) : '')
-            : f.descPend ? 'Descuento esperando autorización' : 'Por detallar'}</div></div>`).join('') : '<div class="muted" style="padding:6px 0">No hay folios en este filtro.</div>'}`)}
+            : f.descPend ? 'Descuento esperando autorización' : 'Por detallar'}</div>${movSC(f)}</div>`).join('') : '<div class="muted" style="padding:6px 0">No hay folios en este filtro.</div>'}`)}
       ${v.kilos && v.kilos.detalle.length && v.vendedor !== 'HELADOS' ? plg('kilos', 'Diferencia de kilos', (v.kilos.diferencia > 0 ? '+' : '') + kg(v.kilos.diferencia) + ' kg · ' + (v.kilos.diferenciaPesos > 0 ? 'faltante ' : 'sobrante ') + clp(Math.abs(v.kilos.diferenciaPesos)), `
         ${v.sinRetorno ? `<p class="muted" style="margin:6px 0">Falta registrar el retorno de ${v.sinRetorno} producto(s): la diferencia es provisoria.</p>` : ''}
         ${v.kilos.detalle.map(d => fila(esc(d.producto), `sale ${kg(d.salida)} − vuelve ${kg(d.retorno)} − factura ${kg(d.facturado)} = ${d.diferencia > 0 ? '+' : ''}${kg(d.diferencia)} kg × ${clp(d.precio)}`, d.monto)).join('')}`) : ''}
@@ -3010,6 +3028,8 @@ async function abrirVendedor(usuario) {
       ${sec('Gastos', v.gastos.length, t.gastos, v.gastos.map(x => fila(esc(x.concepto), esc(x.respaldo ? 'Boleta ' + x.respaldo : ''), x.monto)).join(''))}
       ${sec('Depósitos de efectivo', v.depositos.length, t.depositos, v.depositos.map(x => fila(esc(x.banco), esc(x.referencia ? 'Op. ' + x.referencia : ''), x.monto)).join(''))}`;
     $$('details[data-k]', ov).forEach(d => d.addEventListener('toggle', () => { d.open ? ab.add(d.dataset.k) : ab.delete(d.dataset.k); }));
+    $$('[data-sala]', ov).forEach(b => b.onclick = () => mover(b.dataset.sala, 'SALA', b));
+    $$('[data-otro]', ov).forEach(x => x.onchange = () => { if (x.value) mover(x.dataset.otro, x.value, x); });
     $('#dfl', ov) && ($('#dfl', ov).onclick = e => { const b = e.target.closest('[data-f]'); if (b) { filtro = b.dataset.f; pintar(); } });
   };
   pintar();

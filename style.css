@@ -1619,3 +1619,6 @@ details.dpl .dfolio{padding:6px 0}
 .gsec .gdot{display:none}
 .gsec h4{font-size:21px}
 .gsec .vcard.rs{border-left:1px solid #E6E3DF}
+
+/* v434: pasar un folio de Sin clasificar */
+.movsc{gap:8px;margin-top:6px;align-items:center}.movsc .btn{padding:6px 12px;font-size:13.5px}.movsc select{max-width:190px;padding:6px 8px;font-size:13.5px}
