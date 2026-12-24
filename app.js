@@ -2982,7 +2982,9 @@ async function abrirVendedor(usuario) {
     } catch (x) { toast(x.message || 'No se pudo cambiar', true); el.disabled = false; if (el.tagName === 'SELECT') el.value = ''; }
   };
   const pintar = () => {
-    const folios = v.folios.filter(f => filtro === 'todos' || (filtro === 'pend' ? f.estado !== 'DETALLADO' : f.estado === 'DETALLADO'))
+    const esCred = f => f.estado === 'DETALLADO' && (f.pagos || []).some(p => p.forma === 'CREDITO');
+    const credN = v.folios.filter(esCred), credTot = credN.reduce((a, f) => a + (f.pagos || []).filter(p => p.forma === 'CREDITO').reduce((x, p) => x + p.monto, 0), 0);
+    const folios = v.folios.filter(f => filtro === 'todos' || (filtro === 'cred' ? esCred(f) : filtro === 'pend' ? f.estado !== 'DETALLADO' : f.estado === 'DETALLADO'))
       .sort((a, b) => (a.estado === 'DETALLADO') - (b.estado === 'DETALLADO') || String(a.folio).localeCompare(String(b.folio), 'es', { numeric: true }));
     $('.body', ov).innerHTML = `
       <div class="row" style="align-items:flex-start"><div class="grow"><div class="muted">${fechaLarga(r.fecha)}${v.terminal ? ' · ' + esc(v.terminal) : ''}</div>
@@ -3025,8 +3027,9 @@ async function abrirVendedor(usuario) {
           ${dif === null ? '<div class="muted" style="padding:6px 0">Todavía no se cuenta el efectivo (pestaña Efectivo).</div>'
             : fila('Efectivo contado', dif === 0 ? 'cuadra' : dif < 0 ? 'FALTA ' + clp(-dif) : 'SOBRA ' + clp(dif), cont)}`); })()}
       ${plg('folios', 'Folios', v.detallados + ' de ' + v.documentos + ' detallados', `
-        <div class="seg" id="dfl" style="margin:2px 0 8px">${[['pend', 'Por detallar (' + pend.length + ')'], ['det', 'Detallados'], ['todos', 'Todos']].map(x =>
+        <div class="seg" id="dfl" style="margin:2px 0 8px">${[['pend', 'Por detallar (' + pend.length + ')'], ['det', 'Detallados'], ['cred', 'Crédito (' + credN.length + ')'], ['todos', 'Todos']].map(x =>
           `<button type="button" data-f="${x[0]}" class="${filtro === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
+        ${filtro === 'cred' ? `<div class="muted" style="margin:0 0 8px"><b>${credN.length}</b> folio${credN.length === 1 ? '' : 's'} a crédito · ${clp(credTot)}</div>` : ''}
         ${folios.length ? folios.map(f => `<div class="dfolio ${f.estado === 'DETALLADO' ? '' : 'pend'}">
           <div class="row"><span class="grow"><b>${esc(f.cliente)}</b> <span class="muted">${esc(f.tipo)} ${esc(f.folio)}</span>${f.rut ? `<span class="rutl">RUT ${esc(f.rut)}</span>` : ''}</span><b>${clp(f.total)}</b></div>
           <div class="muted">${f.estado === 'DETALLADO' ? f.pagos.map(p => esc(textoPago(p)) + (f.pagos.length > 1 ? ' ' + clp(p.monto) : '')).join(' + ')

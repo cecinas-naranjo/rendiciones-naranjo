@@ -1780,3 +1780,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v444 — «Pasar un folio a otro día» (Importar): se elige la fecha de destino (solo frontend: app.js, sw.js)
 - Pedido del dueño. La tarjeta `tarjetaPasar` ya no decide sola el día (más reciente de los informes u hoy): lleva un selector de fecha «¿A qué día lo quieres pasar?» (`#pasard`, input date, máximo hoy; `S.pasarD`). Por defecto sigue siendo el más reciente de los informes subidos (o hoy). El botón de cada folio dice «Pasar a hoy» o «Pasar al <día>». Solo vale para folios aún no importados (el servidor solo agrega folios nuevos); para uno ya importado, el botón «Mover…» del detalle del folio (v439) ya permite elegir cualquier día. Solo sintaxis verificada.
+
+## v445 — Filtro «Crédito» en los folios de la ficha del vendedor (solo frontend: app.js, sw.js)
+- Pedido del dueño: en la ficha (`abrirVendedor` → Folios) botón «Crédito (N)» junto a Por detallar / Detallados / Todos; muestra los folios detallados con alguna línea CREDITO y arriba «N folios a crédito · $total» (solo la parte CREDITO; los cheques no cuentan aquí aunque en la rendición sí sean crédito). Un folio aún por detallar no cuenta (no se sabe su forma). Solo sintaxis verificada.
