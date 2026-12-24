@@ -5469,17 +5469,20 @@ async function vCanal(m, canal) {
   const esSuper = canal === 'SUPERMERCADOS', hoy = hoyCL(), mes1 = hoy.slice(0, 8) + '01';
   const sumar = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
   const PER = { 7: ['7 días', () => [sumar(hoy, -6), hoy]], 30: ['30 días', () => [sumar(hoy, -29), hoy]], 90: ['90 días', () => [sumar(hoy, -89), hoy]],
-    mes: ['Este mes', () => [mes1, hoy]], ant: ['Mes pasado', () => { const a = new Date(mes1 + 'T12:00:00'); a.setMonth(a.getMonth() - 1); return [a.toLocaleDateString('en-CA'), sumar(mes1, -1)]; }] };
+    mes: ['Este mes', () => [mes1, hoy]], ant: ['Mes pasado', () => { const a = new Date(mes1 + 'T12:00:00'); a.setMonth(a.getMonth() - 1); return [a.toLocaleDateString('en-CA'), sumar(mes1, -1)]; }],
+    rango: ['Elegir días', () => { let a = st.d0 || hoy, b = st.d1 || hoy; if (a > b) [a, b] = [b, a]; return [a, b]; }] };
   S.canal = S.canal || {}; const st = S.canal[canal] = S.canal[canal] || { p: 'mes', q: '' };
   const [d0, d1] = PER[st.p in PER ? st.p : 'mes'][1]();
-  const r = await api('getCanal', S.sess.token, canal, d0, d1);
+  const [r, rd] = await Promise.all([api('getCanal', S.sess.token, canal, d0, d1), esSuper ? null : api('getDistDias', S.sess.token, d0, d1)]);
   const nombre = esSuper ? 'Supermercados' : 'Distribuidores', kgf = n => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('es-CL') + ' kg';
   const pctC = r.venta > 0 ? Math.round(r.formas.credito / Math.max(1, r.formas.efectivo + r.formas.transferencia + r.formas.cheque + r.formas.credito) * 100) : 0;
   const dif = r.kilos.facturados - r.kilos.despachados;
   render(m, `<h2>${nombre}</h2>
     
     <div id="bsc"></div>
-    <div class="seg" id="cp" style="margin-bottom:12px">${Object.keys(PER).map(k => `<button type="button" data-p="${k}" class="${k === st.p ? 'on' : ''}">${PER[k][0]}</button>`).join('')}</div>
+    <div class="seg" id="cp" style="margin-bottom:12px">${Object.keys(PER).filter(k => k !== 'rango' || !esSuper).map(k => `<button type="button" data-p="${k}" class="${k === st.p ? 'on' : ''}">${PER[k][0]}</button>`).join('')}</div>
+    ${st.p === 'rango' && !esSuper ? `<div class="row" style="gap:10px;flex-wrap:wrap;margin:-4px 0 12px;align-items:flex-end"><div><label class="f" for="cd0">Desde</label><input class="in" id="cd0" type="date" max="${hoy}" value="${d0}"></div><div><label class="f" for="cd1">Hasta</label><input class="in" id="cd1" type="date" max="${hoy}" value="${d1}"></div></div>` : ''}
+    ${rd ? distResumenHtml(rd) : ''}
     <div class="kpis"><div><span>Venta neta</span><b>${clp(r.venta)}</b><small>${r.docs} documento${r.docs === 1 ? '' : 's'} · ${r.nClientes} cliente${r.nClientes === 1 ? '' : 's'}</small></div>
       <div><span>Debe hoy</span><b>${clp(r.deuda)}</b><small>${r.vencida ? clp(r.vencida) + ' vencido' : 'nada vencido'}</small></div>
       <div><span>Ticket promedio</span><b>${clp(r.ticket)}</b><small>por documento</small></div>
@@ -5508,7 +5511,114 @@ async function vCanal(m, canal) {
   if (!esSuper) pintarBoletasSinCliente($('#bsc', m));
   lista();
   $('#cq').oninput = e => { st.q = e.target.value; lista(); };
-  $('#cp').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; st.p = b.dataset.p; ir(S.tab, true); };
+  $('#cp').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; st.p = b.dataset.p; if (st.p === 'rango' && !st.d0) { st.d0 = d0; st.d1 = d1; } ir(S.tab, true); };
+  const f0 = $('#cd0', m), f1 = $('#cd1', m);
+  if (f0 && f1) f0.onchange = f1.onchange = () => { if (!f0.value || !f1.value) return; st.d0 = f0.value; st.d1 = f1.value; ir(S.tab, true); };
+  if (rd) {
+    const bx = $('#ddX', m); if (bx) bx.onclick = async () => { const fin = botonOcupado(bx, 'Armando…'); try { await cargarXLSX(); descargarDistDias(rd); toast('Excel descargado'); } catch (e) { toast(e.message || 'No se pudo armar el Excel', true); } finally { fin(); } };
+    const bd = $('#ddD', m); if (bd) bd.onclick = () => abrirDetalleDist(rd, () => ir(S.tab, true));
+  }
+}
+
+/* ===== Distribuidores: resumen de ventas por día y detalle de la forma de pago folio por folio ===== */
+const DD_DIA = f => new Date(f + 'T12:00:00').toLocaleDateString('es-CL', { weekday: 'short' }).replace('.', '');
+function distResumenHtml(rd) {
+  const t = rd.total, un = rd.dias.length === 1;
+  const fila = (a, b, x) => `<tr><td>${a}</td><td class="r">${x.docs}</td><td class="r">${clp(x.bruto)}</td><td class="r">${x.nc ? '− ' + clp(x.nc) : '—'}</td><td class="r"><b>${clp(x.neto)}</b></td></tr>`;
+  return `<div class="card" style="margin:0 0 14px"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><span class="grow"><b>Resumen de ventas</b><div class="muted">${un ? 'Del ' + fcorta(rd.desde) : 'Del ' + fcorta(rd.desde) + ' al ' + fcorta(rd.hasta)} · montos con IVA</div></span>
+      <button class="btn ghost sm" id="ddX" type="button">Descargar Excel</button></div>
+    ${rd.dias.length ? `<div class="tw" style="margin-top:8px"><table><thead><tr><th>Día</th><th class="r">Docs</th><th class="r">Facturado</th><th class="r">Notas de crédito</th><th class="r">Venta neta</th></tr></thead><tbody>
+      ${rd.dias.map(x => fila(DD_DIA(x.fecha) + ' ' + fcorta(x.fecha), '', x)).join('')}
+      <tr style="font-weight:700;border-top:2px solid var(--line)"><td>Total</td><td class="r">${t.docs}</td><td class="r">${clp(t.bruto)}</td><td class="r">${t.nc ? '− ' + clp(t.nc) : '—'}</td><td class="r">${clp(t.neto)}</td></tr></tbody></table></div>
+      <details class="mas" style="margin-top:8px"><summary>Por distribuidor</summary><div class="tw"><table><thead><tr><th>Distribuidor</th><th class="r">Docs</th><th class="r">Facturado</th><th class="r">Notas de crédito</th><th class="r">Venta neta</th></tr></thead><tbody>
+      ${rd.distribuidores.map(x => fila(esc(x.tarjeta), '', x)).join('')}</tbody></table></div></details>` : '<div class="empty" style="margin-top:8px">No hay ventas a distribuidores en este período.</div>'}
+    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line-2)"><span class="grow"><b>Forma de pago de cada folio</b><div class="muted">${rd.porDetallar ? rd.porDetallar + ' folio' + (rd.porDetallar === 1 ? '' : 's') + ' sin detallar' : 'Todos los folios están detallados'} · solo es un registro, la deuda baja con Cobranza</div></span>
+      ${S.sess.rol !== 'GERENCIA' ? '<button class="btn cu sm" id="ddD" type="button">Detallar folios</button>' : ''}</div></div>`;
+}
+function descargarDistDias(rd) {
+  const sn = x => Math.round(x / 1.19), T = (f, v) => f ? { t: 'n', f, v, z: '#,##0' } : { t: 'n', v, z: '#,##0' };
+  const n = rd.dias.length;
+  // hoja 1: por día
+  const a = [['Día', 'Fecha', 'Documentos', 'Facturado (con IVA)', 'Notas de crédito', 'Venta neta (con IVA)', 'Venta neta (sin IVA)']];
+  rd.dias.forEach((x, i) => { const r = i + 2; a.push([DD_DIA(x.fecha), fcorta(x.fecha), x.docs, T(null, x.bruto), T(null, -x.nc), T('D' + r + '+E' + r, x.neto), T('ROUND(F' + r + '/1.19,0)', sn(x.neto))]); });
+  const u = n + 1, t = rd.total; a.push(['TOTAL', '', { t: 'n', f: 'SUM(C2:C' + u + ')', v: t.docs }, T('SUM(D2:D' + u + ')', t.bruto), T('SUM(E2:E' + u + ')', -t.nc), T('SUM(F2:F' + u + ')', t.neto), T('SUM(G2:G' + u + ')', rd.dias.reduce((q, x) => q + sn(x.neto), 0))]);
+  const w1 = XLSX.utils.aoa_to_sheet(a); w1['!cols'] = [7, 11, 12, 20, 16, 20, 20].map(wch => ({ wch })); w1['!freeze'] = { xSplit: 0, ySplit: 1 };
+  // hoja 2: distribuidor × día (venta neta con IVA)
+  const L = i => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const b = [['Distribuidor'].concat(rd.dias.map(x => DD_DIA(x.fecha) + ' ' + fcorta(x.fecha)), ['TOTAL'])];
+  rd.distribuidores.forEach((d, i) => { const r = i + 2; b.push([d.tarjeta].concat(rd.dias.map(x => T(null, Math.round(x.por[d.tarjeta] || 0))), [T('SUM(B' + r + ':' + L(n) + r + ')', d.neto)])); });
+  const ub = rd.distribuidores.length + 1; b.push(['TOTAL'].concat(rd.dias.map((x, j) => T('SUM(' + L(j + 1) + '2:' + L(j + 1) + ub + ')', x.neto)), [T('SUM(' + L(n + 1) + '2:' + L(n + 1) + ub + ')', t.neto)]));
+  const w2 = XLSX.utils.aoa_to_sheet(b); w2['!cols'] = [{ wch: 26 }].concat(rd.dias.map(() => ({ wch: 13 })), [{ wch: 14 }]); w2['!freeze'] = { xSplit: 1, ySplit: 1 };
+  // hoja 3: cada documento
+  const fp = d => d.nc ? 'Nota de crédito' : !d.pagos.length ? 'Sin detallar' : d.pagos.map(p => (p.forma === 'TRANSFERENCIA' ? 'Transferencia ' + p.banco : FL[p.forma] || p.forma) + (d.pagos.length > 1 ? ' ' + clp(p.monto) : '')).join(' + ');
+  const c = [['Fecha', 'Documento', 'Folio', 'Distribuidor', 'Cliente', 'RUT', 'Total', 'Forma de pago (registro)']];
+  rd.docs.forEach(d => c.push([fcorta(d.fecha), d.tipo, d.folio, d.tarjeta, d.cliente, d.rut, T(null, d.total), fp(d)]));
+  const w3 = XLSX.utils.aoa_to_sheet(c); w3['!cols'] = [10, 18, 9, 18, 36, 13, 13, 30].map(wch => ({ wch })); w3['!freeze'] = { xSplit: 0, ySplit: 1 };
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, w1, 'POR DIA'); XLSX.utils.book_append_sheet(wb, w2, 'POR DISTRIBUIDOR'); XLSX.utils.book_append_sheet(wb, w3, 'DETALLE');
+  XLSX.writeFile(wb, 'Ventas distribuidores ' + rd.desde + (rd.hasta !== rd.desde ? ' a ' + rd.hasta : '') + '.xlsx');
+}
+function abrirDetalleDist(rd, alCerrar) {
+  const docs = rd.docs.filter(d => !d.nc), sel = {}, cheques = {}; let filtro = 'pend', q = '', abierto = null, tocado = false;
+  const OPC = [['EFECTIVO', 'Efectivo'], ['TRANSFERENCIA', 'Transferencia'], ['CHEQUE', 'Cheque'], ['CREDITO', 'Crédito']];
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Detallar folios de distribuidores"><div class="grip"></div><div class="body">
+    <div style="font-weight:700;font-size:19px">Detallar folios de distribuidores</div>
+    <p class="muted" style="margin:4px 0 10px">Elige cómo pagó cada folio. Es solo un registro: la deuda del distribuidor no cambia, baja cuando se cobra en Cobranza.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><div class="seg" id="ddf"><button type="button" data-f="pend" class="on">Por detallar</button><button type="button" data-f="todos">Todos</button></div>
+      <input class="in grow" id="ddq" placeholder="Buscar distribuidor, folio o RUT" autocomplete="off" style="min-width:160px"></div>
+    <div id="ddl"></div><div class="muted" id="ddr" style="margin-top:10px"></div></div>
+    <div class="foot"><button class="btn ghost" id="cx">Cerrar</button><button class="btn cu grow" id="ok"></button></div></div>`;
+  document.body.appendChild(ov);
+  const norm = t => normBus(t || '');
+  const etiq = d => !d.pagos.length ? '' : d.pagos.length > 1 ? 'Varias formas' : d.pagos[0].forma === 'TRANSFERENCIA' ? 'Transferencia ' + d.pagos[0].banco : (FL[d.pagos[0].forma] || d.pagos[0].forma);
+  const visibles = () => docs.filter(d => (filtro === 'todos' || d.estado !== 'DETALLADO' || sel[d.folio_key]) && (!q || norm([d.cliente, d.tarjeta, d.folio, d.rut].join(' ')).includes(norm(q))));
+  const pintar = () => {
+    const xs = visibles(); let dia = '';
+    $('#ddl', ov).innerHTML = xs.length ? xs.map(d => { const s = sel[d.folio_key], k = esc(d.folio_key);
+      const cab = d.fecha !== dia ? `<div class="muted" style="font-weight:700;margin:12px 0 2px">${DD_DIA(d.fecha)} ${fcorta(d.fecha)}</div>` : ''; dia = d.fecha;
+      return cab + `<div class="ddrow" data-k="${k}" style="padding:10px 0;border-bottom:1px solid var(--line-2)">
+        <div class="row" style="gap:8px;align-items:flex-start;flex-wrap:wrap"><div class="grow"><b>${esc(d.tarjeta)}</b> <span class="muted">${esc(d.tipo)} ${esc(d.folio)}</span><div class="muted">${esc(d.cliente)}</div></div>
+          <div style="text-align:right"><b>${clp(d.total)}</b>${!s && etiq(d) ? `<div><span class="chip ${d.pagos.length === 1 && d.pagos[0].forma === 'CREDITO' ? 'warn' : 'ok'}">${esc(etiq(d))}</span></div>` : ''}</div></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${OPC.map(o => `<button type="button" class="btn sm ${s && s[0] === o[0] ? 'cu' : 'ghost'}" data-o="${o[0]}">${o[1]}</button>`).join('')}</div>
+        ${s && s[0] === 'TRANSFERENCIA' ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="muted">¿A qué banco?</span>${S.cat.bancos.map(b => `<button type="button" class="btn sm ${s[1] === b ? 'cu' : 'ghost'}" data-b="${esc(b)}">${esc(b)}</button>`).join('')}</div>` : ''}
+        ${s && s[0] === 'CHEQUE' ? `<div class="vch" data-k="${k}" style="margin-top:6px">${camposCheque(cheques[d.folio_key], 'dd' + d.folio_key)}</div>` : ''}</div>`; }).join('')
+      : `<div class="empty">${filtro === 'pend' ? 'No quedan folios por detallar en este período.' : 'No hay folios con ese filtro.'}</div>`;
+    $$('.vch .cheque', ov).forEach(avisoTipoCheque);
+    const n = Object.keys(sel).length; $('#ok', ov).disabled = !n; $('#ok', ov).innerHTML = n ? `Guardar ${n} folio${n > 1 ? 's' : ''}` : 'Elige la forma de pago';
+    const pend = docs.filter(d => d.estado !== 'DETALLADO').length; $('#ddr', ov).textContent = pend ? pend + ' folio' + (pend === 1 ? '' : 's') + ' por detallar en el período' : 'Todos los folios del período están detallados';
+  };
+  $('#ddf', ov).onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; filtro = b.dataset.f; $$('#ddf button', ov).forEach(x => x.classList.toggle('on', x === b)); pintar(); };
+  $('#ddq', ov).oninput = e => { q = e.target.value; pintar(); };
+  $('#ddl', ov).onclick = e => {
+    const row = e.target.closest('.ddrow'); if (!row) return; const k = row.dataset.k, d = docs.find(x => x.folio_key === k);
+    const o = e.target.closest('[data-o]'); if (o) { if (sel[k] && sel[k][0] === o.dataset.o) delete sel[k]; else sel[k] = [o.dataset.o, '']; tocado = true; pintar();
+      if (sel[k] && sel[k][0] === 'CHEQUE') { const sb = $('.vch[data-k="' + k + '"] [data-c="banco"]', ov); if (sb) { sb.scrollIntoView({ block: 'center' }); sb.focus(); } } return; }
+    const b = e.target.closest('[data-b]'); if (b && sel[k]) { sel[k][1] = b.dataset.b; try { localStorage.setItem('rn_banco_' + S.sess.usuario, b.dataset.b); } catch (x) {} pintar(); }
+  };
+  $('#ddl', ov).addEventListener('input', e => { const c = e.target.closest('.vch'); if (c) cheques[c.dataset.k] = leerCheque(c).datos; });
+  $('#ddl', ov).addEventListener('change', e => { const c = e.target.closest('.vch'); if (c) cheques[c.dataset.k] = leerCheque(c).datos; });
+  const cerrar = () => { cerrarHoja(ov); if (tocado && alCerrar) alCerrar(); };
+  $('#cx', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
+  $('#ok', ov).onclick = async e => {
+    const ks = Object.keys(sel), items = [];
+    for (const k of ks) { const d = docs.find(x => x.folio_key === k), s = sel[k];
+      if (s[0] === 'TRANSFERENCIA' && !s[1]) { toast('Folio ' + d.folio + ': elige el banco de la transferencia.', true); const r = $('.ddrow[data-k="' + k + '"]', ov); if (r) r.scrollIntoView({ block: 'center' }); return; }
+      let linea = { forma: s[0], banco: s[1] || '', monto: d.total };
+      if (s[0] === 'CHEQUE') { const r = leerCheque($('.vch[data-k="' + k + '"]', ov)); if (r.error) { toast('Folio ' + d.folio + ': ' + r.error.toLowerCase(), true); const c = $('.vch[data-k="' + k + '"]', ov); if (c) c.scrollIntoView({ block: 'center' }); return; } cheques[k] = r.datos; linea = Object.assign(linea, r.datos); }
+      items.push({ fecha: d.fecha, folio_key: k, pagos: [linea] }); }
+    const fin = botonOcupado(e.target, 'Guardando…'); let bien = 0; const malos = [];
+    try {
+      for (let i = 0; i < items.length; i += 100) {
+        const lote = items.slice(i, i + 100), r = await api('guardarDetalleDist', S.sess.token, lote);
+        lote.forEach((it, j) => { const ri = (r.resultados || [])[j], d = docs.find(x => x.folio_key === it.folio_key);
+          if (ri && ri.ok) { bien++; d.estado = 'DETALLADO'; d.pagos = it.pagos.map(p => ({ forma: p.forma, banco: p.banco || '', monto: p.monto })); const o = rd.docs.find(x => x.folio_key === it.folio_key); if (o) { o.estado = d.estado; o.pagos = d.pagos; } delete sel[it.folio_key]; }
+          else malos.push('Folio ' + d.folio + ': ' + ((ri && ri.error) || 'no se pudo guardar')); }); }
+      rd.porDetallar = rd.docs.filter(x => !x.nc && x.estado !== 'DETALLADO').length; olvidarCache(false);
+      if (bien) { tocado = true; toast(bien + ' folio' + (bien === 1 ? '' : 's') + ' guardado' + (bien === 1 ? '' : 's')); }
+      if (malos.length) toast(malos.slice(0, 2).join(' · ') + (malos.length > 2 ? ' · y ' + (malos.length - 2) + ' más' : ''), true);
+    } catch (x) {} finally { fin(); pintar(); }
+  };
+  pintar();
 }
 
 /** v260: «CLIENTE BOLETA» de oficina/bodega: se asigna cada boleta a un distribuidor (queda en su crédito). */
