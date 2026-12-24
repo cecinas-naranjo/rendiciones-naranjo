@@ -581,6 +581,7 @@ function superponer(fn, args, data) {
   return data;
 }
 const fechaDe = p => String(p.args.find(a => /^\d{4}-\d{2}-\d{2}$/.test(String(a))) || '');
+const notaRinde = r => r && r.rinde ? ' · se rinde el ' + String(r.rinde).split('-').reverse().join('-') : '';
 const NOMBRE_TABLA = { COBRANZA: 'Cobranza', GASTOS: 'Gasto', PROVEEDORES: 'Proveedor', DEPOSITOS: 'Depósito', CONSUMO: 'Consumo' };
 function descPend(x) {
   const a = x.args;
@@ -4501,7 +4502,7 @@ async function vMov(m, tabla) {
     }
     if (simple) {
       $('#ml').innerHTML = rows.length ? `<div class="csec" style="margin-top:4px">Cobrado hoy · ${clp(rows.reduce((a, r) => a + r.monto, 0))}</div>` + rows.map(r =>
-        `<div class="hrow"><span class="grow">${esc(r.cliente)}<small>Fact. ${esc(r.folio)} · ${FL[r.forma] || esc(r.forma)}${r._pendiente || String(r.id).indexOf('pend_') === 0 ? ' · en el teléfono' : ''}</small></span><b>${clp(r.monto)}</b>
+        `<div class="hrow"><span class="grow">${esc(r.cliente)}<small>Fact. ${esc(r.folio)} · ${FL[r.forma] || esc(r.forma)}${r._pendiente || String(r.id).indexOf('pend_') === 0 ? ' · en el teléfono' : ''}${notaRinde(r)}</small></span><b>${clp(r.monto)}</b>
         <span class="accx">${botEd(r)}<button class="x" style="min-height:34px;width:34px" data-id="${r.id}" aria-label="Borrar">×</button></span></div>`).join('') : '';
       return;
     }
@@ -4522,9 +4523,9 @@ async function vMov(m, tabla) {
     $('#ml').innerHTML = rows.length ? `<div class="tw"><table><thead><tr>${campos.map(c => `<th class="${c[2] === 'n' ? 'r' : ''}">${c[1]}</th>`).join('')}${conAdj ? '<th>Respaldo</th>' : ''}<th>Registró</th><th></th></tr></thead><tbody>
       ${rows.map(r => `<tr>${cols.map(k => `<td class="${k === 'monto' ? 'r' : ''}">${k === 'monto' ? clp(r[k]) : k === 'forma' ? (FL[r[k]] || esc(r[k])) : esc(r[k])}</td>`).join('')}
         ${conAdj ? `<td>${chipsAdj(r.adjuntos, tabla, r.id, true)}</td>` : ''}
-        <td class="muted">${esc(r.por || '')}</td>
+        <td class="muted">${esc(r.por || '')}${r.rinde ? `<small class="sb">Se rinde el ${esc(r.rinde.split('-').reverse().join('-'))}</small>` : ''}</td>
         <td>${soloVer ? '' : `<span class="accx">${botEd(r)}<button class="x" style="min-height:34px;width:34px" data-id="${r.id}" aria-label="Borrar">×</button></span>`}</td></tr>`).join('')}
-      </tbody><tfoot><tr>${cols.map(k => `<td class="r">${k === 'monto' ? clp(rows.reduce((a, r) => a + r.monto, 0)) : ''}</td>`).join('')}${conAdj ? '<td></td>' : ''}<td></td><td></td></tr></tfoot></table></div>`
+      </tbody><tfoot><tr>${cols.map(k => `<td class="r">${k === 'monto' ? clp(rows.filter(r => !r.rinde).reduce((a, r) => a + r.monto, 0)) : ''}</td>`).join('')}${conAdj ? '<td></td>' : ''}<td></td><td></td></tr></tfoot></table></div>`
       : '<div class="empty">Sin registros para este día.</div>';
   }
   lista(rows);
@@ -4666,9 +4667,9 @@ async function vGastosV(m) {
     </div>
     <div class="csec" id="gh"></div><div id="ml"></div>`);
   const lista = rs => {
-    $('#gt').textContent = clp(rs.reduce((a, r) => a + r.monto, 0));
+    $('#gt').textContent = clp(rs.filter(r => !r.rinde).reduce((a, r) => a + r.monto, 0));
     $('#gh').textContent = rs.length ? (S.fecha === hoyCL() ? 'Hoy' : 'Este día') + ' · ' + rs.length : '';
-    $('#ml').innerHTML = rs.length ? `<div class="card" style="padding:4px 14px">${rs.map(r => `<div class="hrow"><span class="grow">${esc(r.concepto)}<small>${r.respaldo ? 'Boleta ' + esc(r.respaldo) + ' · ' : ''}${r._pendiente || String(r.id).indexOf('pend_') === 0 ? 'en el teléfono' : ''}</small></span><b>${clp(r.monto)}</b>
+    $('#ml').innerHTML = rs.length ? `<div class="card" style="padding:4px 14px">${rs.map(r => `<div class="hrow"><span class="grow">${esc(r.concepto)}<small>${r.respaldo ? 'Boleta ' + esc(r.respaldo) + ' · ' : ''}${r._pendiente || String(r.id).indexOf('pend_') === 0 ? 'en el teléfono' : ''}${notaRinde(r).replace(/^ · /, r.respaldo || r._pendiente || String(r.id).indexOf('pend_') === 0 ? ' · ' : '')}</small></span><b>${clp(r.monto)}</b>
       <button class="x" style="min-height:34px;width:34px" data-id="${r.id}" aria-label="Borrar">×</button></div>`).join('')}</div>`
       : '<div class="empty">Aún no registras gastos.</div>';
   };

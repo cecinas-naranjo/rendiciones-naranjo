@@ -1807,3 +1807,8 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v452 — El inventario de helados ya no sale en la app (solo frontend: app.js, sw.js)
 - Pedido del dueño (24-12), junto con v451. Se quitó la pestaña `helados` («Inventario helados») de BODEGA, RENDICION/SUPERVISOR/ADMIN, GERENCIA y del grupo Bodega. Queda «Clientes helados» (`clihel`). `vHelados` y el servidor (`getHelados`, `guardarHelados`, HELADOS_MOV) quedan en el código sin acceso desde el menú.
+
+## v453 — Registros de quien rinde con el día anterior «no quedaban guardados» (servidor PHP `lib/movs.php` + app.js, sw.js; hay que desplegar en cPanel)
+- Caso (WhatsApp de la encargada, 24-12): no podía ingresar los gastos de Javier (rinde el viernes con el jueves) y él tampoco. Causa más probable (no confirmada con datos reales): el gasto SÍ se guardaba, pero `listarMov` usa `por_fecha`, que esconde el día de venta de quien rinde con el día anterior (v110) y lo muestra recién en el día de rendir; la lista quedaba vacía y parecía que no se guardó.
+- `listarMov` ahora suma esos registros ocultos del día (cobranza, gastos, depósitos, etc.) con el campo `rinde` = día en que se rinden. La app los muestra con «se rinde el dd-mm-aaaa» y NO los suma al total «Gastado hoy» / pie de tabla. La rendición no cambia.
+- Pruebas: suite SQLite igual que antes (siguen fallando 3 de `probar_bloque8.py` sobre reponer gastos, ya desactualizadas desde v450, y la comparación de catálogo). Sin prueba propia ni vista en pantalla.

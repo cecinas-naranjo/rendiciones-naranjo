@@ -20,10 +20,18 @@ function sin_internas(array $r): array { unset($r['_row']); return $r; }
 function listarMov($token, $tabla = '', $fecha = '') {
     $u = auth($token, roles_mov($tabla));
     $rows = por_fecha($tabla, (string)$fecha);
+    // v453: quien rinde con el día anterior (Javier, José) tiene sus registros de este día en la rendición del día siguiente;
+    // por_fecha() los esconde y parecía que "no se guardaba". Se listan igual, marcados con el día en que se rinden.
+    $col = REMAP_COL[$tabla] ?? null; $sig = [];
+    if ($col && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$fecha)) {
+        $w = ventana_ra((string)$fecha);
+        if ($w['ocultas']) foreach (por_fecha_raw($tabla, (string)$fecha) as $r) if (!empty($w['ocultas'][$r[$col]])) { $sig[(string)$r['id']] = suma_dias((string)$fecha, 1); $rows[] = $r; }
+    }
     if ($u['rol'] === 'VENDEDOR') $rows = array_values(array_filter($rows, fn($r) => $r['registrado_por'] === $u['usuario']));
     $nom = []; foreach (leer('USUARIOS') as $x) $nom[$x['usuario']] = $x['nombre'];
-    return array_map(function ($r) use ($nom) {
+    return array_map(function ($r) use ($nom, $sig) {
         $r = sin_internas($r);
+        if (isset($sig[(string)$r['id']])) $r['rinde'] = $sig[(string)$r['id']];
         if (array_key_exists('monto', $r)) $r['monto'] = num($r['monto']);
         $r['adjuntos'] = adjuntos_de($r);
         $r['por'] = $nom[$r['registrado_por']] ?? $r['registrado_por'];
