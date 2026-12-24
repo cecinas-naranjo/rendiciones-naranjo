@@ -2489,8 +2489,8 @@ async function vInventario(m) {
   const calc = e => {
     const f = e.f, ini = e.inicialEditable ? dec(e.inicial) : f.inicial;
     const t = ini - sum(f.salVend) - sum(e.desp) - sum(e.otras) + dec(e.ingreso) + dec(e.ingreso2) + dec(e.cuad) + sum(f.retVend);
-    const ret = sum(f.retVend), tc = t - ret;      // v436: el conteo se hace antes de los retornos; lo que vuelve se suma encima
-    const final = e.conteo === '' ? t : dec(e.conteo) + ret;
+    const ret = sum(f.retVend), ent = dec(e.ingreso) + dec(e.ingreso2), tc = t - ret - ent;      // v436/v441: el conteo se hace antes de los retornos y de las entradas de fábrica; se suman encima
+    const final = e.conteo === '' ? t : dec(e.conteo) + ret + ent;
     return { t, tc, final, ajuste: e.conteo === '' ? 0 : dec(e.conteo) - tc };
   };
   const nombreSec = id => (inv.secciones.find(x => x.id === id) || {}).nombre || id;

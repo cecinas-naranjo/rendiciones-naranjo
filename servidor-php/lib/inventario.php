@@ -104,7 +104,7 @@ function inventario_dia(string $fecha): array {
         else { $x['salVend'][$d['vendedor']] = ($x['salVend'][$d['vendedor']] ?? 0) + $sal; $x['retVend'][$d['vendedor']] = ($x['retVend'][$d['vendedor']] ?? 0) + $ret; }
         unset($x); }
     $orden = array_values(array_filter(array_keys($fechas), fn($f) => $f < $fecha)); sort($orden);
-    $cierre = function ($x, $ini) { $t = $ini - array_sum($x['salVend']) - array_sum($x['otras']) + $x['ingreso'] + $x['ingreso2'] + $x['cuad'] + array_sum($x['retVend']); return [$t, $x['conteo'] !== null ? $x['conteo'] + array_sum($x['retVend']) : $t]; };   // v436: el conteo se hace antes de los retornos; lo que vuelve se suma encima
+    $cierre = function ($x, $ini) { $t = $ini - array_sum($x['salVend']) - array_sum($x['otras']) + $x['ingreso'] + $x['ingreso2'] + $x['cuad'] + array_sum($x['retVend']); return [$t, $x['conteo'] !== null ? $x['conteo'] + array_sum($x['retVend']) + $x['ingreso'] + $x['ingreso2'] : $t]; };   // v436/v441: el conteo se hace antes de los retornos y de las entradas de fábrica; ambos se suman encima
     $vacio = ['saldo' => null, 'ingreso' => 0, 'ingreso2' => 0, 'cuad' => 0, 'salVend' => [], 'retVend' => [], 'otras' => [], 'otrasMan' => [], 'conteo' => null];
     $filas = [];
     foreach ($prods as $p) {
@@ -114,7 +114,7 @@ function inventario_dia(string $fecha): array {
         $inicial = $x['saldo'] !== null ? $x['saldo'] : $stock; [$teo, $fin] = $cierre($x, $inicial);
         $filas[] = array_merge($p, ['inicial' => r3($inicial), 'inicialManual' => $x['saldo'] !== null, 'conHistoria' => $conH || $x['saldo'] !== null,
             'salVend' => obj($x['salVend']), 'retVend' => obj($x['retVend']), 'otras' => obj($x['otras']), 'otrasManual' => obj($x['otrasMan']), 'ingreso' => r3($x['ingreso']), 'ingreso2' => r3($x['ingreso2']),
-            'cuad' => r3($x['cuad']), 'conteo' => $x['conteo'], 'teorico' => r3($teo), 'final' => r3($fin), 'ajuste' => $x['conteo'] !== null ? r3($x['conteo'] - ($teo - array_sum($x['retVend']))) : 0]);
+            'cuad' => r3($x['cuad']), 'conteo' => $x['conteo'], 'teorico' => r3($teo), 'final' => r3($fin), 'ajuste' => $x['conteo'] !== null ? r3($x['conteo'] - ($teo - array_sum($x['retVend']) - $x['ingreso'] - $x['ingreso2'])) : 0]);
     }
     return ['fecha' => $fecha, 'vendedores' => array_map(function ($u) use ($vend) { $n = $u; foreach ($vend as $v) if ($v['usuario'] === $u) $n = $v['nombre'] ?: $u; return ['usuario' => $u, 'nombre' => $n]; }, $colVend),
         'destinos' => CFGN('DESTINOS'), 'destinosSec' => inv_destinos(), 'distribuidores' => CFGN('DISTRIBUIDORES'), 'secciones' => array_map(fn($x) => ['id' => $x[0], 'nombre' => $x[1]], negocio()['SECCIONES_INV']), 'filas' => $filas];
