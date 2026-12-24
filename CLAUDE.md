@@ -1794,3 +1794,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v448 — Trutro entero interfoliado también en Despacho (servidor PHP `config_negocio.json`; hay que desplegar en cPanel)
 - Caso: «TRUTRO ENTERO INTERFOLIADO 15 KILOS» (PC301) se agregó solo al Inventario (v401) y no salía en Despacho ni en kilos. Se suma a `CAMARA_EN_DESPACHO`, `CARNICOS` y al bloque Cárnicos de `DESPACHO_PLANILLA` (junto a TRUTRO CUARTO). Las salidas a vendedores bajan la cámara como el trutro cuarto. La prueba `probar_nomina.py` usa ahora un producto de prueba propio (PZ301) para no chocar con el real. Solo SQLite; no visto en pantalla.
+
+## v449 — Reponer gastos: los pesos sueltos (menos de $10) no se anotan (servidor PHP `lib/caja.php` + app.js, sw.js; hay que desplegar en cPanel)
+- Caso (encargada, gasto de $15.223 de Jaime Parada): no hay moneda menor a $10, así que billetes + monedas nunca sumaban el monto y no dejaba reponer. Ahora billetes + monedas pueden ser menores al monto por hasta $9 (los pesos sueltos); no pueden ser mayores. El aviso dice «Cuadra ✓ (N sueltos…)». Los sueltos cuentan como repuestos (queda saldado el gasto). Solo sintaxis verificada.

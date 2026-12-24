@@ -118,7 +118,7 @@ function guardarCajaChica($token, $tipo = '', $datos = []) {
             $o['fecha_gasto'] = $fg; $o['vendedor'] = $v;
             $bt = 0; foreach (BILLETES as $b) { $c = r0(num(((array)($datos['billetes'] ?? []))[$b] ?? 0)); if ($c < 0) falla('Cantidad de billetes no válida.'); $o['b' . $b] = $c; $bt += $c * $b; }
             $mt = 0; foreach (MONEDAS as $m) { $c = r0(num(((array)($datos['monedas'] ?? []))[$m] ?? 0)); if ($c < 0) falla('Cantidad de monedas no válida.'); $o['m' . $m] = $c; $mt += $c * $m; }
-            if ($bt + $mt !== $monto) falla('Los billetes ($' . number_format($bt, 0, ',', '.') . ') y las monedas ($' . number_format($mt, 0, ',', '.') . ') deben sumar exactamente lo que se repone ($' . number_format($monto, 0, ',', '.') . ').');
+            if ($monto - ($bt + $mt) < 0 || $monto - ($bt + $mt) > 9) falla('Los billetes ($' . number_format($bt, 0, ',', '.') . ') y las monedas ($' . number_format($mt, 0, ',', '.') . ') deben sumar lo que se repone ($' . number_format($monto, 0, ',', '.') . ').');
             if (estado_dia($fg) === 'CERRADA') $aviso = 'El día ' . $fg . ' ya está cerrado: la reposición queda anotada con la fecha de hoy y el saldo baja. La rendición cerrada no cambia.';
         }
         agregar('CAJA_CHICA', [$o]); return ['ok' => true, 'id' => $o['id'], 'aviso' => $aviso];

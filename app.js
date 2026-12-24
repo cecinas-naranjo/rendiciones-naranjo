@@ -5025,7 +5025,7 @@ function reponerGastos(x, alOk) {
       $('[data-rd="' + b + '"]', ov).innerHTML = bad ? '<span style="color:var(--bad,#b3261e)">Debe ser múltiplo de ' + clp(b) + '</span>' : ''; });
     $$('[data-rm]', ov).forEach(i => { const m = soloDigitos(i.value), b = Number(i.dataset.rm); t += m; mon[b] = m / b; const bad = m % b; if (bad) ok = false;
       $('[data-rmd="' + b + '"]', ov).innerHTML = bad ? '<span style="color:var(--bad,#b3261e)">Debe ser múltiplo de ' + clp(b) + '</span>' : ''; });
-    if (t !== mt) ok = false; $('#rpMo', ov).textContent = t > mt ? 'Sobran ' + clp(t - mt) : t < mt ? clp(mt - t) : 'Cuadra ✓'; return { mt, t, cant, mon, ok }; };
+    const fa = mt - t; if (fa < 0 || fa > 9) ok = false; $('#rpMo', ov).textContent = t > mt ? 'Sobran ' + clp(t - mt) : fa > 9 ? clp(fa) : fa > 0 ? 'Cuadra ✓ (' + clp(fa) + ' sueltos, no hay moneda menor a $10)' : 'Cuadra ✓'; return { mt, t, cant, mon, ok }; };
   ov.addEventListener('input', calc); calc(); setTimeout(() => { const i = $('[data-rb]', ov); if (i) i.focus(); }, 60);
   $('#rpOk', ov).onclick = async () => { const { mt, t, cant, mon, ok } = calc();
     if (!$('#rpC', ov).value) return toast('Elige de qué caja chica sale: Bodega o Fábrica.', true);
