@@ -1804,3 +1804,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 ## v451 — El inventario de bodega ya no sale en la app (solo frontend: app.js, sw.js)
 - Decisión del dueño (24-12): el inventario se lleva aparte, sin relación con la app. Se quitó la pestaña «Inventario» de BODEGA, RENDICION/SUPERVISOR/ADMIN, GERENCIA y del grupo Bodega. La app solo registra salidas y retornos en Despacho (vendedores y distribuidores), que ya no se usan para ningún stock.
 - NO se tocó: `vInventario` y el servidor (`getInventario`, `inventario_dia`, nómina, etc.) quedan en el código sin acceso desde el menú; el rol STOCK sigue apuntando a esa pantalla (queda huérfano, no crear usuarios nuevos con ese rol). Inventario de helados, Despacho, kilos y devoluciones no cambian. Pendiente posible: quitar de Despacho lo que solo servía al inventario (unidades/packs, cámara) si se pide.
+
+## v452 — El inventario de helados ya no sale en la app (solo frontend: app.js, sw.js)
+- Pedido del dueño (24-12), junto con v451. Se quitó la pestaña `helados` («Inventario helados») de BODEGA, RENDICION/SUPERVISOR/ADMIN, GERENCIA y del grupo Bodega. Queda «Clientes helados» (`clihel`). `vHelados` y el servidor (`getHelados`, `guardarHelados`, HELADOS_MOV) quedan en el código sin acceso desde el menú.
