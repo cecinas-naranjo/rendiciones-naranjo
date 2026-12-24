@@ -3868,6 +3868,7 @@ async function vEfectivo(m) {
         <dt>Monedas (al pozo de monedas)</dt><dd id="s_mon"></dd>
         <dt>Diferencia</dt><dd id="s_dif"></dd>
         <dt>Gastos del día (los repone la caja chica)</dt><dd id="s_gas"></dd>
+        <dt class="efdb" id="s_rmt">Monedas con que se repusieron los gastos</dt><dd class="efdb" id="s_rm"></dd>
         <dt><b>Efectivo a depositar</b></dt><dd id="s_dep"></dd></dl>
       <small class="muted" id="s_ccn"></small>
       ${cerrada ? '<p class="muted">El día está cerrado: para cambiar el conteo hay que reabrirlo desde Rendición.</p>' : '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn cu" id="efg">Guardar conteo</button></div>'}</div>`);
@@ -3893,7 +3894,8 @@ async function vEfectivo(m) {
     if (pb) { pb.hidden = !faltan.length; pb.innerHTML = faltan.length ? '<b>Falta contar el efectivo de ' + faltan.length + ' ' + (faltan.length === 1 ? 'vendedor' : 'vendedores') + ':</b> ' + faltan.map(f => `<button type="button" class="ghostlink" data-ir="${esc(f.dataset.u)}">${esc($('b', f).textContent)}</button>`).join(' · ') : ''; }
     $('#s_dif').innerHTML = bil + mon === 0 ? '—' : dif === 0 ? '<span class="chip ok">Cuadra</span>' : `<span class="chip ${dif < 0 ? 'bad' : 'warn'}">${dif < 0 ? 'Faltan ' : 'Sobran '}${clp(Math.abs(dif))}</span>`;
     $('#s_gas').textContent = clp(r.gastos || 0);
-    $('#s_dep').textContent = clp(bil + (r.gastos || 0) - cc);
+    const rm = r.reposMonedas || 0; $('#s_rm').textContent = rm ? '− ' + clp(rm) : ''; $('#s_rmt').style.display = $('#s_rm').style.display = rm ? '' : 'none';
+    $('#s_dep').textContent = clp(bil + (r.gastos || 0) - cc - rm);
     return { esp, bil, mon, cc };
   }
   m.oninput = e => { if (e.target.matches('input')) { S.tocado = true; calc(); } };
@@ -4958,35 +4960,40 @@ function sacarCajaChica(fecha0, alOk, caja0) {
   const ov = document.createElement('div'); ov.className = 'ov'; const hoy = hoyCL(), BIL = [20000, 10000, 5000, 2000, 1000];
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Sacar caja chica"><div class="grip"></div><div class="body">
     <div style="font-weight:700;font-size:19px;margin-bottom:4px">Sacar caja chica del efectivo</div>
-    <div class="muted" style="margin-bottom:10px">Elige el día y cuánto sacas de cada tipo de billete contado. Se descuenta, con ese mismo detalle, del efectivo a depositar de ese día.</div>
+    <div class="muted" style="margin-bottom:10px">Elige el día y cuánto sacas de cada billete y de cada moneda contados. Los billetes se descuentan del efectivo a depositar de ese día; las monedas bajan del pozo de monedas.</div>
     <label class="f" for="scC">¿Para qué caja chica?</label><select class="in" id="scC">${opcCaja(caja0).map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>
     <label class="f" for="scD" style="margin-top:10px">Día</label><input class="in" type="date" id="scD" max="${hoy}" value="${fecha0 || hoy}">
-    <div class="dbox" style="margin:10px 0"><span>Billetes disponibles ese día</span><b id="scE">…</b><small id="scS"></small></div>
+    <div class="dbox" style="margin:10px 0"><span>Billetes y monedas disponibles ese día</span><b id="scE">…</b><small id="scS"></small></div>
     <div class="bill">${BIL.map(b => `<label><span>${clp(b)}</span><input class="in n" inputmode="numeric" data-sb="${b}" placeholder="0" aria-label="Total que se saca en billetes de ${clp(b)}"><em class="sub" data-sd="${b}"></em></label>`).join('')}</div>
+    <div class="bill mons">${MONEDAS.map(b => `<label><span>Monedas de ${clp(b)}</span><input class="in n" inputmode="numeric" data-sm="${b}" placeholder="0" aria-label="Total que se saca en monedas de ${clp(b)}"><em class="sub" data-smd="${b}"></em></label>`).join('')}</div>
     <div class="dbox" style="margin:10px 0"><span>Total caja chica</span><b id="scT">$0</b></div>
     <label class="f" for="scN">Para qué <span class="muted">(opcional)</span></label><input class="in" id="scN" autocomplete="off" placeholder="Ej.: fondo para gastos">
     <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" id="scX" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="scOk" type="button">Guardar</button></div></div></div>`;
   document.body.appendChild(ov);
   const cerrar = () => cerrarHoja(ov); $('#scX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
-  let disp = {};
-  const montos = () => { const o = {}; let t = 0; $$('[data-sb]', ov).forEach(i => { const m = soloDigitos(i.value), b = Number(i.dataset.sb); o[b] = m / b; t += m; }); return { cant: o, total: t }; };
+  let disp = {}, dispM = {};
+  const montos = () => { const o = {}, om = {}; let t = 0; $$('[data-sb]', ov).forEach(i => { const m = soloDigitos(i.value), b = Number(i.dataset.sb); o[b] = m / b; t += m; });
+    $$('[data-sm]', ov).forEach(i => { const m = soloDigitos(i.value), b = Number(i.dataset.sm); om[b] = m / b; t += m; }); return { cant: o, mon: om, total: t }; };
   const pintar = () => { let ok = true; $$('[data-sb]', ov).forEach(i => { const m = soloDigitos(i.value), b = Number(i.dataset.sb), c = m / b, hay = disp[b] || 0;
       const msg = m % b ? 'Debe ser múltiplo de ' + clp(b) : c > hay ? 'Solo hay ' + hay + ' billete(s)' : ''; if (msg) ok = false;
       $('[data-sd="' + b + '"]', ov).innerHTML = msg ? '<span style="color:var(--bad,#b3261e)">' + msg + '</span>' : (hay ? 'hay ' + hay : ''); });
+    $$('[data-sm]', ov).forEach(i => { const m = soloDigitos(i.value), b = Number(i.dataset.sm), c = m / b, hay = dispM[b] || 0;
+      const msg = m % b ? 'Debe ser múltiplo de ' + clp(b) : c > hay ? 'Solo hay ' + hay + ' moneda(s)' : ''; if (msg) ok = false;
+      $('[data-smd="' + b + '"]', ov).innerHTML = msg ? '<span style="color:var(--bad,#b3261e)">' + msg + '</span>' : (hay ? 'hay ' + hay : ''); });
     $('#scT', ov).textContent = clp(montos().total); return ok; };
-  ov.addEventListener('input', e => { if (e.target.matches('[data-sb]')) pintar(); });
+  ov.addEventListener('input', e => { if (e.target.matches('[data-sb],[data-sm]')) pintar(); });
   const cargar = async () => { $('#scE', ov).textContent = '…'; $('#scS', ov).textContent = '';
-    try { const e = await api('efectivoCajaChica', S.sess.token, $('#scD', ov).value); disp = e.billetes || {};
-      $('#scE', ov).textContent = clp(e.disponible);
-      $('#scS', ov).textContent = !e.contado ? 'Ese día aún no hay billetes contados: cuéntalos y guarda el conteo en Efectivo del día.' : BIL.map(b => (disp[b] || 0) + ' × ' + clp(b)).join(' · ') + (e.ya ? ' · ya sacado ' + clp(e.ya) : ''); pintar(); }
-    catch (x) { disp = {}; $('#scE', ov).textContent = '—'; $('#scS', ov).textContent = String(x.message || x); } };
+    try { const e = await api('efectivoCajaChica', S.sess.token, $('#scD', ov).value); disp = e.billetes || {}; dispM = e.monedas || {};
+      $('#scE', ov).textContent = clp(e.disponible + (e.monedasDisponible || 0));
+      $('#scS', ov).textContent = !e.contado ? 'Ese día aún no hay billetes ni monedas contados: cuéntalos y guarda el conteo en Efectivo del día.' : BIL.map(b => (disp[b] || 0) + ' × ' + clp(b)).join(' · ') + ' · monedas ' + MONEDAS.map(b => (dispM[b] || 0) + ' × ' + clp(b)).join(' · ') + (e.ya ? ' · ya sacado en billetes ' + clp(e.ya) : '') + (e.yaMonedas ? ' · ya sacado en monedas ' + clp(e.yaMonedas) : ''); pintar(); }
+    catch (x) { disp = {}; dispM = {}; $('#scE', ov).textContent = '—'; $('#scS', ov).textContent = String(x.message || x); } };
   $('#scD', ov).onchange = cargar; cargar(); setTimeout(() => { const i = $('[data-sb]', ov); if (i) i.focus(); }, 60);
   $('#scOk', ov).onclick = async () => {
     if (!$('#scC', ov).value) return toast('Elige si es la caja chica de Bodega o de Fábrica.', true);
-    const { cant, total } = montos(); if (!(total > 0)) return toast('Escribe cuánto sacas de cada billete.', true);
-    if (!pintar()) return toast('Revisa los billetes: cada monto debe ser múltiplo de su billete y no pasar lo disponible.', true);
+    const { cant, mon, total } = montos(); if (!(total > 0)) return toast('Escribe cuánto sacas de cada billete y de cada moneda.', true);
+    if (!pintar()) return toast('Revisa los montos: cada uno debe ser múltiplo de su billete o moneda y no pasar lo disponible.', true);
     const b = $('#scOk', ov), fin = botonOcupado(b, 'Guardando…');
-    try { const o = await api('guardarCajaChica', S.sess.token, 'INGRESO', { caja: $('#scC', ov).value, fecha: $('#scD', ov).value, billetes: cant, obs: $('#scN', ov).value }); olvidarCache(true); purgarListas(); toast(o.aviso || 'Caja chica anotada', !!o.aviso); cerrar(); await alOk(); } catch (e) { fin(); throw e; }
+    try { const o = await api('guardarCajaChica', S.sess.token, 'INGRESO', { caja: $('#scC', ov).value, fecha: $('#scD', ov).value, billetes: cant, monedas: mon, obs: $('#scN', ov).value }); olvidarCache(true); purgarListas(); toast(o.aviso || 'Caja chica anotada', !!o.aviso); cerrar(); await alOk(); } catch (e) { fin(); throw e; }
   };
 }
 /** v403: reponer gastos con el detalle de billetes (lo que no es billete queda como monedas). */
@@ -5214,7 +5221,7 @@ async function vCajaChica(m) {
         <b class="ccm">${x.falta ? clp(x.falta) : '✓'}</b>${puede && x.falta ? `<button class="btn cu sm" type="button" data-f="${d.fecha}" data-v="${esc(x.vendedor)}" data-n="${esc(x.nombre)}" data-m="${x.falta}" data-c="${esc(pre)}">Reponer</button>` : '<span></span>'}</div>`).join('')}
         <div class="ccsum"><span>Total del día</span><span>Gastado <b>${clp(d.gastos)}</b> · Repuesto <b>${clp(d.repuesto)}</b> · Falta <b>${clp(d.falta)}</b></span></div></div>` : ''}
       ${d.gastosCaja.filter(delC).length ? `<div class="ccs"><div class="ccst">Gastos de la caja chica</div>${d.gastosCaja.filter(delC).map(x => `<div class="ccr"><span class="grow">${chipC(x)}${esc(x.obs)}<div class="muted">${esc(x.por)}</div></span><b class="ccm">− ${clp(x.monto)}</b>${puede ? `<button class="x" type="button" data-d="${esc(x.id)}" aria-label="Borrar">×</button>` : '<span></span>'}</div>`).join('')}</div>` : ''}
-      ${d.ingresos.filter(delC).length ? `<div class="ccs"><div class="ccst">Plata sacada del efectivo</div>${d.ingresos.filter(delC).map(x => `<div class="ccr"><span class="grow">${chipC(x)}${[20000, 10000, 5000, 2000, 1000].filter(b => x.billetes && x.billetes[b]).map(b => x.billetes[b] + ' × ' + clp(b)).join(' · ') || 'Caja chica'}${x.obs ? ' · ' + esc(x.obs) : ''}<div class="muted">${esc(x.por)}</div></span><b class="ccm">+ ${clp(x.monto)}</b>${puede ? `<button class="x" type="button" data-d="${esc(x.id)}" aria-label="Borrar">×</button>` : '<span></span>'}</div>`).join('')}</div>` : ''}
+      ${d.ingresos.filter(delC).length ? `<div class="ccs"><div class="ccst">Plata sacada del efectivo</div>${d.ingresos.filter(delC).map(x => `<div class="ccr"><span class="grow">${chipC(x)}${[[20000, x.billetes], [10000, x.billetes], [5000, x.billetes], [2000, x.billetes], [1000, x.billetes], [500, x.monedas], [100, x.monedas], [50, x.monedas], [10, x.monedas]].filter(q => q[1] && q[1][q[0]]).map(q => q[1][q[0]] + ' × ' + clp(q[0])).join(' · ') || 'Caja chica'}${x.obs ? ' · ' + esc(x.obs) : ''}<div class="muted">${esc(x.por)}</div></span><b class="ccm">+ ${clp(x.monto)}</b>${puede ? `<button class="x" type="button" data-d="${esc(x.id)}" aria-label="Borrar">×</button>` : '<span></span>'}</div>`).join('')}</div>` : ''}
     </section>`).join('') : '<div class="empty">Aún no hay movimientos.</div>'}`);
   $$('[data-cc]', m).forEach(b => b.onclick = () => { S.ccCaja = b.dataset.cc; ir('cajachica', true); });
   const bi = $('#ccIn', m);
@@ -5255,7 +5262,7 @@ async function vPozo(m) {
   const llamar = async (fn, ...a) => { const x = await api(fn, S.sess.token, ...a); olvidarCache(true); purgarListas(); return x; };
   render(m, `<h2>Pozo de monedas</h2>
     <p class="lead" style="margin:0 0 12px">Las monedas contadas se acumulan aquí hasta depositarlas.</p>
-    <div class="kpis"><div class="cash"><span>Monedas en el pozo</span><b>${clp(r.saldo)}</b></div><div><span>Han entrado</span><b>${clp(r.entro)}</b></div><div><span>Depositado</span><b>${clp(r.depositado)}</b></div></div>
+    <div class="kpis"><div class="cash"><span>Monedas en el pozo</span><b>${clp(r.saldo)}</b></div><div><span>Han entrado</span><b>${clp(r.entro)}</b></div><div><span>Depositado</span><b>${clp(r.depositado)}</b></div>${r.cajaChica ? `<div><span>Sacado para caja chica</span><b>${clp(r.cajaChica)}</b></div>` : ''}</div>
     ${puede ? '<div class="row" style="margin:12px 0"><button class="btn cu" id="pzDep" type="button">+ Anotar un depósito de monedas</button></div>' : ''}
     <h3>Depósitos de monedas</h3>
     ${r.depositos.length ? `<table class="t"><thead><tr><th>Día</th><th>Detalle</th><th class="m">Monto</th><th></th></tr></thead><tbody>${r.depositos.map(x => `<tr><td>${fcorta(x.fecha)}</td>

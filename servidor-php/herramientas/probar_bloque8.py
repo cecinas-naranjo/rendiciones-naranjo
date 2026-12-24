@@ -20,6 +20,15 @@ r=api('guardarCajaChica',tok,'INGRESO',{'caja':'BODEGA','fecha':F,'billetes':{'2
 r=api('guardarCajaChica',tok,'INGRESO',{'caja':'BODEGA','fecha':F,'billetes':{}}); chk('sin billetes error',not r['ok'])
 r=api('guardarCajaChica',tok,'INGRESO',{'caja':'BODEGA','fecha':F,'billetes':{'20000':2,'10000':1},'obs':'caja'}); chk('sacar 50.000',r['ok'],r)
 e=api('efectivoCajaChica',tok,F)['data']; chk('quedan 70.000 y 3 billetes de 20',e['disponible']==70000 and e['billetes']['20000']==3 and e['ya']==50000,e)
+# v445: monedas en el retiro de caja chica
+p0=api('getPozoMonedas',tok)['data']['saldo']
+r=api('guardarCajaChica',tok,'INGRESO',{'caja':'BODEGA','fecha':F,'monedas':{'500':11}}); chk('no deja sacar más monedas de las contadas',not r['ok'] and 'solo quedan 10' in r['error'],r)
+r=api('guardarCajaChica',tok,'INGRESO',{'caja':'BODEGA','fecha':F,'monedas':{'500':3},'obs':'monedas'}); chk('sacar 3 monedas de $500',r['ok'],r)
+e=api('efectivoCajaChica',tok,F)['data']; chk('monedas disponibles 7×500 y billetes igual',e['monedas']['500']==7 and e['ya']==50000 and e['yaMonedas']==1500,e)
+chk('el pozo baja 1.500',api('getPozoMonedas',tok)['data']['saldo']==p0-1500)
+cc=api('getConteoEfectivo',tok,F)['data']; chk('el depósito no cambia por las monedas (caja chica de billetes 50.000)',cc['cajaChicaDia']==50000 and cc['cajaChicaMon']['500']==3,cc)
+for m in api('getCajaChica',tok)['data']['movimientos']:
+    if m['obs']=='monedas': api('borrarCajaChica',tok,m['id'])
 # gasto de un vendedor y reposición
 G='2027-02-02'
 db.execute("INSERT INTO GASTOS (id,fecha,concepto,monto,responsable,registrado_por) VALUES ('g9',?,'Peaje',8000,'IVAN','IVAN')",(G,)); db.commit()
@@ -29,6 +38,7 @@ r=api('guardarCajaChica',tok,'REPOSICION',{'caja':'BODEGA','fechaGasto':G,'vende
 r=api('guardarCajaChica',tok,'REPOSICION',{'caja':'BODEGA','fechaGasto':G,'vendedor':'IVAN','monto':8000}); chk('reponer sin billetes se rechaza',not r['ok'] and 'billetes' in r['error'],r)
 r=api('guardarCajaChica',tok,'REPOSICION',{'caja':'BODEGA','fechaGasto':G,'vendedor':'IVAN','monto':8000,'billetes':{'5000':2}}); chk('billetes de más se rechazan',not r['ok'],r)
 r=api('guardarCajaChica',tok,'REPOSICION',{'caja':'BODEGA','fechaGasto':G,'vendedor':'IVAN','monto':8000,'billetes':{'5000':1,'2000':1}}); chk('reponer con billetes (el resto monedas)',r['ok'],r)
+cg=api('getConteoEfectivo',tok,G)['data']; chk('monedas de la reposición se descuentan del depósito (8.000 − 7.000 en billetes = 1.000)',cg['reposMonedas']==1000,cg.get('reposMonedas'))
 c=api('getCajaChica',tok)['data']; chk('saldo 42.000 y sin pendiente',c['saldo']==42000 and not [x for x in c['pendientes'] if x['fecha']==G] and c['repuesto']>=8000,c['saldo'])
 rep=[m for m in c['movimientos'] if m['tipo']=='REPOSICION' and m['fechaGasto']==G][0]; chk('reposición trae detalle',rep['detalle'][0]['monto']==8000)
 r=api('guardarCajaChica',tok,'GASTO',{'caja':'BODEGA','fecha':G,'monto':2000}); chk('gasto de caja pide concepto',not r['ok'])
@@ -38,7 +48,7 @@ r=api('guardarCajaChica',tok,'GASTO',{'caja':'FABRICA','fecha':G,'monto':3000,'o
 chk('cajas separadas: bodega 40.000 y fábrica -3.000',r['ok'] and c['cajas']['BODEGA']['saldo']==40000 and c['cajas']['FABRICA']['saldo']==-3000 and c['saldo']==37000,c['cajas'])
 r=api('guardarCajaChica',tok,'GASTO',{'caja':'OTRA','fecha':G,'monto':1000,'obs':'x'}); chk('caja inválida se rechaza',not r['ok'])
 for m in c['movimientos']:
-    if m['obs'] in ('Bolsas','caja','Insumo fabrica') or m['tipo']=='REPOSICION' and m['fechaGasto']==G: api('borrarCajaChica',tok,m['id'])
+    if m['obs'] in ('Bolsas','caja','monedas','Insumo fabrica') or m['tipo']=='REPOSICION' and m['fechaGasto']==G: api('borrarCajaChica',tok,m['id'])
 chk('borrar movimientos',api('borrarCajaChica',tok,'no-existe')['ok']==False)
 # pozo
 p=api('getPozoMonedas',tok)['data']; chk('pozo suma monedas contadas (10×500)',p['saldo']>=5000 and any(x['fecha']==F and x['monto']==5000 for x in p['entradas']),p)

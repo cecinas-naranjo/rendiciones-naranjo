@@ -244,14 +244,14 @@ function generar_archivo(string $fecha, array $r, bool $borrador, ?string $solo 
         $esp = []; foreach ($r['porVendedor'] as $t) $esp[$t['vendedor']] = $t['efectivoEntregar']; $esp[DIST_COB] = efectivo_cob_dist($fecha);
         $vs = array_values(array_filter($cef, fn($x) => $x['vendedor'] !== 'GENERAL')); $gen = []; foreach ($cef as $x) if ($x['vendedor'] === 'GENERAL') $gen = $x;
         $bil = function ($x) { $t = 0; foreach (BILLETES as $b) $t += $b * num($x['b' . $b]); return $t; };
-        $totBil = array_sum(array_map($bil, $vs)); $gastosDia = 0; foreach ($r['porVendedor'] as $t) $gastosDia += r0(num($t['gastos'])); $cc = num($gen['caja_chica'] ?? 0) + cc_dia($fecha);
+        $totBil = array_sum(array_map($bil, $vs)); $gastosDia = 0; foreach ($r['porVendedor'] as $t) $gastosDia += r0(num($t['gastos'])); $cc = num($gen['caja_chica'] ?? 0) + cc_dia($fecha); $reposMon = repos_monedas_dia($fecha);
         $EF = new HojaX('EFECTIVO A DEPOSITAR', 12); $EF->titulo('CONTEO DE EFECTIVO Y DEPÓSITO ' . $fechaTxt);
         $EF->tabla('', [['h' => 'VENDEDOR'], ['h' => 'ESPERADO', 't' => '$', 'sum' => 1], ['h' => '$20.000'], ['h' => '$10.000'], ['h' => '$5.000'], ['h' => '$2.000'], ['h' => '$1.000'], ['h' => 'BILLETES', 't' => '$', 'sum' => 1], ['h' => 'MONEDAS', 't' => '$', 'sum' => 1], ['h' => 'CONTADO', 't' => '$', 'sum' => 1], ['h' => 'DIFERENCIA', 't' => '$', 'sum' => 1]],
             array_map(fn($x) => [$nom($x['vendedor']), $esp[$x['vendedor']] ?? 0, num($x['b20000']), num($x['b10000']), num($x['b5000']), num($x['b2000']), num($x['b1000']), $bil($x), num($x['monedas']), $bil($x) + num($x['monedas']), $bil($x) + num($x['monedas']) - ($esp[$x['vendedor']] ?? 0)], $vs));
         $ccb = cc_billetes_dia($fecha); $conB = []; foreach (BILLETES as $b) $conB[$b] = array_sum(array_map(fn($x) => num($x['b' . $b]), $vs));
         $EF->tabla('BILLETES A DEPOSITAR (contados − caja chica)', [['h' => 'BILLETE'], ['h' => 'CONTADOS'], ['h' => 'CAJA CHICA'], ['h' => 'A DEPOSITAR'], ['h' => 'MONTO A DEPOSITAR', 't' => '$', 'sum' => 1]],
             array_map(fn($b) => [$b, $conB[$b], num($ccb[(string)$b] ?? 0), $conB[$b] - num($ccb[(string)$b] ?? 0), ($conB[$b] - num($ccb[(string)$b] ?? 0)) * $b], BILLETES));
-        $EF->tabla('A DEPOSITAR', [['h' => 'CONCEPTO'], ['h' => 'MONTO', 't' => '$']], [['Billetes contados', $totBil], ['(+) Gastos del día (los repone la caja chica)', $gastosDia], ['(−) Caja chica' . (!empty($gen['obs']) ? ' · ' . $gen['obs'] : ''), -$cc], ['EFECTIVO A DEPOSITAR (las monedas no se depositan)', $totBil + $gastosDia - $cc]]);
+        $EF->tabla('A DEPOSITAR', [['h' => 'CONCEPTO'], ['h' => 'MONTO', 't' => '$']], [['Billetes contados', $totBil], ['(+) Gastos del día (los repone la caja chica)', $gastosDia], ['(−) Caja chica' . (!empty($gen['obs']) ? ' · ' . $gen['obs'] : ''), -$cc], ['(−) Monedas con que se repusieron los gastos', -$reposMon], ['EFECTIVO A DEPOSITAR (las monedas no se depositan)', $totBil + $gastosDia - $cc - $reposMon]]);
         $EF->aLibro($L, [150, 100, 70, 70, 70, 70, 70, 100, 90, 100, 100, 10]);
     }
     $GG = new HojaX('GASTOS', 6); $GG->titulo('GASTOS ' . $fechaTxt);

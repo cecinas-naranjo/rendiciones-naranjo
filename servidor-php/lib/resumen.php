@@ -48,11 +48,24 @@ function repos_de(string $fecha, string $v): int {
     }
     return $t;
 }
-function cc_dia(string $fecha): int { $t = 0; foreach (consultar('CAJA_CHICA', ['fecha' => $fecha]) as $x) if ($x['tipo'] === 'INGRESO') $t += r0(num($x['monto'])); return $t; }
+/** Billetes sacados para la caja chica ese día (la parte en monedas no se cuenta: sale del pozo de monedas, no del depósito). */
+function cc_dia(string $fecha): int { $t = 0; foreach (consultar('CAJA_CHICA', ['fecha' => $fecha]) as $x) if ($x['tipo'] === 'INGRESO') { $mm = 0; foreach (MONEDAS as $m) $mm += r0(num($x['m' . $m] ?? 0)) * $m; $t += r0(num($x['monto'])) - $mm; } return $t; }
 function cc_billetes_dia(string $fecha): array {
     $o = []; foreach (BILLETES as $b) $o[(string)$b] = 0;
     foreach (consultar('CAJA_CHICA', ['fecha' => $fecha]) as $x) if ($x['tipo'] === 'INGRESO') foreach (BILLETES as $b) $o[(string)$b] += r0(num($x['b' . $b] ?? 0));
     return $o;
+}
+function cc_monedas_dia(string $fecha): array {
+    $o = []; foreach (MONEDAS as $m) $o[(string)$m] = 0;
+    foreach (consultar('CAJA_CHICA', ['fecha' => $fecha]) as $x) if ($x['tipo'] === 'INGRESO') foreach (MONEDAS as $m) $o[(string)$m] += r0(num($x['m' . $m] ?? 0));
+    return $o;
+}
+/** v445: monedas con que se repusieron los gastos de ese día (monto − billetes entregados); se descuentan del efectivo a depositar. */
+function repos_monedas_dia(string $fecha): int {
+    $t = 0;
+    foreach (consultar('CAJA_CHICA', ['fecha_gasto' => $fecha]) as $x) { if ($x['tipo'] !== 'REPOSICION') continue;
+        $b = 0; foreach (BILLETES as $d) $b += r0(num($x['b' . $d] ?? 0)) * $d; $t += max(0, r0(num($x['monto'])) - $b); }
+    return $t;
 }
 
 /* ---- kilos ---- */
@@ -374,7 +387,7 @@ function getConteoEfectivo($token, $fecha) {
     $vs = array_map(fn($t) => array_merge(['usuario' => $t['vendedor'], 'nombre' => $t['nombre'] ?: ($nombres[$t['vendedor']] ?? $t['vendedor']), 'esperado' => $t['efectivoEntregar'], 'guardado' => isset($guardado[$t['vendedor']])], $fila($guardado[$t['vendedor']] ?? null)), $r['porVendedor']);
     if ($efDist > 0 || isset($guardado[DIST_COB])) $vs[] = array_merge(['usuario' => DIST_COB, 'nombre' => DIST_COB_NOMBRE, 'esperado' => $efDist, 'guardado' => isset($guardado[DIST_COB])], $fila($guardado[DIST_COB] ?? null));
     $ccConteo = r0(num($g['caja_chica'] ?? 0)); $ccDia = cc_dia($fecha);
-    return ['fecha' => $fecha, 'estado' => $r['estado'], 'vendedores' => $vs, 'cajaChicaConteo' => $ccConteo, 'cajaChicaBil' => cc_billetes_dia($fecha), 'cajaChicaDia' => $ccDia, 'cajaChica' => $ccConteo + $ccDia,
+    return ['fecha' => $fecha, 'estado' => $r['estado'], 'vendedores' => $vs, 'cajaChicaConteo' => $ccConteo, 'cajaChicaBil' => cc_billetes_dia($fecha), 'cajaChicaMon' => cc_monedas_dia($fecha), 'reposMonedas' => repos_monedas_dia($fecha), 'cajaChicaDia' => $ccDia, 'cajaChica' => $ccConteo + $ccDia,
         'gastos' => array_sum(array_map(fn($t) => r0(num($t['gastos'])), $r['porVendedor'])), 'efectivoRecaudado' => array_sum(array_map(fn($t) => max(0, r0(num($t['efectivoEntregar']))), $r['porVendedor'])), 'obs' => $g['obs'] ?? ''];
 }
 function guardarConteoEfectivo($token, $fecha, $datos) {
