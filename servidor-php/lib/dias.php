@@ -43,6 +43,8 @@ function asegurar_abierta(string $fecha, string $vend = ''): void {
 }
 
 /* ---- "rinde con el día anterior" (v110) ---- */
+/** Feriados sin trabajo (v454): el día anterior se rinde el mismo día y ese día no trae nada. Sumar fechas aquí. */
+const FERIADOS_RA = ['2026-12-25', '2027-01-01'];
 function ventana_ra(string $fecha): array {
     global $MEMO;
     if (!isset($MEMO['__ra'])) {
@@ -51,7 +53,8 @@ function ventana_ra(string $fecha): array {
     }
     $map = $MEMO['__ra']; $oc = []; $tr = [];
     if ($map) { $dm = dia_sem(suma_dias($fecha, 1)); $dh = dia_sem($fecha);
-        foreach ($map as $v => $dias) { if (in_array($dm, $dias, true)) $oc[$v] = 1; if (in_array($dh, $dias, true)) $tr[$v] = 1; } }
+        $mananaFeriado = in_array(suma_dias($fecha, 1), FERIADOS_RA, true); $hoyFeriado = in_array($fecha, FERIADOS_RA, true);
+        foreach ($map as $v => $dias) { if (!$mananaFeriado && in_array($dm, $dias, true)) $oc[$v] = 1; if (!$hoyFeriado && in_array($dh, $dias, true)) $tr[$v] = 1; } }
     return ['ocultas' => $oc, 'trae' => $tr, 'hay' => (bool)($oc || $tr)];
 }
 const REMAP_COL = ['DOCUMENTOS' => 'vendedor', 'PAGOS' => 'vendedor', 'DESCUENTOS' => 'vendedor', 'VENTAS_DETALLE' => 'vendedor', 'COBRANZA' => 'vendedor', 'DEPOSITOS' => 'vendedor', 'GASTOS' => 'responsable', 'DESPACHO' => 'vendedor'];
