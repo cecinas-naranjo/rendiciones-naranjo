@@ -3941,7 +3941,7 @@ async function vResumen(m) {
   const actual = pasos.findIndex(p => !p[2]);
   render(m, `<div class="row"><div class="grow"><h2>Rendición</h2><p class="lead" style="margin:0">${fechaLarga(S.fecha)}</p></div>
       <span class="chip ${cerrada ? 'ok' : 'cu'}">${cerrada ? 'Cerrada' : 'Abierta'}</span></div>
-    <div id="lnk"></div>
+    <div id="lnk"></div><div id="mdia"></div>
     <div class="kpis" style="margin-top:14px"><div><span>Venta neta</span><b>${clp(t.venta)}</b>${t.nc ? `<small>${clp(t.venta + t.nc)} − ${clp(t.nc)} en notas de crédito</small>` : ''}</div><div><span>Venta contado</span><b>${clp(t.contado)}</b></div><div><span>Crédito total</span><b>${clp(t.credito)}</b><small>${clp(t.creditoVenta)} a crédito · ${clp(t.creditoCheque)} en cheques</small></div>
       <div><span>Cobranza</span><b>${clp(t.cobranza)}</b></div><div><span>Gastos</span><b>${clp(t.gastos)}</b></div>
       <div class="cash"><span>Efectivo a recibir</span><b>${clp(t.efectivo)}</b></div></div>
@@ -3964,6 +3964,19 @@ async function vResumen(m) {
     `);
   // v181: «Documentos sin vendedor» cuyo terminal ya tiene dueño (p. ej. se editó a mano en la planilla): se asignan solos y se recarga
   if (r.sinAsignar.length && !S.reasig) { S.reasig = true; api('reasignarSinVendedor', S.sess.token).then(x => { if (x && x.asignados) { olvidarCache(false); toast('Se asignaron ' + x.asignados + ' documentos a su vendedor'); ir('resumen', true); } }).catch(() => {}).finally(() => setTimeout(() => { S.reasig = false; }, 60000)); }
+  // v455: «Este día se rinde el mismo día» (quien rinde con el día anterior, p. ej. si un jueves no sale a ruta)
+  api('getMismoDia', S.sess.token, S.fecha).then(md => {
+    const box = $('#mdia', m); if (!box || !document.body.contains(m) || !md.hay) return;
+    const puede = ['ADMIN', 'SUPERVISOR', 'RENDICION'].includes(S.sess.rol), quienes = md.vendedores.join(' y ');
+    box.innerHTML = md.activo
+      ? `<div class="alert mdi"><b>Este día se rinde el mismo día.</b> ${esc(quienes)} rinden hoy con lo de hoy${md.porFeriado ? ' (mañana es feriado)' : ''}.${puede && !md.porFeriado && !md.cerrada ? ' <button type="button" class="btn ghost sm" id="mdq">Volver a lo normal</button>' : ''}</div>`
+      : (puede && !md.cerrada ? `<details class="mas"><summary>${esc(quienes)} rinden con el día anterior · ¿hoy se rinde el mismo día?</summary><p class="muted" style="margin:6px 0">Úsalo si hoy no sale a ruta o no se trabaja mañana: lo de hoy se rinde hoy y mañana no se trae.</p><button type="button" class="btn cu sm" id="mdp">Sí, hoy se rinde el mismo día</button></details>` : '');
+    const marcar = async act => {
+      if (!await confirmarHoja(act ? 'Rendir este día el mismo día' : 'Volver a lo normal', act ? `${quienes} rinden ${fechaLarga(S.fecha)} con lo de ese día, y el día siguiente no lo trae.` : `${quienes} vuelven a rendir con el día anterior.`, act ? 'Sí, marcar' : 'Sí, volver')) return;
+      try { await api('marcarMismoDia', S.sess.token, S.fecha, act); olvidarCache(false); toast(act ? 'Listo: este día se rinde el mismo día' : 'Vuelve a lo normal'); ir('resumen', true); } catch (e) { errorApi(e); }
+    };
+    const a = $('#mdp', box), b = $('#mdq', box); if (a) a.onclick = () => marcar(true); if (b) b.onclick = () => marcar(false);
+  }).catch(() => {});
   // Avance de vendedores (v78): detallado, adelantos y última vez que el servidor recibió algo de cada uno
   api('getAvance', S.sess.token, S.fecha).then(av => {
     const box = $('#avc', m); if (!box || !document.body.contains(m) || !av.vendedores.length) return;

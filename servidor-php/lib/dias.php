@@ -45,6 +45,16 @@ function asegurar_abierta(string $fecha, string $vend = ''): void {
 /* ---- "rinde con el día anterior" (v110) ---- */
 /** Feriados sin trabajo (v454): el día anterior se rinde el mismo día y ese día no trae nada. Sumar fechas aquí. */
 const FERIADOS_RA = ['2026-12-25', '2027-01-01'];
+/** v455: días que la encargada marcó «se rinde el mismo día» (p. ej. un jueves sin ruta). Se guardan en _config `RA_MISMO_DIA` (lista de fechas). */
+function dias_mismo_dia(): array {
+    global $MEMO;
+    if (!isset($MEMO['__ra_md'])) { $l = json_decode((string)config_leer('RA_MISMO_DIA'), true); $MEMO['__ra_md'] = is_array($l) ? array_values(array_filter($l, 'is_string')) : []; }
+    return $MEMO['__ra_md'];
+}
+/** Ese día se rinde con lo suyo (no espera al siguiente): lo marcó la encargada o mañana es feriado. */
+function rinde_mismo_dia(string $fecha): bool {
+    return in_array($fecha, dias_mismo_dia(), true) || in_array(suma_dias($fecha, 1), FERIADOS_RA, true);
+}
 function ventana_ra(string $fecha): array {
     global $MEMO;
     if (!isset($MEMO['__ra'])) {
@@ -53,9 +63,40 @@ function ventana_ra(string $fecha): array {
     }
     $map = $MEMO['__ra']; $oc = []; $tr = [];
     if ($map) { $dm = dia_sem(suma_dias($fecha, 1)); $dh = dia_sem($fecha);
-        $mananaFeriado = in_array(suma_dias($fecha, 1), FERIADOS_RA, true); $hoyFeriado = in_array($fecha, FERIADOS_RA, true);
-        foreach ($map as $v => $dias) { if (!$mananaFeriado && in_array($dm, $dias, true)) $oc[$v] = 1; if (!$hoyFeriado && in_array($dh, $dias, true)) $tr[$v] = 1; } }
+        // no oculta si ese día se rinde el mismo día; no trae si hoy es feriado o el día anterior se rindió solo
+        $noOculta = rinde_mismo_dia($fecha); $noTrae = in_array($fecha, FERIADOS_RA, true) || in_array(suma_dias($fecha, -1), dias_mismo_dia(), true);
+        foreach ($map as $v => $dias) { if (!$noOculta && in_array($dm, $dias, true)) $oc[$v] = 1; if (!$noTrae && in_array($dh, $dias, true)) $tr[$v] = 1; } }
     return ['ocultas' => $oc, 'trae' => $tr, 'hay' => (bool)($oc || $tr)];
+}
+function fecha_ok($f): string { return preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$f) ? (string)$f : hoy(); }
+/** v455: estado del día para la pantalla Resumen. `hay` = algún vendedor rinde con el día anterior (si no, no tiene sentido mostrarlo). */
+function getMismoDia($token, $fecha = '') {
+    auth($token, ['RENDICION', 'SUPERVISOR', 'ADMIN', 'GERENCIA']);
+    $fecha = fecha_ok($fecha);
+    $nombres = [];
+    foreach (leer('USUARIOS') as $u) if ($u['rol'] === 'VENDEDOR' && $u['activo'] !== 'FALSE' && parse_dias_ra($u['emite_antes'])) $nombres[] = $u['nombre'];
+    $manual = in_array($fecha, dias_mismo_dia(), true); $feriado = in_array(suma_dias($fecha, 1), FERIADOS_RA, true);
+    return ['fecha' => $fecha, 'hay' => (bool)$nombres, 'vendedores' => $nombres, 'activo' => $manual || $feriado, 'porFeriado' => $feriado && !$manual,
+        'cerrada' => estado_dia($fecha) === 'CERRADA' || estado_dia(suma_dias($fecha, 1)) === 'CERRADA'];
+}
+function marcarMismoDia($token, $fecha = '', $activo = true) {
+    auth($token, ['RENDICION', 'SUPERVISOR', 'ADMIN']);
+    $fecha = fecha_ok($fecha); $activo = !($activo === false || $activo === 'false' || $activo === 0 || $activo === '0');
+    return con_candado(function () use ($fecha, $activo) {
+        if (estado_dia($fecha) === 'CERRADA' || estado_dia(suma_dias($fecha, 1)) === 'CERRADA')
+            falla('El día ' . $fecha . ' o el siguiente ya está cerrado. Pide a un administrador que lo reabra antes de cambiar esto.');
+        $l = array_values(array_filter(array_map('strval', json_decode((string)config_leer('RA_MISMO_DIA'), true) ?: []), fn($x) => $x !== $fecha));
+        if ($activo) $l[] = $fecha;
+        // solo se guardan fechas recientes o futuras (la lista no crece sin fin)
+        $l = array_values(array_filter($l, fn($x) => $x >= suma_dias(hoy(), -120))); sort($l);
+        config_guardar('RA_MISMO_DIA', json_encode($l));
+        global $MEMO; unset($MEMO['__ra_md']);
+        return getMismoDia_interno($fecha);
+    });
+}
+function getMismoDia_interno(string $fecha): array {
+    $manual = in_array($fecha, dias_mismo_dia(), true); $feriado = in_array(suma_dias($fecha, 1), FERIADOS_RA, true);
+    return ['fecha' => $fecha, 'activo' => $manual || $feriado, 'porFeriado' => $feriado && !$manual];
 }
 const REMAP_COL = ['DOCUMENTOS' => 'vendedor', 'PAGOS' => 'vendedor', 'DESCUENTOS' => 'vendedor', 'VENTAS_DETALLE' => 'vendedor', 'COBRANZA' => 'vendedor', 'DEPOSITOS' => 'vendedor', 'GASTOS' => 'responsable', 'DESPACHO' => 'vendedor'];
 function suma_vacia($a, $b) { return ($a === '' || $a === null) && ($b === '' || $b === null) ? '' : num($a) + num($b); }
