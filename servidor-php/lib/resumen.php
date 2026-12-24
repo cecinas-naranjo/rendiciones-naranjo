@@ -384,11 +384,12 @@ function getConteoEfectivo($token, $fecha) {
         $o['monedasOtras'] = max(0, $o['monedas'] - $cm); return $o;
     };
     $g = $guardado['GENERAL'] ?? []; $efDist = efectivo_cob_dist($fecha);
-    $vs = array_map(fn($t) => array_merge(['usuario' => $t['vendedor'], 'nombre' => $t['nombre'] ?: ($nombres[$t['vendedor']] ?? $t['vendedor']), 'esperado' => $t['efectivoEntregar'], 'guardado' => isset($guardado[$t['vendedor']])], $fila($guardado[$t['vendedor']] ?? null)), $r['porVendedor']);
+    $vs = array_map(fn($t) => array_merge(['usuario' => $t['vendedor'], 'nombre' => $t['nombre'] ?: ($nombres[$t['vendedor']] ?? $t['vendedor']), 'esperado' => $t['efectivoEntregar'], 'aparte' => $t['vendedor'] === HELADOS_USR, 'guardado' => isset($guardado[$t['vendedor']])], $fila($guardado[$t['vendedor']] ?? null)), $r['porVendedor']);
     if ($efDist > 0 || isset($guardado[DIST_COB])) $vs[] = array_merge(['usuario' => DIST_COB, 'nombre' => DIST_COB_NOMBRE, 'esperado' => $efDist, 'guardado' => isset($guardado[DIST_COB])], $fila($guardado[DIST_COB] ?? null));
     $ccConteo = r0(num($g['caja_chica'] ?? 0)); $ccDia = cc_dia($fecha);
     return ['fecha' => $fecha, 'estado' => $r['estado'], 'vendedores' => $vs, 'cajaChicaConteo' => $ccConteo, 'cajaChicaBil' => cc_billetes_dia($fecha), 'cajaChicaMon' => cc_monedas_dia($fecha), 'reposMonedas' => repos_monedas_dia($fecha), 'cajaChicaDia' => $ccDia, 'cajaChica' => $ccConteo + $ccDia,
-        'gastos' => array_sum(array_map(fn($t) => r0(num($t['gastos'])), $r['porVendedor'])), 'efectivoRecaudado' => array_sum(array_map(fn($t) => max(0, r0(num($t['efectivoEntregar']))), $r['porVendedor'])), 'obs' => $g['obs'] ?? ''];
+        'gastos' => array_sum(array_map(fn($t) => $t['vendedor'] === HELADOS_USR ? 0 : r0(num($t['gastos'])), $r['porVendedor'])), 'gastosHelados' => array_sum(array_map(fn($t) => $t['vendedor'] === HELADOS_USR ? r0(num($t['gastos'])) : 0, $r['porVendedor'])),
+        'efectivoRecaudado' => array_sum(array_map(fn($t) => max(0, r0(num($t['efectivoEntregar']))), $r['porVendedor'])), 'obs' => $g['obs'] ?? ''];
 }
 function guardarConteoEfectivo($token, $fecha, $datos) {
     $u = auth($token, ['RENDICION', 'SUPERVISOR']);

@@ -19,12 +19,12 @@ function asegurar_col_caja(): void {
 }
 function cc_billetes_contados(string $fecha): array {
     $o = []; foreach (BILLETES as $b) $o[(string)$b] = 0;
-    foreach (por_fecha('CONTEO_EFECTIVO', $fecha) as $x) { if ($x['vendedor'] === 'GENERAL') continue; foreach (BILLETES as $b) $o[(string)$b] += r0(num($x['b' . $b] ?? 0)); }
+    foreach (por_fecha('CONTEO_EFECTIVO', $fecha) as $x) { if ($x['vendedor'] === 'GENERAL' || $x['vendedor'] === HELADOS_USR) continue; foreach (BILLETES as $b) $o[(string)$b] += r0(num($x['b' . $b] ?? 0)); }
     return $o;
 }
 function cc_monedas_contadas(string $fecha): array {
     $o = []; foreach (MONEDAS as $m) $o[(string)$m] = 0;
-    foreach (por_fecha('CONTEO_EFECTIVO', $fecha) as $x) { if ($x['vendedor'] === 'GENERAL') continue; foreach (MONEDAS as $m) $o[(string)$m] += r0(num($x['m' . $m] ?? 0)); }
+    foreach (por_fecha('CONTEO_EFECTIVO', $fecha) as $x) { if ($x['vendedor'] === 'GENERAL' || $x['vendedor'] === HELADOS_USR) continue; foreach (MONEDAS as $m) $o[(string)$m] += r0(num($x['m' . $m] ?? 0)); }
     return $o;
 }
 function efectivo_dia_cc(string $fecha): array {

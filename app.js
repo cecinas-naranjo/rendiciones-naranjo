@@ -3856,8 +3856,8 @@ async function vEfectivo(m) {
   const n = el => soloDigitos(el.value);
   render(m, `<h2>Efectivo del día</h2><p class="lead">Cuenta billetes y monedas de cada vendedor.</p>
     <div id="efpend" class="efpend" hidden></div>
-    ${r.vendedores.map((v, i) => `<div class="card efv" data-u="${esc(v.usuario)}" data-esp="${v.esperado}" style="margin-bottom:10px">
-      <button type="button" class="efh" aria-expanded="false"><span class="grow"><b>${esc(v.nombre)}</b><small>Debe entregar ${clp(v.esperado)}</small></span><span data-hdf></span><i class="dcar" aria-hidden="true"></i></button>
+    ${r.vendedores.map((v, i) => `<div class="card efv" data-u="${esc(v.usuario)}" data-esp="${v.esperado}" data-ap="${v.aparte ? 1 : ''}" style="margin-bottom:10px">
+      <button type="button" class="efh" aria-expanded="false"><span class="grow"><b>${esc(v.nombre)}${v.aparte ? ' <span class="chip">Depósito aparte</span>' : ''}</b><small>Debe entregar ${clp(v.esperado)}</small></span><span data-hdf></span><i class="dcar" aria-hidden="true"></i></button>
       <div class="efb" hidden>
       <div class="bill">${BILLETES.map(b => `<label><span>${clp(b)}</span><input class="in n" inputmode="numeric" data-b="${b}" value="${v['b' + b] ? v['b' + b] * b : ''}" ${cerrada ? 'disabled' : ''} aria-label="Total en billetes de ${clp(b)} de ${esc(v.nombre)}" placeholder="0"><em class="sub" data-sb="${b}"></em></label>`).join('')}</div>
       <div class="bill mons">${MONEDAS.map(b => `<label><span>Monedas de ${clp(b)}</span><input class="in n" inputmode="numeric" data-m="${b}" value="${v['m' + b] ? v['m' + b] * b : ''}" ${cerrada ? 'disabled' : ''} aria-label="Total en monedas de ${clp(b)} de ${esc(v.nombre)}" placeholder="0"><em class="sub" data-sm="${b}"></em></label>`).join('')}
@@ -3865,7 +3865,7 @@ async function vEfectivo(m) {
       <div class="row efr"><span class="muted">Billetes <b data-bt></b> · contado <b data-ct></b></span><span class="grow"></span><span data-df></span></div>
       </div></div>`).join('')}
     <div class="card" id="efs" style="border:1.5px solid var(--ink);padding:10px 14px">
-      <dl class="efd"><dt>Debían entregar</dt><dd id="s_esp"></dd>
+      <dl class="efd"><dt>Debían entregar (sin Helados)</dt><dd id="s_esp"></dd>
         <dt>Billetes contados</dt><dd id="s_bil"></dd>
         <dt class="efdb">Cuántos de cada billete</dt><dd class="efdb" id="s_bd"></dd>
         <dt>Monedas (al pozo de monedas)</dt><dd id="s_mon"></dd>
@@ -3874,19 +3874,22 @@ async function vEfectivo(m) {
         <dt class="efdb" id="s_rmt">Monedas con que se repusieron los gastos</dt><dd class="efdb" id="s_rm"></dd>
         <dt><b>Efectivo a depositar</b></dt><dd id="s_dep"></dd></dl>
       <small class="muted" id="s_ccn"></small>
+      <dl class="efd" id="s_hel" hidden style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line,#ccc)"><dt><b>Helados (se deposita aparte)</b></dt><dd></dd>
+        <dt>Billetes contados</dt><dd id="h_bil"></dd><dt>Gastos de Helados</dt><dd id="h_gas"></dd>
+        <dt>Monedas (al pozo)</dt><dd id="h_mon"></dd><dt><b>Efectivo a depositar de Helados</b></dt><dd id="h_dep"></dd></dl>
       ${cerrada ? '<p class="muted">El día está cerrado: para cambiar el conteo hay que reabrirlo desde Rendición.</p>' : '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn cu" id="efg">Guardar conteo</button></div>'}</div>`);
   const filas = $$('.efv', m);
   function calc() {
-    let esp = 0, bil = 0, mon = 0; const por = {}; BILLETES.forEach(b => por[b] = 0);
+    let esp = 0, bil = 0, mon = 0, hb = 0, hm = 0; const por = {}; BILLETES.forEach(b => por[b] = 0);
     filas.forEach(f => {
-      let b = 0; $$('[data-b]', f).forEach(i => { const t = n(i), d = Number(i.dataset.b); b += t; por[d] += t; $('[data-sb="' + d + '"]', f).innerHTML = t % d ? '<span style="color:var(--bad,#b3261e)">Debe ser múltiplo de ' + clp(d) + '</span>' : ''; });
+      let b = 0; $$('[data-b]', f).forEach(i => { const t = n(i), d = Number(i.dataset.b); b += t; if (!f.dataset.ap) por[d] += t; $('[data-sb="' + d + '"]', f).innerHTML = t % d ? '<span style="color:var(--bad,#b3261e)">Debe ser múltiplo de ' + clp(d) + '</span>' : ''; });
       let mo = Number(($('[data-mo]', f) || {dataset: {}}).dataset.mo || 0); $$('[data-m]', f).forEach(i => { const t = n(i), d = Number(i.dataset.m); mo += t; $('[data-sm="' + d + '"]', f).innerHTML = t % d ? '<span style="color:var(--bad,#b3261e)">Debe ser múltiplo de ' + clp(d) + '</span>' : ''; });
       const e = Number(f.dataset.esp), dif = b + mo - e;
       $('[data-bt]', f).textContent = clp(b); $('[data-ct]', f).textContent = clp(b + mo);
       $('[data-hdf]', f).innerHTML = b + mo === 0 ? '<span class="chip">Por contar</span>' : dif === 0 ? '<span class="chip ok">Cuadra</span>' : `<span class="chip ${dif < 0 ? 'bad' : 'warn'}">${dif < 0 ? 'Falta ' : 'Sobra '}${clp(Math.abs(dif))}</span>`;
       $('[data-df]', f).innerHTML = b + mo === 0 ? '' : dif === 0 ? '<span class="chip ok">Cuadra</span>' : `<span class="chip ${dif < 0 ? 'bad' : 'warn'}">${dif < 0 ? 'Falta ' : 'Sobra '}${clp(Math.abs(dif))}</span>`;
       f.classList.toggle('cont', b + mo > 0); f.classList.toggle('por', b + mo === 0 && e > 0);
-      esp += e; bil += b; mon += mo;
+      if (f.dataset.ap) { hb += b; hm += mo; } else { esp += e; bil += b; mon += mo; }
     });
     const cc = r.cajaChica || 0, dif = bil + mon - esp;
     $('#s_bd').innerHTML = BILLETES.map(d => { const q = por[d] / d; return q ? `<span class="efbl">${Math.round(q)} × ${clp(d)}</span>` : ''; }).join('') || '—';
@@ -3899,6 +3902,8 @@ async function vEfectivo(m) {
     $('#s_gas').textContent = clp(r.gastos || 0);
     const rm = r.reposMonedas || 0; $('#s_rm').textContent = rm ? '− ' + clp(rm) : ''; $('#s_rmt').style.display = $('#s_rm').style.display = rm ? '' : 'none';
     $('#s_dep').textContent = clp(bil + (r.gastos || 0) - cc - rm);
+    const hh = $('#s_hel'), hay = filas.some(f => f.dataset.ap); hh.hidden = !hay;
+    if (hay) { $('#h_bil').textContent = clp(hb); $('#h_gas').textContent = clp(r.gastosHelados || 0); $('#h_mon').textContent = clp(hm); $('#h_dep').textContent = clp(hb + (r.gastosHelados || 0)); }
     return { esp, bil, mon, cc };
   }
   m.oninput = e => { if (e.target.matches('input')) { S.tocado = true; calc(); } };
