@@ -5025,11 +5025,11 @@ function reponerGastos(x, alOk) {
       $('[data-rd="' + b + '"]', ov).innerHTML = bad ? '<span style="color:var(--bad,#b3261e)">Debe ser múltiplo de ' + clp(b) + '</span>' : ''; });
     $$('[data-rm]', ov).forEach(i => { const m = soloDigitos(i.value), b = Number(i.dataset.rm); t += m; mon[b] = m / b; const bad = m % b; if (bad) ok = false;
       $('[data-rmd="' + b + '"]', ov).innerHTML = bad ? '<span style="color:var(--bad,#b3261e)">Debe ser múltiplo de ' + clp(b) + '</span>' : ''; });
-    const fa = mt - t; if (fa < 0 || fa > 9) ok = false; $('#rpMo', ov).textContent = t > mt ? 'Sobran ' + clp(t - mt) : fa > 9 ? clp(fa) : fa > 0 ? 'Cuadra ✓ (' + clp(fa) + ' sueltos, no hay moneda menor a $10)' : 'Cuadra ✓'; return { mt, t, cant, mon, ok }; };
+    const fa = mt - t; $('#rpMo', ov).textContent = t > mt ? 'Sobran ' + clp(t - mt) : fa > 9 ? 'Faltan ' + clp(fa) + ' (se guarda igual)' : fa > 0 ? 'Cuadra ✓ (' + clp(fa) + ' sueltos, no hay moneda menor a $10)' : 'Cuadra ✓'; return { mt, t, cant, mon, ok }; };
   ov.addEventListener('input', calc); calc(); setTimeout(() => { const i = $('[data-rb]', ov); if (i) i.focus(); }, 60);
   $('#rpOk', ov).onclick = async () => { const { mt, t, cant, mon, ok } = calc();
     if (!$('#rpC', ov).value) return toast('Elige de qué caja chica sale: Bodega o Fábrica.', true);
-    if (!(mt > 0)) return toast('Escribe el monto.', true); if (!ok) return toast('Revisa billetes y monedas: múltiplos de cada uno y que sumen el monto.', true);
+    if (!(mt > 0)) return toast('Escribe el monto.', true); if (!ok) return toast('Revisa billetes y monedas: cada monto debe ser múltiplo de su valor.', true);
     const b = $('#rpOk', ov), fin = botonOcupado(b, 'Guardando…');
     try { const o = await api('guardarCajaChica', S.sess.token, 'REPOSICION', { caja: $('#rpC', ov).value, fechaGasto: x.f, vendedor: x.v, monto: mt, billetes: cant, monedas: mon }); olvidarCache(true); purgarListas(); toast(o.aviso || 'Reposición anotada', !!o.aviso); cerrar(); await alOk(); } catch (e) { fin(); throw e; } };
 }

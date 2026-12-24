@@ -1797,3 +1797,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v449 — Reponer gastos: los pesos sueltos (menos de $10) no se anotan (servidor PHP `lib/caja.php` + app.js, sw.js; hay que desplegar en cPanel)
 - Caso (encargada, gasto de $15.223 de Jaime Parada): no hay moneda menor a $10, así que billetes + monedas nunca sumaban el monto y no dejaba reponer. Ahora billetes + monedas pueden ser menores al monto por hasta $9 (los pesos sueltos); no pueden ser mayores. El aviso dice «Cuadra ✓ (N sueltos…)». Los sueltos cuentan como repuestos (queda saldado el gasto). Solo sintaxis verificada.
+
+## v450 — Reponer gastos: si billetes y monedas no suman el monto, se guarda igual (servidor PHP `lib/caja.php` + app.js, sw.js; hay que desplegar en cPanel)
+- Pedido del dueño: «que no pase nada si no cuadra el total». Se quitó el bloqueo de v447/v449: solo se exige que cada billete/moneda sea múltiplo de su valor. Si no suman el monto, la pantalla avisa «Faltan $X (se guarda igual)» o «Sobran $X» y registra. El gasto queda saldado por el monto. Solo sintaxis verificada.
