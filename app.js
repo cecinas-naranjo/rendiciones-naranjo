@@ -5005,31 +5005,33 @@ function sacarCajaChica(fecha0, alOk, caja0) {
   };
 }
 /** v403: reponer gastos con el detalle de billetes (lo que no es billete queda como monedas). */
-function detBil(b, monto) { if (!b) return ''; const BIL = [20000, 10000, 5000, 2000, 1000], t = BIL.reduce((a, d) => a + (b[d] || 0) * d, 0); if (!t) return '';
-  const p = BIL.filter(d => b[d]).map(d => b[d] + ' × ' + clp(d)); if (monto - t > 0) p.push('monedas ' + clp(monto - t)); return ' (' + p.join(' · ') + ')'; }
+function detBil(b, monto, mo) { const BIL = [20000, 10000, 5000, 2000, 1000], MON = [500, 100, 50, 10], t = BIL.reduce((a, d) => a + ((b && b[d]) || 0) * d, 0), tm = MON.reduce((a, d) => a + ((mo && mo[d]) || 0) * d, 0); if (!t && !tm) return '';
+  const p = BIL.filter(d => b && b[d]).map(d => b[d] + ' × ' + clp(d)); MON.filter(d => mo && mo[d]).forEach(d => p.push(mo[d] + ' × ' + clp(d))); if (!tm && monto - t > 0) p.push('monedas ' + clp(monto - t)); return ' (' + p.join(' · ') + ')'; }
 function reponerGastos(x, alOk) {
   const ov = document.createElement('div'); ov.className = 'ov'; const BIL = [20000, 10000, 5000, 2000, 1000];
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Reponer gastos"><div class="grip"></div><div class="body">
     <div style="font-weight:700;font-size:19px;margin-bottom:4px">Reponer gastos de ${esc(x.n)}</div>
-    <div class="muted" style="margin-bottom:10px">Gastos del ${esc(fechaCortaTxt(x.f))}. Se suma a la rendición de ese día y baja el saldo de la caja chica. Anota cuánto entregas de cada billete; lo que falte para el monto se toma como monedas.</div>
+    <div class="muted" style="margin-bottom:10px">Gastos del ${esc(fechaCortaTxt(x.f))}. Se suma a la rendición de ese día y baja el saldo de la caja chica. Anota cuánto entregas de cada billete y de cada moneda; deben sumar el monto. Las monedas no se depositan.</div>
     <label class="f" for="rpC">¿De qué caja chica sale?</label><select class="in" id="rpC">${opcCaja(x.c).map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>
     <label class="f" for="rpM" style="margin-top:10px">Monto a reponer</label><input class="in n" inputmode="numeric" id="rpM" value="${esc(String(x.m))}">
     <div class="bill" style="margin-top:10px">${BIL.map(b => `<label><span>${clp(b)}</span><input class="in n" inputmode="numeric" data-rb="${b}" placeholder="0" aria-label="Total en billetes de ${clp(b)}"><em class="sub" data-rd="${b}"></em></label>`).join('')}</div>
-    <div class="dbox" style="margin:10px 0"><span>Monedas (lo que falta)</span><b id="rpMo">$0</b></div>
+    <div class="bill" style="margin-top:10px">${MONEDAS.map(b => `<label><span>${clp(b)}</span><input class="in n" inputmode="numeric" data-rm="${b}" placeholder="0" aria-label="Total en monedas de ${clp(b)}"><em class="sub" data-rmd="${b}"></em></label>`).join('')}</div>
+    <div class="dbox" style="margin:10px 0"><span>Falta por anotar</span><b id="rpMo">$0</b></div>
     <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" id="rpX" type="button">Cancelar</button><span class="grow"></span><button class="btn cu" id="rpOk" type="button">Reponer</button></div></div></div>`;
   document.body.appendChild(ov);
   const cerrar = () => cerrarHoja(ov); $('#rpX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
-  const calc = () => { const mt = soloDigitos($('#rpM', ov).value); let t = 0, ok = true; const cant = {};
+  const calc = () => { const mt = soloDigitos($('#rpM', ov).value); let t = 0, ok = true; const cant = {}, mon = {};
     $$('[data-rb]', ov).forEach(i => { const m = soloDigitos(i.value), b = Number(i.dataset.rb); t += m; cant[b] = m / b; const bad = m % b; if (bad) ok = false;
       $('[data-rd="' + b + '"]', ov).innerHTML = bad ? '<span style="color:var(--bad,#b3261e)">Debe ser múltiplo de ' + clp(b) + '</span>' : ''; });
-    if (t > mt) ok = false; $('#rpMo', ov).textContent = t > mt ? 'Billetes de más' : clp(mt - t); return { mt, t, cant, ok }; };
+    $$('[data-rm]', ov).forEach(i => { const m = soloDigitos(i.value), b = Number(i.dataset.rm); t += m; mon[b] = m / b; const bad = m % b; if (bad) ok = false;
+      $('[data-rmd="' + b + '"]', ov).innerHTML = bad ? '<span style="color:var(--bad,#b3261e)">Debe ser múltiplo de ' + clp(b) + '</span>' : ''; });
+    if (t !== mt) ok = false; $('#rpMo', ov).textContent = t > mt ? 'Sobran ' + clp(t - mt) : t < mt ? clp(mt - t) : 'Cuadra ✓'; return { mt, t, cant, mon, ok }; };
   ov.addEventListener('input', calc); calc(); setTimeout(() => { const i = $('[data-rb]', ov); if (i) i.focus(); }, 60);
-  $('#rpOk', ov).onclick = async () => { const { mt, t, cant, ok } = calc();
+  $('#rpOk', ov).onclick = async () => { const { mt, t, cant, mon, ok } = calc();
     if (!$('#rpC', ov).value) return toast('Elige de qué caja chica sale: Bodega o Fábrica.', true);
-    if (!(mt > 0)) return toast('Escribe el monto.', true); if (!ok) return toast('Revisa los billetes: múltiplos de cada billete y sin pasar el monto.', true);
-    if (t === 0 && mt >= 1000) return toast('Anota con qué billetes se repone.', true);
+    if (!(mt > 0)) return toast('Escribe el monto.', true); if (!ok) return toast('Revisa billetes y monedas: múltiplos de cada uno y que sumen el monto.', true);
     const b = $('#rpOk', ov), fin = botonOcupado(b, 'Guardando…');
-    try { const o = await api('guardarCajaChica', S.sess.token, 'REPOSICION', { caja: $('#rpC', ov).value, fechaGasto: x.f, vendedor: x.v, monto: mt, billetes: cant }); olvidarCache(true); purgarListas(); toast(o.aviso || 'Reposición anotada', !!o.aviso); cerrar(); await alOk(); } catch (e) { fin(); throw e; } };
+    try { const o = await api('guardarCajaChica', S.sess.token, 'REPOSICION', { caja: $('#rpC', ov).value, fechaGasto: x.f, vendedor: x.v, monto: mt, billetes: cant, monedas: mon }); olvidarCache(true); purgarListas(); toast(o.aviso || 'Reposición anotada', !!o.aviso); cerrar(); await alOk(); } catch (e) { fin(); throw e; } };
 }
 /** v171: hoja con campos para anotar un gasto de la caja chica o un depósito de monedas. campos: [{id, label, tipo, ph, valor, opciones}] */
 /** Cambiar cómo pagó un cobro ya registrado (efectivo / transferencia / cheque). */
@@ -5225,7 +5227,7 @@ async function vCajaChica(m) {
       <span class="grow"></span>${d.gastos ? `<span class="chip ${d.falta ? 'warn' : 'ok'}">${d.falta ? 'Falta reponer ' + clp(d.falta) : 'Repuesto ✓'}</span>` : ''}</header>
       ${d.vendedores.length ? `<div class="ccs"><div class="ccst">Gastos de vendedores</div>${d.vendedores.map(x => `<div class="ccr"><span class="grow"><b>${esc(x.nombre)}</b>
         <div class="muted">Gastó ${clp(x.gastos)}${x.repuesto ? ' · repuesto ' + clp(x.repuesto) : ''}</div>${detalleGastos(x.detalle)}
-        ${x.repos.filter(delC).map(q => `<div class="muted">${chipC(q)}Repuesto ${clp(q.monto)} el ${fcorta(q.fecha)}${detBil(q.billetes, q.monto)}${puede ? ` <button class="x" type="button" data-d="${esc(q.id)}" aria-label="Borrar reposición">×</button>` : ''}</div>`).join('')}</span>
+        ${x.repos.filter(delC).map(q => `<div class="muted">${chipC(q)}Repuesto ${clp(q.monto)} el ${fcorta(q.fecha)}${detBil(q.billetes, q.monto, q.monedas)}${puede ? ` <button class="x" type="button" data-d="${esc(q.id)}" aria-label="Borrar reposición">×</button>` : ''}</div>`).join('')}</span>
         <b class="ccm">${x.falta ? clp(x.falta) : '✓'}</b>${puede && x.falta ? `<button class="btn cu sm" type="button" data-f="${d.fecha}" data-v="${esc(x.vendedor)}" data-n="${esc(x.nombre)}" data-m="${x.falta}" data-c="${esc(pre)}">Reponer</button>` : '<span></span>'}</div>`).join('')}
         <div class="ccsum"><span>Total del día</span><span>Gastado <b>${clp(d.gastos)}</b> · Repuesto <b>${clp(d.repuesto)}</b> · Falta <b>${clp(d.falta)}</b></span></div></div>` : ''}
       ${d.gastosCaja.filter(delC).length ? `<div class="ccs"><div class="ccst">Gastos de la caja chica</div>${d.gastosCaja.filter(delC).map(x => `<div class="ccr"><span class="grow">${chipC(x)}${esc(x.obs)}<div class="muted">${esc(x.por)}</div></span><b class="ccm">− ${clp(x.monto)}</b>${puede ? `<button class="x" type="button" data-d="${esc(x.id)}" aria-label="Borrar">×</button>` : '<span></span>'}</div>`).join('')}</div>` : ''}

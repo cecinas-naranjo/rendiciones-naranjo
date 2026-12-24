@@ -64,6 +64,8 @@ function cc_monedas_dia(string $fecha): array {
 function repos_monedas_dia(string $fecha): int {
     $t = 0;
     foreach (consultar('CAJA_CHICA', ['fecha_gasto' => $fecha]) as $x) { if ($x['tipo'] !== 'REPOSICION') continue;
+        $mo = 0; foreach (MONEDAS as $d) $mo += r0(num($x['m' . $d] ?? 0)) * $d;
+        if ($mo > 0) { $t += $mo; continue; }
         $b = 0; foreach (BILLETES as $d) $b += r0(num($x['b' . $d] ?? 0)) * $d; $t += max(0, r0(num($x['monto'])) - $b); }
     return $t;
 }
