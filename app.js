@@ -733,9 +733,9 @@ try { S.sess = JSON.parse(localStorage.getItem('rn_sess') || 'null'); } catch (e
 
 const TABS = {
   VENDEDOR: [['hoy', 'Hoy', 'home'], ['folios', 'Mis folios', 'list'], ['COBRANZA', 'Cobranza', 'cash'], ['depositos', 'Depósitos', 'bank'], ['GASTOS', 'Gastos', 'receipt']],
-  BODEGA: [['despacho', 'Despacho', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Helados', 'stack']],
+  BODEGA: [['despacho', 'Despacho', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['helados', 'Helados', 'stack']],
   RENDICION: [['resumen', 'Resumen del día', 'home'], ['efectivo', 'Conteo de efectivo', 'cash'], ['importar', 'Importar Mi DTE', 'upload'], ['folios', 'Detallar ventas', 'list'],
-    ['despacho', 'Despacho y kilos', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['clihel', 'Clientes helados', 'users'],
+    ['despacho', 'Despacho y kilos', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['helados', 'Inventario helados', 'stack'], ['clihel', 'Clientes helados', 'users'],
     ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['COBRANZA', 'Cobranza', 'cash'], ['deudores', 'Deudores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'],
     ['depositos', 'Depósitos', 'bank'], ['GASTOS', 'Gastos', 'receipt'], ['bancos', 'Bancos', 'bank'], ['cajachica', 'Caja chica', 'cash'], ['pozo', 'Pozo de monedas', 'cash'], ['PROVEEDORES', 'Proveedores', 'store'], ['CONSUMO', 'Consumo', 'box'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']]
 };
@@ -743,11 +743,11 @@ TABS.SUPERVISOR = TABS.RENDICION.slice();
 TABS.ADMIN = TABS.SUPERVISOR.concat([['datos', 'Indicadores de gestión', 'chart'], ['usuarios', 'Usuarios', 'users']]);
 
 TABS.STOCK = [['inventario', 'Stock', 'box']];
-TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['bancos', 'Bancos', 'bank'], ['inventario', 'Inventario', 'stack'], ['helados', 'Inventario helados', 'stack'], ['clihel', 'Clientes helados', 'users'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
+TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['bancos', 'Bancos', 'bank'], ['helados', 'Inventario helados', 'stack'], ['clihel', 'Clientes helados', 'users'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
 // En oficina, las pantallas se agrupan por tarea (barra lateral en computador, barra inferior en el celular)
 const GRUPOS = [['g-hoy', 'Hoy', ['importar', 'resumen', 'efectivo'], 'home'], ['g-ventas', 'Ventas', ['folios', 'super', 'distrib'], 'upload'],
   ['g-cobro', 'Créditos', ['COBRANZA', 'deudores', 'saldos', 'histcred', 'cheques', 'notascred'], 'cash'],
-  ['g-caja', 'Caja', ['depositos', 'bancos', 'GASTOS', 'cajachica', 'pozo', 'PROVEEDORES', 'CONSUMO'], 'bank'], ['g-bodega', 'Bodega', ['despacho', 'devoluciones', 'inventario', 'helados', 'clihel'], 'box'], ['g-mas', 'Informes', ['datos', 'informes', 'historial', 'usuarios'], 'dots']];
+  ['g-caja', 'Caja', ['depositos', 'bancos', 'GASTOS', 'cajachica', 'pozo', 'PROVEEDORES', 'CONSUMO'], 'bank'], ['g-bodega', 'Bodega', ['despacho', 'devoluciones', 'helados', 'clihel'], 'box'], ['g-mas', 'Informes', ['datos', 'informes', 'historial', 'usuarios'], 'dots']];
 const ICO_GRUPO = { 'g-hoy': 'home', 'g-ventas': 'receipt', 'g-cobro': 'cash', 'g-caja': 'bank', 'g-bodega': 'box', 'g-mas': 'chart' };
 const grupoDe = t => GRUPOS.find(g => g[2].indexOf(t) >= 0);
 
