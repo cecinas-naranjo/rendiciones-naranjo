@@ -3971,7 +3971,7 @@ async function vResumen(m) {
     const puede = ['ADMIN', 'SUPERVISOR', 'RENDICION'].includes(S.sess.rol), quienes = md.vendedores.join(' y ');
     box.innerHTML = md.activo
       ? `<div class="alert mdi"><b>Este día se rinde el mismo día.</b> ${esc(quienes)} rinden hoy con lo de hoy${md.porFeriado ? ' (mañana es feriado)' : ''}.${puede && !md.porFeriado && !md.cerrada ? ' <button type="button" class="btn ghost sm" id="mdq">Volver a lo normal</button>' : ''}</div>`
-      : (puede && !md.cerrada ? `<details class="mas"><summary>${esc(quienes)} rinden con el día anterior · ¿hoy se rinde el mismo día?</summary><p class="muted" style="margin:6px 0">Úsalo si hoy no sale a ruta o no se trabaja mañana: lo de hoy se rinde hoy y mañana no se trae.</p><button type="button" class="btn cu sm" id="mdp">Sí, hoy se rinde el mismo día</button></details>` : '');
+      : '';   // v457: sin la línea «¿hoy se rinde el mismo día?» (pedido del dueño)
     const marcar = async act => {
       if (!await confirmarHoja(act ? 'Rendir este día el mismo día' : 'Volver a lo normal', act ? `${quienes} rinden ${fechaLarga(S.fecha)} con lo de ese día, y el día siguiente no lo trae.` : `${quienes} vuelven a rendir con el día anterior.`, act ? 'Sí, marcar' : 'Sí, volver')) return;
       try { await api('marcarMismoDia', S.sess.token, S.fecha, act); olvidarCache(false); toast(act ? 'Listo: este día se rinde el mismo día' : 'Vuelve a lo normal'); ir('resumen', true); } catch (e) { errorApi(e); }

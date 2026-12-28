@@ -1823,3 +1823,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v456 — Sin aviso rojo si el servidor aún no tiene `getMismoDia` (solo frontend: app.js, sw.js)
 - Caso: la app nueva llegó antes que el despliegue del servidor y el Resumen mostraba «Acción desconocida: getMismoDia». Esa consulta es opcional: si falla por eso, no se avisa y simplemente no aparece la opción.
+
+## v457 — Se quitó la línea «José y Javier rinden con el día anterior · ¿hoy se rinde el mismo día?» del Resumen (solo frontend: app.js, sw.js)
+- Pedido del dueño. Ya no aparece la opción de marcar un día como «se rinde el mismo día» (el servidor y `marcarMismoDia` siguen). Si un día ya está marcado (o es feriado) el aviso verde de «Este día se rinde el mismo día» sí se muestra. Solo sintaxis verificada.
