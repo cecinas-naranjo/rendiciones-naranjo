@@ -4236,8 +4236,17 @@ async function vInformes(m) {
     <div class="card" id="ivd"><b style="font-size:17px">REPORTE DE VENTA</b>
       <p class="muted" style="margin:4px 0 10px">Venta, kilos, folios, RUT, propios y terceros por día y vendedor, con el mes pasado al lado. Se descarga como Excel.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" type="month" id="ivm" value="${hoy.slice(0, 7)}" max="${hoy.slice(0, 7)}" style="max-width:200px"><button class="btn cu" id="ivb">Descargar Excel</button></div></div>
+    <div class="card" id="ipr" style="margin-top:12px"><b style="font-size:17px">LISTA DE PRECIOS</b>
+      <p class="muted" style="margin:4px 0 10px">Último precio facturado en Mi DTE de cada producto, ordenado por categoría (una hoja por categoría). Si un producto no se ha facturado, queda el precio de referencia.</p>
+      <button class="btn cu" id="ipb">Descargar Excel</button></div>
     <div class="card" id="nbx" style="margin-top:12px"></div>`);
   nuboxCard($('#nbx', m));
+  $('#ipb', m).onclick = async e => {
+    const fin = botonOcupado(e.currentTarget, 'Armando la lista…');
+    try { await cargarXLSX(); const r = await api('ultimosPrecios', S.sess.token); XLSX.writeFile(libroPrecios(r), 'Lista de precios ' + r.hoy + '.xlsx'); toast('Excel descargado'); }
+    catch (er) { toast(er.message || 'No se pudo armar la lista.', true); }
+    fin();
+  };
   $('#ivb', m).onclick = async e => {
     const mes = $('#ivm', m).value; if (!mes) return toast('Elige el mes.');
     const fin = botonOcupado(e.currentTarget, 'Armando el reporte…');
@@ -4245,6 +4254,18 @@ async function vInformes(m) {
     catch (er) { toast(er.message || 'No se pudo armar el reporte.', true); }
     fin();
   };
+}
+
+/** v459: libro con una hoja por categoría (último precio facturado, rango del día, precio anterior y precio de referencia). */
+function libroPrecios(r) {
+  const cab = ['Código', 'Producto', 'Unidad', 'Último precio', 'Fecha', 'Mínimo ese día', 'Máximo ese día', 'Precio anterior', 'Fecha anterior', 'Precio de referencia'];
+  const fila = p => [p.codigo, p.producto, p.unidad, p.ultimo, p.fecha, p.minDia, p.maxDia, p.anterior, p.fechaAnterior, p.referencia || ''];
+  const wb = XLSX.utils.book_new(), cats = {};
+  r.productos.forEach(p => (cats[p.categoria || 'SIN CATEGORIA'] = cats[p.categoria || 'SIN CATEGORIA'] || []).push(p));
+  const hoja = ps => { const ws = XLSX.utils.aoa_to_sheet([cab].concat(ps.map(fila))); ws['!cols'] = [9, 46, 8, 13, 12, 13, 13, 14, 13, 18].map(w => ({ wch: w })); ws['!freeze'] = { ySplit: 1 }; return ws; };
+  XLSX.utils.book_append_sheet(wb, hoja(r.productos.slice().sort((a, b) => String(a.categoria).localeCompare(String(b.categoria)) || String(a.producto).localeCompare(String(b.producto), 'es'))), 'TODOS');
+  Object.keys(cats).sort().forEach(k => XLSX.utils.book_append_sheet(wb, hoja(cats[k]), k.replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31)));
+  return wb;
 }
 
 /* ============ VENTAS PARA NUBOX (v341): planilla «Carga de ventas» para la conciliación bancaria ============ */
