@@ -29,8 +29,16 @@ function listarMov($token, $tabla = '', $fecha = '') {
     }
     if ($u['rol'] === 'VENDEDOR') $rows = array_values(array_filter($rows, fn($r) => $r['registrado_por'] === $u['usuario']));
     $nom = []; foreach (leer('USUARIOS') as $x) $nom[$x['usuario']] = $x['nombre'];
-    return array_map(function ($r) use ($nom, $sig) {
+    $rutFolio = [];   // v461: para clasificar cada cobro (helados / distribuidor / supermercado) por el RUT del cliente
+    if ($tabla === 'COBRANZA') foreach (por_fecha('DOCUMENTOS', (string)$fecha) as $d) if ($d['rut']) $rutFolio[preg_replace('/\D/', '', (string)$d['folio'])] = $d['rut'];
+    return array_map(function ($r) use ($nom, $sig, $tabla, $rutFolio) {
         $r = sin_internas($r);
+        if ($tabla === 'COBRANZA') {
+            $rut = $r['rut'] ?: ($rutFolio[preg_replace('/\D/', '', (string)$r['folio'])] ?? '');
+            $e = tipo_cliente(['rut' => $rut, 'cliente' => $r['cliente']]);
+            $rn = rut_norm($rut); $hel = hel_ruts();
+            $r['canal'] = ($rn !== '' && isset($hel[$rn])) ? 'HELADOS' : ($e ? ($e[0] === 'D' ? 'DISTRIBUIDORES' : ($e[0] === 'S' ? 'SUPERMERCADOS' : '')) : '');
+        }
         if (isset($sig[(string)$r['id']])) $r['rinde'] = $sig[(string)$r['id']];
         if (array_key_exists('monto', $r)) $r['monto'] = num($r['monto']);
         $r['adjuntos'] = adjuntos_de($r);

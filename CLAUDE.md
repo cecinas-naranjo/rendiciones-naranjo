@@ -1837,3 +1837,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v460 — Lista de precios solo hasta «Último precio» (solo frontend: app.js, sw.js)
 - Pedido del dueño: la planilla llega hasta la columna D. `libroPrecios` ahora trae solo Código, Producto, Unidad y Último precio (si el producto nunca se facturó, usa el precio de referencia). Se quitaron fecha, mínimo/máximo, precio anterior y referencia. Solo sintaxis verificada.
+
+## v461 — Cobranza (oficina): filtro por Helados y Distribuidores (servidor PHP `lib/movs.php` + app.js, sw.js; hay que desplegar en cPanel)
+- Pedido del dueño: en el selector «Todos los vendedores» de la Cobranza del día, poder elegir también Helados y Distribuidores (dijo «proveedor» y confirmó que era Distribuidores). `listarMov('COBRANZA')` agrega `canal` a cada cobro (`HELADOS` si el RUT está en la base de helados, `DISTRIBUIDORES` / `SUPERMERCADOS` por `tipo_cliente`; el RUT sale del cobro o del folio del día). El selector suma «Helados» y «Distribuidores» (valores `@HELADOS`, `@DISTRIBUIDORES`); el total y «Descargar Excel» respetan el filtro. Supermercados no tiene opción (no se pidió). Suite SQLite igual que antes (fallas conocidas); sin prueba propia ni vista en pantalla.

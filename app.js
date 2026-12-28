@@ -4580,9 +4580,11 @@ async function vMov(m, tabla) {
         $('#mfq', m).oninput = e => { fl.q = e.target.value; lista(filas); }; $('#mfv', m).onchange = e => { fl.v = e.target.value; lista(filas); };
         $('#mfx', m).onclick = async () => { try { await cargarXLSX(); descargarCobranzaDia(fl.vista || [], S.fecha); toast('Excel descargado'); } catch (e) { errorApi(e); } }; }
       const sv = $('#mfv', m); if (sv) { const nm = u => ((S.cat.vendedores || []).find(x => x.usuario === u) || {}).nombre || u;
-        sv.innerHTML = '<option value="">Todos los vendedores</option>' + vs.map(u => `<option value="${esc(u)}" ${u === fl.v ? 'selected' : ''}>${esc(nm(u))}</option>`).join(''); if (fl.v && vs.indexOf(fl.v) < 0) fl.v = ''; }
+        sv.innerHTML = '<option value="">Todos los vendedores</option>' + vs.map(u => `<option value="${esc(u)}" ${u === fl.v ? 'selected' : ''}>${esc(nm(u))}</option>`).join('')
+          + `<option disabled>──────────</option><option value="@HELADOS" ${fl.v === '@HELADOS' ? 'selected' : ''}>Helados</option><option value="@DISTRIBUIDORES" ${fl.v === '@DISTRIBUIDORES' ? 'selected' : ''}>Distribuidores</option>`;
+        if (fl.v && fl.v[0] !== '@' && vs.indexOf(fl.v) < 0) fl.v = ''; }
       const q = normBus(fl.q), qd = fl.q.replace(/\D/g, '');
-      rows = rows.filter(r => (!fl.v || r.vendedor === fl.v) && (!q || normBus(r.cliente).indexOf(q) >= 0 || (qd && String(r.folio).replace(/\D/g, '').indexOf(qd) >= 0)));
+      rows = rows.filter(r => (!fl.v || (fl.v[0] === '@' ? r.canal === fl.v.slice(1) : r.vendedor === fl.v)) && (!q || normBus(r.cliente).indexOf(q) >= 0 || (qd && String(r.folio).replace(/\D/g, '').indexOf(qd) >= 0)));
       fl.vista = rows;
     }
     if (simple) {
