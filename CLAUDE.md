@@ -1851,3 +1851,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v464 — Cuadratura de kilos del mes: detalle día por día en pantalla (solo frontend: app.js, sw.js)
 - Pedido del dueño. Bajo la tabla por vendedor, «Detalle día por día»: una fila por día y vendedor (fecha, salió, volvió, facturado, dif. kg, dif. $ con «falta/sobra», estado Cuadra / Revisar / Falta retorno), más reciente primero, con filtro por vendedor. Los días sin todo el retorno salen atenuados y no suman. El Excel ya traía la hoja POR DIA. Servidor sin cambios. Solo sintaxis verificada.
+
+## v465 — Cuadratura de kilos del mes: una tabla por día (solo frontend: app.js, sw.js)
+- Pedido del dueño: el detalle día por día va como listado de tablas (la del 15-12, la del 16-12…), no una sola tabla con filtro. `kilosMesCard` arma una tabla por día (más reciente primero) con los vendedores como filas, estado y fila «TOTAL DEL DÍA» (solo suma los vendedores con retorno completo). Se quitó el selector de vendedor. Solo sintaxis verificada.

@@ -4277,17 +4277,20 @@ function kilosMesCard(box) {
       <tr><td><b>TOTAL</b></td><td></td><td></td><td></td><td></td><td><b>${n2(tot.dif)}</b></td><td><b>${clp(tot.fal)}</b></td><td><b>${clp(tot.sob)}</b></td><td></td></tr></tbody></table></div>
       <p class="muted" style="margin:8px 0">Diferencia positiva = salió y no volvió ni se facturó (faltante). Negativa = sobrante. Los días con diferencia son los que pasan de ${n2(datos.tolerancia)} kg.</p>
       <h4 style="margin:16px 0 6px">Detalle día por día</h4>
-      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><select class="in" id="kgmf" style="max-width:240px"><option value="">Todos los vendedores</option>${vs.map((v, i) => `<option value="${i}">${esc(v.nombre)}</option>`).join('')}</select></div>
-      <div id="kgmd" style="overflow-x:auto"></div>
+      <div id="kgmd"></div>
       <div style="margin-top:10px"><button class="btn cu" id="kgmx">Descargar Excel</button></div>`;
-    const dias = () => {
-      const f = $('#kgmf', res).value, filas = [];
-      vs.forEach((v, i) => { if (f === '' || +f === i) v.dias.forEach(x => filas.push({ v, x })); });
-      filas.sort((a, b) => b.x.fecha.localeCompare(a.x.fecha) || a.v.nombre.localeCompare(b.v.nombre, 'es'));
-      $('#kgmd', res).innerHTML = filas.length ? `<table class="t"><thead><tr><th>Fecha</th><th>Vendedor</th><th>Salió kg</th><th>Volvió kg</th><th>Facturado kg</th><th>Dif. kg</th><th>Dif. $</th><th>Estado</th></tr></thead><tbody>
-        ${filas.map(({ v, x }) => `<tr${x.completo ? '' : ' style="opacity:.6"'}><td>${dm(x.fecha)}</td><td>${esc(v.nombre)}</td><td>${n2(x.salida)}</td><td>${n2(x.retorno)}</td><td>${n2(x.facturado)}</td><td><b>${n2(x.diferencia)}</b></td><td>${x.pesos > 0 ? '<span style="color:#b3261e">falta ' + clp(x.pesos) + '</span>' : x.pesos < 0 ? 'sobra ' + clp(-x.pesos) : '—'}</td><td>${x.completo ? (Math.abs(x.diferencia) > datos.tolerancia ? 'Revisar' : 'Cuadra') : 'Falta retorno: no suma'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Sin días.</p>';
-    };
-    $('#kgmf', res).onchange = dias; dias();
+    const porDia = {};
+    vs.forEach(v => v.dias.forEach(x => (porDia[x.fecha] = porDia[x.fecha] || []).push({ v, x })));
+    const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    $('#kgmd', res).innerHTML = Object.keys(porDia).sort().reverse().map(f => {
+      const filas = porDia[f].sort((a, b) => a.v.nombre.localeCompare(b.v.nombre, 'es'));
+      const d = new Date(f + 'T12:00:00'), tit = DIAS[d.getDay()] + ' ' + dm(f);
+      const sum = filas.filter(r => r.x.completo).reduce((t, r) => (t.dif += r.x.diferencia, t.p += r.x.pesos, t), { dif: 0, p: 0 });
+      const dif$ = p => p > 0 ? '<span style="color:#b3261e">falta ' + clp(p) + '</span>' : p < 0 ? 'sobra ' + clp(-p) : '—';
+      return `<h4 style="margin:18px 0 6px;text-transform:capitalize">${tit}</h4><div style="overflow-x:auto"><table class="t"><thead><tr><th>Vendedor</th><th>Salió kg</th><th>Volvió kg</th><th>Facturado kg</th><th>Dif. kg</th><th>Dif. $</th><th>Estado</th></tr></thead><tbody>
+        ${filas.map(({ v, x }) => `<tr${x.completo ? '' : ' style="opacity:.6"'}><td>${esc(v.nombre)}</td><td>${n2(x.salida)}</td><td>${n2(x.retorno)}</td><td>${n2(x.facturado)}</td><td><b>${n2(x.diferencia)}</b></td><td>${dif$(x.pesos)}</td><td>${x.completo ? (Math.abs(x.diferencia) > datos.tolerancia ? 'Revisar' : 'Cuadra') : 'Falta retorno: no suma'}</td></tr>`).join('')}
+        <tr><td><b>TOTAL DEL DÍA</b></td><td></td><td></td><td></td><td><b>${n2(sum.dif)}</b></td><td><b>${dif$(sum.p)}</b></td><td></td></tr></tbody></table></div>`;
+    }).join('') || '<p class="muted">Sin días.</p>';
     $('#kgmx', res).onclick = async e => {
       const fin = botonOcupado(e.currentTarget, 'Armando el Excel…');
       try { await cargarXLSX(); XLSX.writeFile(libroKilosMes(datos), 'Cuadratura de kilos ' + datos.mes + '.xlsx'); toast('Excel descargado'); }
