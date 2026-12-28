@@ -4258,11 +4258,11 @@ async function vInformes(m) {
 
 /** v459: libro con una hoja por categoría (último precio facturado, rango del día, precio anterior y precio de referencia). */
 function libroPrecios(r) {
-  const cab = ['Código', 'Producto', 'Unidad', 'Último precio', 'Fecha', 'Mínimo ese día', 'Máximo ese día', 'Precio anterior', 'Fecha anterior', 'Precio de referencia'];
-  const fila = p => [p.codigo, p.producto, p.unidad, p.ultimo, p.fecha, p.minDia, p.maxDia, p.anterior, p.fechaAnterior, p.referencia || ''];
+  const cab = ['Código', 'Producto', 'Unidad', 'Último precio'];
+  const fila = p => [p.codigo, p.producto, p.unidad, p.ultimo !== '' && p.ultimo != null ? p.ultimo : (p.referencia || '')];
   const wb = XLSX.utils.book_new(), cats = {};
   r.productos.forEach(p => (cats[p.categoria || 'SIN CATEGORIA'] = cats[p.categoria || 'SIN CATEGORIA'] || []).push(p));
-  const hoja = ps => { const ws = XLSX.utils.aoa_to_sheet([cab].concat(ps.map(fila))); ws['!cols'] = [9, 46, 8, 13, 12, 13, 13, 14, 13, 18].map(w => ({ wch: w })); ws['!freeze'] = { ySplit: 1 }; return ws; };
+  const hoja = ps => { const ws = XLSX.utils.aoa_to_sheet([cab].concat(ps.map(fila))); ws['!cols'] = [9, 46, 8, 14].map(w => ({ wch: w })); ws['!freeze'] = { ySplit: 1 }; return ws; };
   XLSX.utils.book_append_sheet(wb, hoja(r.productos.slice().sort((a, b) => String(a.categoria).localeCompare(String(b.categoria)) || String(a.producto).localeCompare(String(b.producto), 'es'))), 'TODOS');
   Object.keys(cats).sort().forEach(k => XLSX.utils.book_append_sheet(wb, hoja(cats[k]), k.replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31)));
   return wb;

@@ -1834,3 +1834,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 ## v459 — Lista de precios por categoría (servidor PHP `lib/precios.php` + app.js, sw.js; hay que desplegar en cPanel)
 - Informes → «LISTA DE PRECIOS» → «Descargar Excel» (`libroPrecios`): hoja TODOS y una hoja por categoría con código, producto, unidad, **último precio facturado en Mi DTE** (el más usado del día más reciente), fecha, mínimo/máximo de ese día, precio anterior distinto y su fecha, y el precio de referencia (PRODUCTOS.precio; es el que queda si nunca se facturó). Sin guías ni notas de crédito, últimos 400 días.
 - API `ultimosPrecios(token)` (RENDICION/SUPERVISOR/ADMIN/GERENCIA, lectura; solo productos vigentes y activos). Prueba `herramientas/probar_precios.py`. Solo SQLite; no probado en MySQL real ni en pantalla.
+
+## v460 — Lista de precios solo hasta «Último precio» (solo frontend: app.js, sw.js)
+- Pedido del dueño: la planilla llega hasta la columna D. `libroPrecios` ahora trae solo Código, Producto, Unidad y Último precio (si el producto nunca se facturó, usa el precio de referencia). Se quitaron fecha, mínimo/máximo, precio anterior y referencia. Solo sintaxis verificada.
