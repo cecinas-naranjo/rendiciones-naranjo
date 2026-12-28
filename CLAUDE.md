@@ -1840,3 +1840,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v461 — Cobranza (oficina): filtro por Helados y Distribuidores (servidor PHP `lib/movs.php` + app.js, sw.js; hay que desplegar en cPanel)
 - Pedido del dueño: en el selector «Todos los vendedores» de la Cobranza del día, poder elegir también Helados y Distribuidores (dijo «proveedor» y confirmó que era Distribuidores). `listarMov('COBRANZA')` agrega `canal` a cada cobro (`HELADOS` si el RUT está en la base de helados, `DISTRIBUIDORES` / `SUPERMERCADOS` por `tipo_cliente`; el RUT sale del cobro o del folio del día). El selector suma «Helados» y «Distribuidores» (valores `@HELADOS`, `@DISTRIBUIDORES`); el total y «Descargar Excel» respetan el filtro. Supermercados no tiene opción (no se pidió). Suite SQLite igual que antes (fallas conocidas); sin prueba propia ni vista en pantalla.
+
+## v462 — Historial de créditos: Excel y CSV ordenados por fecha (solo frontend: app.js, sw.js)
+- Pedido del dueño: los archivos descargados salen por fecha, no por cliente. `descargarHistCred` (hoja DOCUMENTOS) y el CSV ordenan por fecha (más reciente primero, igual que la pantalla), luego cliente y folio. La hoja POR CLIENTE no cambia. La «Planilla de créditos (con abonos)» de Política de créditos sigue por cliente. Solo sintaxis verificada.

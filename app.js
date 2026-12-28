@@ -3267,7 +3267,7 @@ async function vHistCred(m) {
   $('#hlp').onclick = () => { S.hc = null; ir('histcred', true); };
   $('#hx').onclick = async () => { try { await cargarXLSX(); descargarHistCred(filtrar(), r.hoy); toast('Excel descargado'); } catch (e) { errorApi(e); } };
   $('#hd').onclick = () => {
-    const c = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"', xs = filtrar().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const c = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"', xs = filtrar().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(a.cliente).localeCompare(String(b.cliente)));
     const filas = [['Fecha', 'Cliente', 'RUT', 'Documento', 'Vendedor', 'Crédito', 'Cobrado', 'Por cobrar', 'Estado', 'En planilla', 'Monto planilla abierto', 'Comparación']].concat(xs.map(f =>
       [f.fecha, f.cliente, f.rut, nom(f), f.vendedor, f.credito, f.pagado, f.saldo, ESTL[f.est], f.enPlanilla ? 'Sí' : 'No', f.esp, { calza: 'Calza', dif: 'Distinto', solo: 'Solo en la app' }[f.cmp]]));
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + filas.map(l => l.map(c).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' }));
@@ -3278,7 +3278,7 @@ async function vHistCred(m) {
 /** v458: Excel del historial de créditos con lo filtrado: una fila por documento, abonos en columnas y resumen por cliente. */
 function descargarHistCred(xs, hoy) {
   const ESTX = { pagada: 'Pagada', parcial: 'Con abono', pendiente: 'Pendiente' };
-  xs = xs.slice().sort((a, b) => String(a.cliente).localeCompare(String(b.cliente), 'es') || String(a.fecha).localeCompare(String(b.fecha)));
+  xs = xs.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(a.cliente).localeCompare(String(b.cliente), 'es') || String(a.folio).localeCompare(String(b.folio), 'es', { numeric: true }));
   const nab = Math.max(1, ...xs.map(f => (f.pagos || []).length)), n = xs.length;
   const cab = ['Fecha', 'Cliente', 'RUT', 'Documento', 'Folio', 'Vendedor', 'Crédito', 'Cobrado', 'Por cobrar', 'Estado', 'Días']
     .concat(Array.from({ length: nab }, (_, i) => ['Abono ' + (i + 1) + ' fecha', 'Abono ' + (i + 1) + ' forma', 'Abono ' + (i + 1) + ' monto']).flat());
