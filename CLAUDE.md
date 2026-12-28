@@ -1826,3 +1826,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v457 — Se quitó la línea «José y Javier rinden con el día anterior · ¿hoy se rinde el mismo día?» del Resumen (solo frontend: app.js, sw.js)
 - Pedido del dueño. Ya no aparece la opción de marcar un día como «se rinde el mismo día» (el servidor y `marcarMismoDia` siguen). Si un día ya está marcado (o es feriado) el aviso verde de «Este día se rinde el mismo día» sí se muestra. Solo sintaxis verificada.
+
+## v458 — Excel de la cobranza del día y más filtros en el Historial de créditos (solo frontend: app.js, sw.js)
+- Cobranza (oficina): botón «Descargar Excel» junto al buscador y el filtro de vendedor (`descargarCobranzaDia`). Baja lo que se ve (respeta filtro y búsqueda) en `Cobranza AAAA-MM-DD.xlsx`: hoja COBRANZA (fecha, vendedor, cliente, RUT, folio, monto, forma, banco, datos del cheque, quién registró, «se rinde el», total con SUM) y hoja RESUMEN (por forma de pago/banco y por vendedor).
+- Historial de créditos: filtros nuevos «Emitidas entre» (desde/hasta), antigüedad con saldo (más de 7/14/30/60 días) y «Limpiar filtros»; ya existían cliente/RUT/folio, estado, vendedor, tipo de cliente y comparación con la planilla. Botón «Descargar Excel» (`descargarHistCred`, lo filtrado): hoja DOCUMENTOS (una fila por documento, abonos en columnas, totales) y POR CLIENTE (crédito, cobrado y por cobrar). El CSV sigue. Probado el armado con Node/openpyxl; no visto en pantalla.

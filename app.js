@@ -3182,9 +3182,29 @@ function armarDeudores(pc) {
   });
 }
 /* v347: Historial de créditos (oficina): todas las facturas a crédito con sus pagos y la comparación con la planilla de control */
+/** v458: detalle de la cobranza de un día en Excel (lo que se ve en pantalla, con filtro de vendedor/búsqueda). */
+function descargarCobranzaDia(rows, fecha) {
+  const nmv = u => ((S.cat.vendedores || []).find(x => x.usuario === u) || {}).nombre || u;
+  const xs = rows.slice().sort((a, b) => String(nmv(a.vendedor)).localeCompare(String(nmv(b.vendedor)), 'es') || String(a.cliente).localeCompare(String(b.cliente), 'es'));
+  const cab = ['Fecha', 'Vendedor', 'Cliente', 'RUT', 'Folio que paga', 'Monto', 'Forma de pago', 'Banco', 'N° cheque', 'Fecha del cheque', 'Titular cheque', 'Registró', 'Se rinde el'];
+  const filas = xs.map(r => [fecha, nmv(r.vendedor), r.cliente, r.rut || '', r.folio, Math.round(r.monto), FL[r.forma] || r.forma, r.banco || '', r.cheque_numero || '', r.cheque_fecha || '', r.cheque_titular || '', r.por || '', r.rinde || '']);
+  const wb = XLSX.utils.book_new(), n = filas.length;
+  const ws = XLSX.utils.aoa_to_sheet([cab].concat(filas, [['', '', '', 'TOTAL', '', { t: 'n', f: n ? `SUM(F2:F${n + 1})` : '0', v: xs.reduce((a, r) => a + Math.round(r.monto), 0) }]]));
+  ws['!cols'] = [12, 22, 38, 13, 12, 12, 14, 12, 12, 14, 22, 20, 12].map(w => ({ wch: w })); ws['!autofilter'] = { ref: 'A1:M' + (n + 1) };
+  XLSX.utils.book_append_sheet(wb, ws, 'COBRANZA');
+  const por = {}, pv = {};
+  xs.forEach(r => { const f = (FL[r.forma] || r.forma) + (r.banco ? ' ' + r.banco : ''); por[f] = por[f] || { n: 0, m: 0 }; por[f].n++; por[f].m += Math.round(r.monto);
+    const v = nmv(r.vendedor); pv[v] = pv[v] || { n: 0, m: 0 }; pv[v].n++; pv[v].m += Math.round(r.monto); });
+  const tot = xs.reduce((a, r) => a + Math.round(r.monto), 0);
+  const res = [['POR FORMA DE PAGO', 'Pagos', 'Monto']].concat(Object.keys(por).map(k => [k, por[k].n, por[k].m]), [['TOTAL', n, tot], [], ['POR VENDEDOR', 'Pagos', 'Monto']], Object.keys(pv).map(k => [k, pv[k].n, pv[k].m]), [['TOTAL', n, tot]]);
+  const w2 = XLSX.utils.aoa_to_sheet(res); w2['!cols'] = [{ wch: 28 }, { wch: 8 }, { wch: 14 }];
+  XLSX.utils.book_append_sheet(wb, w2, 'RESUMEN');
+  XLSX.writeFile(wb, 'Cobranza ' + fecha + '.xlsx');
+}
+
 async function vHistCred(m) {
   const r = await api('historialCreditos', S.sess.token);
-  const H = S.hc = S.hc || { est: '', cmp: '', vend: '', canal: '', q: '', lim: 150 };
+  const H = S.hc = S.hc || { est: '', cmp: '', vend: '', canal: '', q: '', lim: 150, desde: '', hasta: '', dias: '' };
   const F = r.filas.map(f => Object.assign({}, f, {
     est: f.soloPlanilla ? 'pagada' : f.saldo <= 0 ? 'pagada' : f.pagado > 0 ? 'parcial' : 'pendiente',
     esp: String(f.estadoPlanilla) === 'PAGADO' ? 0 : f.montoPlanilla,
@@ -3206,13 +3226,17 @@ async function vHistCred(m) {
       <select class="in" id="hm" style="width:auto"><option value="">Todo vs planilla</option><option value="calza">Calzan con la planilla</option><option value="dif">Distintos de la planilla</option><option value="solo">No están en la planilla</option></select>
       <select class="in" id="hv" style="width:auto"><option value="">Todos los vendedores</option>${vends.map(v => `<option>${esc(v)}</option>`).join('')}</select>
       <select class="in" id="hc" style="width:auto"><option value="">Clientes, super y distrib.</option><option value="C">Solo clientes</option><option value="S">Solo supermercados</option><option value="D">Solo distribuidores</option></select>
-      <button class="btn ghost sm" id="hd">Descargar CSV</button></div>
+      <button class="btn ghost sm" id="hd">Descargar CSV</button><button class="btn cu sm" id="hx">Descargar Excel</button></div>
+    <div class="row" style="margin:0 0 8px;flex-wrap:wrap;gap:8px;align-items:center"><span class="muted">Emitidas entre</span>
+      <input class="in" type="date" id="hdd" style="width:auto" value="${esc(H.desde)}"><span class="muted">y</span><input class="in" type="date" id="hdh" style="width:auto" value="${esc(H.hasta)}">
+      <select class="in" id="hdi" style="width:auto"><option value="">Cualquier antigüedad</option><option value="8">Con saldo hace más de 7 días</option><option value="15">Con saldo hace más de 14 días</option><option value="31">Con saldo hace más de 30 días</option><option value="61">Con saldo hace más de 60 días</option></select>
+      <button class="btn ghost sm" id="hlp" type="button">Limpiar filtros</button></div>
     <div class="muted" id="hn" style="margin-bottom:6px"></div>
     <div class="tw" id="hl"></div>`);
-  $('#he').value = H.est; $('#hm').value = H.cmp; $('#hv').value = H.vend; $('#hc').value = H.canal;
+  $('#hdi').value = H.dias; $('#he').value = H.est; $('#hm').value = H.cmp; $('#hv').value = H.vend; $('#hc').value = H.canal;
   const suma = (xs, k) => xs.reduce((a, x) => a + x[k], 0);
   const filtrar = () => { const q = normTxt(H.q), qd = H.q.replace(/\W/g, '').toLowerCase();
-    return F.filter(f => (!H.est || f.est === H.est) && (!H.cmp || f.cmp === H.cmp) && (!H.vend || f.vendedor === H.vend) && (!H.canal || f.canal === H.canal) &&
+    return F.filter(f => (!H.est || f.est === H.est) && (!H.cmp || f.cmp === H.cmp) && (!H.vend || f.vendedor === H.vend) && (!H.canal || f.canal === H.canal) && (!H.desde || String(f.fecha) >= H.desde) && (!H.hasta || String(f.fecha) <= H.hasta) && (!H.dias || (f.saldo > 0 && f.dias >= +H.dias)) &&
       (!q || normTxt(f.cliente).indexOf(q) >= 0 || (qd && (String(f.rut).replace(/\W/g, '').toLowerCase().indexOf(qd) >= 0 || String(f.folio).indexOf(qd) >= 0)))); };
   const resumen = () => {
     const xs = filtrar();
@@ -3239,7 +3263,9 @@ async function vHistCred(m) {
         <p class="muted" style="margin-top:10px">${f.cmp === 'solo' ? 'No aparece en la planilla de control.' : 'Planilla: ' + (f.esp ? 'abierta por ' + clp(f.esp) : 'marcada como pagada') + (f.estadoPlanilla ? ' (' + esc(f.estadoPlanilla) + ')' : '')}${f.obs ? ' · ' + esc(f.obs) : ''}</p>`); });
   };
   let tq; $('#hq').oninput = () => { clearTimeout(tq); tq = setTimeout(() => { H.q = $('#hq').value; H.lim = 150; resumen(); }, 200); };
-  [['#he', 'est'], ['#hm', 'cmp'], ['#hv', 'vend'], ['#hc', 'canal']].forEach(([id, k]) => $(id).onchange = () => { H[k] = $(id).value; H.lim = 150; resumen(); });
+  [['#he', 'est'], ['#hm', 'cmp'], ['#hv', 'vend'], ['#hc', 'canal'], ['#hdd', 'desde'], ['#hdh', 'hasta'], ['#hdi', 'dias']].forEach(([id, k]) => $(id).onchange = () => { H[k] = $(id).value; H.lim = 150; resumen(); });
+  $('#hlp').onclick = () => { S.hc = null; ir('histcred', true); };
+  $('#hx').onclick = async () => { try { await cargarXLSX(); descargarHistCred(filtrar(), r.hoy); toast('Excel descargado'); } catch (e) { errorApi(e); } };
   $('#hd').onclick = () => {
     const c = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"', xs = filtrar().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
     const filas = [['Fecha', 'Cliente', 'RUT', 'Documento', 'Vendedor', 'Crédito', 'Cobrado', 'Por cobrar', 'Estado', 'En planilla', 'Monto planilla abierto', 'Comparación']].concat(xs.map(f =>
@@ -3247,6 +3273,28 @@ async function vHistCred(m) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + filas.map(l => l.map(c).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' }));
     a.download = 'Historial de créditos ' + r.hoy + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
   resumen();
+}
+
+/** v458: Excel del historial de créditos con lo filtrado: una fila por documento, abonos en columnas y resumen por cliente. */
+function descargarHistCred(xs, hoy) {
+  const ESTX = { pagada: 'Pagada', parcial: 'Con abono', pendiente: 'Pendiente' };
+  xs = xs.slice().sort((a, b) => String(a.cliente).localeCompare(String(b.cliente), 'es') || String(a.fecha).localeCompare(String(b.fecha)));
+  const nab = Math.max(1, ...xs.map(f => (f.pagos || []).length)), n = xs.length;
+  const cab = ['Fecha', 'Cliente', 'RUT', 'Documento', 'Folio', 'Vendedor', 'Crédito', 'Cobrado', 'Por cobrar', 'Estado', 'Días']
+    .concat(Array.from({ length: nab }, (_, i) => ['Abono ' + (i + 1) + ' fecha', 'Abono ' + (i + 1) + ' forma', 'Abono ' + (i + 1) + ' monto']).flat());
+  const filas = xs.map(f => [f.fecha, f.cliente, f.rut || '', String(f.tipo || '').replace(' Electrónica', ''), f.folio, f.vendedor, Math.round(f.credito), Math.round(f.pagado), Math.round(f.saldo), ESTX[f.est], f.saldo > 0 ? f.dias : '']
+    .concat(Array.from({ length: nab }, (_, i) => { const p = (f.pagos || [])[i]; return p ? [p.fecha, String(p.forma).replace('_', ' ').toLowerCase(), Math.round(p.monto)] : ['', '', '']; }).flat()));
+  const wb = XLSX.utils.book_new(), sm = c => ({ t: 'n', f: n ? `SUM(${c}2:${c}${n + 1})` : '0' });
+  const ws = XLSX.utils.aoa_to_sheet([cab].concat(filas, [['', '', '', '', '', 'TOTAL', sm('G'), sm('H'), sm('I')]]));
+  ws['!cols'] = cab.map((h, i) => ({ wch: i === 1 ? 38 : i === 2 ? 13 : 12 })); ws['!autofilter'] = { ref: 'A1:' + XLSX.utils.encode_col(cab.length - 1) + (n + 1) };
+  XLSX.utils.book_append_sheet(wb, ws, 'DOCUMENTOS');
+  const pc = {}; xs.forEach(f => { const k = f.cliente + '|' + (f.rut || ''), o = pc[k] = pc[k] || { c: f.cliente, r: f.rut || '', v: f.vendedor, n: 0, cr: 0, pa: 0, sa: 0 }; o.n++; o.cr += f.credito; o.pa += f.pagado; o.sa += f.saldo; });
+  const cl = Object.values(pc).sort((a, b) => b.sa - a.sa), m2 = cl.length;
+  const w2 = XLSX.utils.aoa_to_sheet([['Cliente', 'RUT', 'Vendedor', 'Documentos', 'Crédito', 'Cobrado', 'Por cobrar']].concat(cl.map(o => [o.c, o.r, o.v, o.n, Math.round(o.cr), Math.round(o.pa), Math.round(o.sa)]),
+    [['TOTAL', '', '', ...['D', 'E', 'F', 'G'].map(c => ({ t: 'n', f: m2 ? `SUM(${c}2:${c}${m2 + 1})` : '0' }))]]));
+  w2['!cols'] = [{ wch: 38 }, { wch: 13 }, { wch: 20 }, { wch: 11 }, { wch: 13 }, { wch: 13 }, { wch: 13 }];
+  XLSX.utils.book_append_sheet(wb, w2, 'POR CLIENTE');
+  XLSX.writeFile(wb, 'Historial de creditos ' + hoy + '.xlsx');
 }
 
 async function vDeudores(m) {
@@ -4507,12 +4555,14 @@ async function vMov(m, tabla) {
     filas = rows;
     if (tabla === 'COBRANZA' && !simple) {
       const mf = $('#mf', m), vs = [...new Set(rows.map(r => r.vendedor).filter(Boolean))];
-      if (mf && !mf.dataset.ok) { mf.dataset.ok = '1'; mf.innerHTML = `<input class="in grow" id="mfq" placeholder="Buscar folio o cliente" style="min-width:200px" autocomplete="off"><select class="in" id="mfv" style="width:auto"></select>`;
-        $('#mfq', m).oninput = e => { fl.q = e.target.value; lista(filas); }; $('#mfv', m).onchange = e => { fl.v = e.target.value; lista(filas); }; }
+      if (mf && !mf.dataset.ok) { mf.dataset.ok = '1'; mf.innerHTML = `<input class="in grow" id="mfq" placeholder="Buscar folio o cliente" style="min-width:200px" autocomplete="off"><select class="in" id="mfv" style="width:auto"></select><button class="btn ghost sm" id="mfx" type="button">Descargar Excel</button>`;
+        $('#mfq', m).oninput = e => { fl.q = e.target.value; lista(filas); }; $('#mfv', m).onchange = e => { fl.v = e.target.value; lista(filas); };
+        $('#mfx', m).onclick = async () => { try { await cargarXLSX(); descargarCobranzaDia(fl.vista || [], S.fecha); toast('Excel descargado'); } catch (e) { errorApi(e); } }; }
       const sv = $('#mfv', m); if (sv) { const nm = u => ((S.cat.vendedores || []).find(x => x.usuario === u) || {}).nombre || u;
         sv.innerHTML = '<option value="">Todos los vendedores</option>' + vs.map(u => `<option value="${esc(u)}" ${u === fl.v ? 'selected' : ''}>${esc(nm(u))}</option>`).join(''); if (fl.v && vs.indexOf(fl.v) < 0) fl.v = ''; }
       const q = normBus(fl.q), qd = fl.q.replace(/\D/g, '');
       rows = rows.filter(r => (!fl.v || r.vendedor === fl.v) && (!q || normBus(r.cliente).indexOf(q) >= 0 || (qd && String(r.folio).replace(/\D/g, '').indexOf(qd) >= 0)));
+      fl.vista = rows;
     }
     if (simple) {
       $('#ml').innerHTML = rows.length ? `<div class="csec" style="margin-top:4px">Cobrado hoy · ${clp(rows.reduce((a, r) => a + r.monto, 0))}</div>` + rows.map(r =>
