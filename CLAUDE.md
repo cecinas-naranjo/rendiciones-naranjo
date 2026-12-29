@@ -1870,3 +1870,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v470 — Historial de créditos: cheques separados de la otra deuda (solo frontend: app.js, sw.js)
 - Pedido del dueño. Nuevo filtro «Crédito y cheques / Solo crédito (sin cheques) / Solo cheques» (`H.tipo`, `#ht`); los KPI muestran «De eso: crédito» y «De eso: en cheques» cuando no hay filtro; cada fila de cheque lleva la chip «Cheque». CSV y Excel traen la columna «Tipo de deuda» y POR CLIENTE suma «De eso en cheques» y «De eso en crédito». `getMismoDia` ya no muestra aviso rojo si falla (consulta opcional). Solo sintaxis verificada.
+
+## v471 — Historial de créditos con más aire y cheques claros en la planilla de créditos (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño (captura: las cifras se veían pegadas). `#hck` con tarjetas de mín. 230 px y más relleno. «Planilla de créditos (con abonos)» agrega la columna **TIPO DE DEUDA** (CRÉDITO / CHEQUE / Pagada, fórmula según el saldo) antes de ¿PAGÓ? y, bajo TOTAL, «DE ESO: EN CRÉDITO» y «DE ESO: EN CHEQUES» (SUMIF del saldo). Metodo/¿PAGÓ? siguen igual para poder volver a importarla. Solo sintaxis verificada.

@@ -1642,3 +1642,8 @@ details.dpl .dfolio{padding:6px 0}
 .rsa span{flex:1}
 .rsa b{font-weight:600}
 .rsa.warn b{color:var(--warn)} .rsa.bad b{color:var(--bad)}
+
+/* v471: KPIs del Historial de créditos con más aire */
+#hck{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+#hck>div{padding:18px 22px}
+#hck b{font-size:22px;margin-top:6px;white-space:nowrap}

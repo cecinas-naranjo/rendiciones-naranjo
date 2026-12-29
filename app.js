@@ -2845,7 +2845,7 @@ function descargarPlanillaCreditos(r) {
   const head = ['Documento', 'Cliente', 'RUT', 'Condicion', 'Folio', 'Fecha', 'Monto'];
   for (let i = 1; i <= nAb; i++) head.push('Abono ' + i, 'Fecha abono ' + i, 'Forma abono ' + i);
   const iTot = head.length, iSal = iTot + 1;
-  head.push('Total abonado', 'SALDO PENDIENTE', '¿PAGÓ?', 'Vendedor', 'Tipo de cliente', 'Días', 'Metodo');
+  head.push('Total abonado', 'SALDO PENDIENTE', 'TIPO DE DEUDA', '¿PAGÓ?', 'Vendedor', 'Tipo de cliente', 'Días', 'Metodo');
   const ws = {}, n = filas.length, ult = n + 1;
   const poner = (c, f, v) => { ws[col(c) + f] = v; };
   head.forEach((h, i) => poner(i, 1, { t: 's', v: h }));
@@ -2863,17 +2863,23 @@ function descargarPlanillaCreditos(r) {
     poner(iTot, fi, { t: 'n', f: sumAb(fi), v: abon, z: '#,##0' });
     poner(iSal, fi, { t: 'n', f: col(6) + fi + '-' + col(iTot) + fi, v: saldo, z: '#,##0' });
     const pago = saldo <= 0 ? 'SI' : f.cheque ? 'CHEQUE' : abon > 0 ? 'PARCIAL' : 'NO';
-    poner(iSal + 1, fi, { t: 's', f: f.cheque ? 'IF(' + col(iSal) + fi + '<=0,"SI","CHEQUE")' : 'IF(' + col(iSal) + fi + '<=0,"SI",IF(' + col(iTot) + fi + '>0,"PARCIAL","NO"))', v: pago });
-    poner(iSal + 2, fi, { t: 's', v: f.vendedorNombre || f.vendedor || '' }); poner(iSal + 3, fi, { t: 's', v: canal });
-    poner(iSal + 4, fi, { t: 'n', v: saldo > 0 ? (f.dias || 0) : 0 }); poner(iSal + 5, fi, { t: 's', v: f.cheque ? 'Cheque en cartera' : '' });
+    poner(iSal + 1, fi, { t: 's', f: 'IF(' + col(iSal) + fi + '<=0,"Pagada",' + (f.cheque ? '"CHEQUE"' : '"CRÉDITO"') + ')', v: saldo <= 0 ? 'Pagada' : f.cheque ? 'CHEQUE' : 'CRÉDITO' });
+    poner(iSal + 2, fi, { t: 's', f: f.cheque ? 'IF(' + col(iSal) + fi + '<=0,"SI","CHEQUE")' : 'IF(' + col(iSal) + fi + '<=0,"SI",IF(' + col(iTot) + fi + '>0,"PARCIAL","NO"))', v: pago });
+    poner(iSal + 3, fi, { t: 's', v: f.vendedorNombre || f.vendedor || '' }); poner(iSal + 4, fi, { t: 's', v: canal });
+    poner(iSal + 5, fi, { t: 'n', v: saldo > 0 ? (f.dias || 0) : 0 }); poner(iSal + 6, fi, { t: 's', v: f.cheque ? 'Cheque en cartera' : '' });
   });
   const ft = ult + 1, cols = [6]; for (let i = 0; i < nAb; i++) cols.push(7 + i * 3); cols.push(iTot, iSal);
   poner(0, ft, { t: 's', v: 'TOTAL' });
   cols.forEach(c => poner(c, ft, { t: 'n', f: n ? 'SUM(' + col(c) + '2:' + col(c) + ult + ')' : '0', v: filas.reduce((t, x, k) => {
     const pg = x.f.pagos || [], ab = pg.reduce((u, p) => u + Math.round(p.monto), 0), mo = Math.round(x.f.credito || 0);
     return t + (c === 6 ? mo : c === iTot ? ab : c === iSal ? mo - ab : (c - 7) % 3 === 0 && pg[(c - 7) / 3] ? Math.round(pg[(c - 7) / 3].monto) : 0); }, 0), z: '#,##0' }));
-  ws['!ref'] = 'A1:' + col(head.length - 1) + ft; ws['!autofilter'] = { ref: 'A1:' + col(head.length - 1) + ult };
-  ws['!cols'] = head.map((h, i) => ({ wch: i === 1 ? 38 : i === 0 ? 18 : i === 2 ? 13 : i === 6 || i === iTot || i === iSal ? 14 : /Forma/.test(h) ? 13 : /Fecha|Abono/.test(h) ? 12 : i === head.length - 1 ? 18 : 12 }));
+  const sCh = filas.reduce((t, x) => { const mo = Math.round(x.f.credito || 0), ab = (x.f.pagos || []).reduce((u, p) => u + Math.round(p.monto), 0); return t + (x.f.cheque && mo - ab > 0 ? mo - ab : 0); }, 0);
+  const sTot = filas.reduce((t, x) => t + Math.max(0, Math.round(x.f.credito || 0) - (x.f.pagos || []).reduce((u, p) => u + Math.round(p.monto), 0)), 0);
+  const rT = col(iSal + 1), rS = col(iSal);
+  poner(0, ft + 1, { t: 's', v: 'DE ESO: EN CRÉDITO' }); poner(iSal, ft + 1, { t: 'n', f: 'SUMIF(' + rT + '2:' + rT + ult + ',"CRÉDITO",' + rS + '2:' + rS + ult + ')', v: sTot - sCh, z: '#,##0' });
+  poner(0, ft + 2, { t: 's', v: 'DE ESO: EN CHEQUES' }); poner(iSal, ft + 2, { t: 'n', f: 'SUMIF(' + rT + '2:' + rT + ult + ',"CHEQUE",' + rS + '2:' + rS + ult + ')', v: sCh, z: '#,##0' });
+  ws['!ref'] = 'A1:' + col(head.length - 1) + (ft + 2); ws['!autofilter'] = { ref: 'A1:' + col(head.length - 1) + ult };
+  ws['!cols'] = head.map((h, i) => ({ wch: i === 1 ? 38 : i === 0 ? 18 : i === 2 ? 13 : i === 6 || i === iTot || i === iSal ? 14 : i === iSal + 1 ? 15 : /Forma/.test(h) ? 13 : /Fecha|Abono/.test(h) ? 12 : i === head.length - 1 ? 18 : 12 }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'CREDITOS');
   // abonos que no calzaron con ninguna factura (ya descontados del total del cliente)
   const sin = []; grupos.forEach(([canal, cs]) => cs.forEach(c => (c.abonos || []).forEach(a => sin.push([c.cliente, c.rut || '', canal, a.folio || '', a.fecha, Math.round(a.monto), FL[a.forma] || a.forma || '']))));
