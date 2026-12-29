@@ -332,7 +332,7 @@ function efectivoParaDepositar($token, $fecha = '', $vendedor = '') {
     $gastos = 0.0; foreach (por_fecha('GASTOS', $fecha) as $g) if ($g['responsable'] === $v) $gastos += num($g['monto']);
     $efV = array_sum(array_column($folios, 'efectivo')); $efC = array_sum(array_column($cobranzas, 'efectivo'));
     $depositado = array_sum(array_map(fn($d) => num($d['monto']), $deps));
-    $dev = 0; foreach (por_fecha('DEVOLUCIONES', $fecha) as $x) if ($x['origen'] === $v) $dev += (int)round(num($x['monto']));
+    $dev = 0; foreach (por_fecha('DEVOLUCIONES', $fecha) as $x) if ($x['origen'] === $v) $dev += dev_resta($x);
     return ['vendedor' => $v, 'estadoDia' => estado_dia($fecha), 'folios' => $folios, 'cobranzas' => $cobranzas,
         'resumen' => ['efectivoVentas' => $efV, 'efectivoCobranza' => $efC, 'gastos' => $gastos, 'devoluciones' => $dev, 'disponible' => $efV + $efC - $dev - $gastos, 'depositado' => $depositado, 'saldo' => $efV + $efC - $dev - $gastos - $depositado],
         'depositos' => array_map(fn($d) => ['id' => $d['id'], 'por' => nom_usuario($d['registrado_por']), 'banco' => $d['banco'], 'monto' => num($d['monto']), 'referencia' => $d['referencia'],

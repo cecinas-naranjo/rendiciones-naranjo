@@ -1426,7 +1426,7 @@ function abrirAnotados(vend, alCerrar) {
       return `<div class="dfila" style="align-items:center;flex-wrap:wrap" data-id="${esc(x.id)}">
       <span class="grow"><b>${esc(x.tipo)} ${esc(x.folio)}</b> · ${clp(x.monto)}${x.nc ? ' · <span class="bad">con nota de crédito ' + clp(x.nc) + '</span>' : ''} · ${esc(x.forma === 'NOTA_CREDITO' ? 'sin pago' : FTXT[x.forma] || x.forma)}${x.forma === 'TRANSFERENCIA' && x.banco ? ' ' + esc(x.banco) : ''}
       <div class="dvst ${c}">${t}</div>${pasos}${x.nota ? `<div class="${x.estado === 'REVISAR' ? 'bad' : 'muted'}" style="font-size:13px">${esc(x.nota)}</div>` : ''}${ncb ? `<button class="btn sm" data-nc type="button" style="margin-top:6px">Registrar ${clp(x.docTotal - x.monto)} como nota de crédito</button>` : ''}</span>
-      ${x.estado === 'APLICADO' || x.sinEnviar ? '' : '<button class="btn ghost sm" data-ed type="button">Editar</button><button class="btn ghost sm" data-del type="button">Quitar</button>'}</div>`; }).join('') : '<div class="muted">Nada en esta vista.</div>';
+      ${x.sinEnviar || /ya estaba detallado/i.test(x.nota || '') ? '' : '<button class="btn ghost sm" data-ed type="button">Editar</button><button class="btn ghost sm" data-del type="button">Quitar</button>'}</div>`; }).join('') : '<div class="muted">Nada en esta vista.</div>';
   }
   async function cargar() { try { datos = await api('listarAdelantos', S.sess.token, S.fecha, vend); } catch (e) { datos = []; } pintar(); }
   $('#anF', ov).onchange = e => { filtro = e.target.value; pintar(); };
@@ -2037,15 +2037,18 @@ async function vDevoluciones(m) {
       return `<div><span>${t === 'MERMA' ? 'Mermas' : 'Reprocesos'}</span><b>${xs.length}</b><small>${[k ? kg(k) + ' kg' : '', u ? u + ' un' : '', xs.length ? clp(xs.reduce((a, r) => a + r.monto, 0)) : ''].filter(Boolean).join(' · ') || '—'}</small></div>`; };
     $('#dvl').innerHTML = rs.length ? `<div class="dvres">${res('MERMA')}${res('REPROCESO')}</div>` + rs.map(r => `<div class="dev">
         <div class="row"><span class="grow"><span class="chip ${r.tipo === 'MERMA' ? 'bad' : 'warn'}">${r.tipo === 'MERMA' ? 'Merma' : 'Reproceso'}</span> <b>${esc(r.producto)}</b></span><b>${fmt(r.cantidad, r.unidad)}</b></div>
-        <div class="muted">${r.nota_credito ? 'NC N° <b>' + esc(r.nota_credito) + '</b>' : '<span style="color:#9a5b00">NC por hacer</span>'} · <b>${clp(r.monto)}</b>${r.motivo ? ' · ' + esc(r.motivo) : ''}${r.origen ? ' · viene de ' + esc((S.cat.vendedores.find(v => v.usuario === r.origen) || {}).nombre || r.origen) : ''}${r.cliente ? ' · ' + esc(r.cliente) : ''}${r.obs ? ' · ' + esc(r.obs) : ''}</div>
+        <div class="muted">${r.nota_credito === 'EN FOLIO' ? '<span style="color:#1a7a3c"><b>Ya descontada en la nota de crédito del folio</b> (no resta otra vez)</span>' : r.nota_credito ? 'NC N° <b>' + esc(r.nota_credito) + '</b>' : '<span style="color:#9a5b00">NC por hacer</span>'} · <b>${clp(r.monto)}</b>${r.motivo ? ' · ' + esc(r.motivo) : ''}${r.origen ? ' · viene de ' + esc((S.cat.vendedores.find(v => v.usuario === r.origen) || {}).nombre || r.origen) : ''}${r.cliente ? ' · ' + esc(r.cliente) : ''}${r.obs ? ' · ' + esc(r.obs) : ''}</div>
         <div class="row" style="margin-top:6px">${chipsAdj(r.adjuntos, 'DEVOLUCIONES', r.id, true)}<span class="grow"></span>
+          ${['RENDICION', 'SUPERVISOR', 'ADMIN'].includes(S.sess.rol) ? `<button class="btn ghost sm" data-ef="${esc(r.id)}" data-v="${r.nota_credito === 'EN FOLIO' ? 0 : 1}" type="button">${r.nota_credito === 'EN FOLIO' ? 'Volver a descontar' : 'Ya está en la NC del folio'}</button>` : ''}
           <button class="x" style="min-height:34px;width:34px" data-id="${esc(r.id)}" aria-label="Borrar">×</button></div></div>`).join('')
       : '<div class="empty">Sin devoluciones este día.</div>';
   }
   lista(rows);
   const recargar = async () => { const args = [S.sess.token, S.fecha]; lista(copia(await pedir('listarDevoluciones', args, claveApi('listarDevoluciones', args)))); };   // siempre lo último del servidor
   activarAdjuntarDespues($('#dvl'), recargar);
-  $('#dvl').addEventListener('click', async e => { const id = e.target.dataset && e.target.dataset.id; if (!id || !confirm('¿Borrar esta devolución?')) return;
+  $('#dvl').addEventListener('click', async e => { const ef = e.target.closest('[data-ef]');
+    if (ef) { ef.disabled = true; try { await api('completarDevolucion', S.sess.token, ef.dataset.ef, { enFolio: ef.dataset.v === '1' }); toast(ef.dataset.v === '1' ? 'Listo: esta devolución ya no se descuenta otra vez.' : 'Listo: vuelve a descontarse.'); olvidarCache(false); await recargar(); } catch (x) { toast(x.message || 'No se pudo', true); ef.disabled = false; } return; }
+    const id = e.target.dataset && e.target.dataset.id; if (!id || !confirm('¿Borrar esta devolución?')) return;
     await api('borrarDevolucion', S.sess.token, id); await recargar(); });
   $('#dv_ad').onclick = async () => {
     const o = { tipo, codigo: sel.value, cantidad: String(dec($('#dv_c').value)), nota_credito: $('#dv_oc').value.trim(), monto: String(soloDigitos($('#dv_mt').value)), origen: $('#dv_o').value, cliente: $('#dv_cl').value.trim(), motivo: $('#dv_m').value, obs: $('#dv_ob').value.trim() };
@@ -3145,7 +3148,7 @@ async function imprimirInspeccion(usuario) {
     const depHtml = v.depositos.length ? bloque('Depósitos de efectivo', t.depositos, 'ya están dentro del efectivo', v.depositos.map(x =>
       `<tr><td>${esc(x.banco)}</td><td class="g">${x.referencia ? 'Op. ' + esc(x.referencia) : ''}</td><td class="m">${clp(x.monto)}</td>${CK}</tr>`).join(''), '', COLS_DP) : '';
     const devHtml = (v.devoluciones || []).length ? bloque('Devoluciones (merma / reproceso)', dev, 'se descuentan del efectivo', v.devoluciones.map(x =>
-      `<tr><td>${esc(x.producto)}<small>${esc((x.tipo === 'MERMA' ? 'Merma' : 'Reproceso') + ' · ' + x.cantidad + (x.unidad === 'UN' ? ' un' : ' kg'))}</small></td><td class="g">${esc(x.cliente || 'sin cliente')}</td><td class="m">${clp(x.monto)}</td>${CK}</tr>`).join(''), '', COLS_DP) : '';
+      `<tr><td>${esc(x.producto)}<small>${esc((x.tipo === 'MERMA' ? 'Merma' : 'Reproceso') + ' · ' + x.cantidad + (x.unidad === 'UN' ? ' un' : ' kg'))}</small></td><td class="g">${esc(x.cliente || 'sin cliente')}${x.enFolio ? '<small>ya está en la NC del folio</small>' : ''}</td><td class="m">${x.enFolio ? '—' : clp(x.monto)}</td>${CK}</tr>`).join(''), '', COLS_DP) : '';
     // ventas del día: todos los folios, en orden de número, con su forma de pago
     const formaTxt = f => {
       const ps = f.pagos || [];

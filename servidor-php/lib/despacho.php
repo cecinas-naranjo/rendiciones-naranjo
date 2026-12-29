@@ -140,6 +140,9 @@ function valor_devolucion(array $p, $cantidad, string $fecha, string $origen): i
     try { $pk = precios_kg(array_values(array_filter(por_fecha('VENTAS_DETALLE', $fecha), fn($x) => !es_guia_flag($x['es_guia'])))); $c = code_key($p['codigo']); $pr = $pk[$origen . '|' . $c] ?? $pk[$c] ?? 0; } catch (Throwable $e) {}
     return (int)round(num($cantidad) * ($pr > 0 ? $pr : num($p['precio'])));
 }
+const DEV_EN_FOLIO = 'EN FOLIO';
+/** Lo que una devolución resta de la rendición: 0 si ya se descontó con la nota de crédito del folio (evita descontar dos veces). */
+function dev_resta(array $x): int { return trim((string)$x['nota_credito']) === DEV_EN_FOLIO ? 0 : (int)round(num($x['monto'])); }
 function listarDevoluciones($token, $fecha) {
     $u = auth($token, array_merge(DEV_ROLES, ['VENDEDOR']));
     $r = array_values(array_filter(por_fecha_raw('DEVOLUCIONES', $fecha), fn($x) => $u['rol'] !== 'VENDEDOR' || $x['origen'] === $u['usuario']));
@@ -182,6 +185,7 @@ function completarDevolucion($token, $id, $datos) {
         $r = dev_por_id($id); if (!$r) falla('No se encontró la devolución. Actualiza la pantalla e inténtalo de nuevo.');
         asegurar_abierta($r['fecha']);
         if (array_key_exists('nota_credito', (array)$datos)) $r['nota_credito'] = trim((string)$datos['nota_credito']);
+        if (array_key_exists('enFolio', (array)$datos)) { if ($datos['enFolio']) $r['nota_credito'] = DEV_EN_FOLIO; elseif (trim((string)$r['nota_credito']) === DEV_EN_FOLIO) $r['nota_credito'] = ''; }
         if (isset($datos['monto']) && $datos['monto'] !== '') { $m = (int)round(num($datos['monto'])); if ($m < 0) falla('El monto no puede ser negativo.'); $r['monto'] = $m; }
         actualizar('DEVOLUCIONES', $r['_row'], $r); return true;
     });

@@ -236,7 +236,7 @@ function generar_archivo(string $fecha, array $r, bool $borrador, ?string $solo 
     if ($dvs) {
         $DV = new HojaX('DEVOLUCIONES', 10); $DV->titulo('DEVOLUCIONES (MERMAS Y REPROCESOS) ' . $fechaTxt);
         $DV->tabla('', [['h' => 'TIPO'], ['h' => 'PRODUCTO'], ['h' => 'CANTIDAD', 't' => 'kg'], ['h' => 'UNIDAD'], ['h' => 'VIENE DE'], ['h' => 'CLIENTE'], ['h' => 'N° NOTA DE CRÉDITO'], ['h' => 'MONTO (DESCUENTO)', 't' => '$', 'sum' => 1], ['h' => 'MOTIVO'], ['h' => 'FOTO NC']],
-            array_map(fn($x) => [$x['tipo'], $x['producto'], num($x['cantidad']), $x['unidad'], $x['origen'] ? ($usuarios[$x['origen']]['nombre'] ?? $x['origen']) : 'Cliente / otro', $x['cliente'], $x['nota_credito'], num($x['monto']), $x['motivo'], link_adj($x)], $dvs));
+            array_map(fn($x) => [$x['tipo'], $x['producto'], num($x['cantidad']), $x['unidad'], $x['origen'] ? ($usuarios[$x['origen']]['nombre'] ?? $x['origen']) : 'Cliente / otro', $x['cliente'], dev_resta($x) ? $x['nota_credito'] : 'YA DESCONTADA EN LA NC DEL FOLIO', dev_resta($x), $x['motivo'], link_adj($x)], $dvs));
         $DV->aLibro($L, [90, 220, 80, 70, 150, 200, 140, 100, 200, 80]);
     }
     if ($cef) {

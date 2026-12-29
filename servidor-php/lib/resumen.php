@@ -175,7 +175,7 @@ function resumen(string $fecha): array {
         $tot['bancos'] = []; foreach (BANCOS_RES as $b) $tot['bancos'][$b] = 0;
         foreach ($ds as $d) foreach ($d['pagos'] as $p) if ($p['forma'] === 'TRANSFERENCIA' || $p['forma'] === 'DEP_EFECTIVO') { $b = in_array($p['banco'], BANCOS_RES, true) ? $p['banco'] : 'BICE'; $tot['bancos'][$b] += $p['monto']; }
         $dvv = array_values(array_filter($devs, fn($x) => $x['origen'] === $v));
-        $tot['devoluciones'] = array_sum(array_map(fn($x) => r0(num($x['monto'])), $dvv)); $tot['devolucionesN'] = count($dvv);
+        $tot['devoluciones'] = array_sum(array_map(fn($x) => dev_resta($x), $dvv)); $tot['devolucionesN'] = count($dvv);
         $tot['devSinCliente'] = count(array_filter($dvv, fn($x) => trim((string)$x['cliente']) === ''));
         $tot['nc'] = $tot['NOTA_CREDITO']; $tot['ventaDocs'] = $tot['venta']; $tot['venta'] = $tot['venta'] - $tot['nc'] - $tot['devoluciones'];
         $tot['creditoVenta'] = $tot['CREDITO']; $tot['creditoCheque'] = $tot['CHEQUE']; $tot['credito'] = $tot['creditoVenta'] + $tot['creditoCheque'];
@@ -292,9 +292,9 @@ function getInspeccion($token, $fecha = null, $vendedor = '') {
         $gastos = array_map(fn($g) => ['concepto' => $g['concepto'], 'respaldo' => $g['respaldo'] ?: '', 'monto' => num($g['monto'])], $gs);
         $depositos = array_map(fn($d) => ['banco' => $d['banco'], 'referencia' => $d['referencia'] ?: '', 'monto' => num($d['monto'])], $dps);
         $tGas = array_sum(array_column($gastos, 'monto')); $tDep = array_sum(array_column($depositos, 'monto'));
-        $devoluciones = array_values(array_map(fn($x) => ['id' => $x['id'], 'tipo' => $x['tipo'], 'producto' => $x['producto'], 'cantidad' => num($x['cantidad']), 'unidad' => $x['unidad'], 'cliente' => $x['cliente'] ?: '', 'rut' => $x['rut'] ?: '', 'nota_credito' => $x['nota_credito'] ?: '', 'monto' => r0(num($x['monto']))],
+        $devoluciones = array_values(array_map(fn($x) => ['id' => $x['id'], 'tipo' => $x['tipo'], 'producto' => $x['producto'], 'cantidad' => num($x['cantidad']), 'unidad' => $x['unidad'], 'cliente' => $x['cliente'] ?: '', 'rut' => $x['rut'] ?: '', 'nota_credito' => $x['nota_credito'] ?: '', 'monto' => r0(num($x['monto'])), 'enFolio' => trim((string)$x['nota_credito']) === DEV_EN_FOLIO],
             array_filter($devsDia, fn($x) => $x['origen'] === $u)));
-        $tDev = array_sum(array_column($devoluciones, 'monto'));
+        $tDev = array_sum(array_map(fn($x) => $x['enFolio'] ? 0 : $x['monto'], $devoluciones));
         $repo = repos_de($fecha, $u);
         $out[] = [
             'usuario' => $u, 'nombre' => $v['nombre'], 'terminal' => $usuarios[$u]['terminales'] ?? '',
