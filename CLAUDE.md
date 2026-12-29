@@ -1876,3 +1876,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v472 — Historial de créditos: columnas con más aire en PC (solo frontend: style.css, sw.js)
 - Las columnas Crédito / Cobrado / Por cobrar de la tabla (y del resumen por mes) salían pegadas. Más relleno por celda (11×18 px) y las columnas de monto con ancho mínimo 112 px y 28 px de margen izquierdo. Solo CSS; sin probar en pantalla.
+
+## v473 — Historial de créditos: tarjetas de arriba con más espacio (solo frontend: style.css, sw.js)
+- Captura del PC: las cifras (p. ej. $244.036.897) llenaban toda la celda y se pegaban con la siguiente. `#hck`: tarjetas de mín. 300 px (3 por fila en PC), relleno 20×32 px y cifra de 20 px. Solo CSS; no visto en pantalla.

@@ -1652,3 +1652,8 @@ details.dpl .dfolio{padding:6px 0}
 #hl table th,#hl table td,#hcm table th,#hcm table td{padding:11px 18px}
 #hl table th.r,#hl table td.r,#hcm table th.r,#hcm table td.r{min-width:112px;padding-left:28px;text-align:right}
 #hl table td:nth-child(2){min-width:220px}
+
+/* v473: Historial de créditos, tarjetas de arriba con espacio entre cifras */
+#hck{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+#hck>div{padding:20px 32px}
+#hck b{font-size:20px;margin-top:8px;white-space:nowrap;letter-spacing:0}
