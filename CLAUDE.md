@@ -1873,3 +1873,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v471 — Historial de créditos con más aire y cheques claros en la planilla de créditos (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño (captura: las cifras se veían pegadas). `#hck` con tarjetas de mín. 230 px y más relleno. «Planilla de créditos (con abonos)» agrega la columna **TIPO DE DEUDA** (CRÉDITO / CHEQUE / Pagada, fórmula según el saldo) antes de ¿PAGÓ? y, bajo TOTAL, «DE ESO: EN CRÉDITO» y «DE ESO: EN CHEQUES» (SUMIF del saldo). Metodo/¿PAGÓ? siguen igual para poder volver a importarla. Solo sintaxis verificada.
+
+## v472 — Historial de créditos: columnas con más aire en PC (solo frontend: style.css, sw.js)
+- Las columnas Crédito / Cobrado / Por cobrar de la tabla (y del resumen por mes) salían pegadas. Más relleno por celda (11×18 px) y las columnas de monto con ancho mínimo 112 px y 28 px de margen izquierdo. Solo CSS; sin probar en pantalla.

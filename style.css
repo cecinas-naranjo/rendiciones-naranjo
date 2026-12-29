@@ -1647,3 +1647,8 @@ details.dpl .dfolio{padding:6px 0}
 #hck{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 #hck>div{padding:18px 22px}
 #hck b{font-size:22px;margin-top:6px;white-space:nowrap}
+
+/* v472: Historial de créditos, columnas con más aire (PC) */
+#hl table th,#hl table td,#hcm table th,#hcm table td{padding:11px 18px}
+#hl table th.r,#hl table td.r,#hcm table th.r,#hcm table td.r{min-width:112px;padding-left:28px;text-align:right}
+#hl table td:nth-child(2){min-width:220px}
