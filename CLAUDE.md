@@ -1863,3 +1863,7 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v468 — Alertas del Resumen: mismo alto, sin franja roja y sin «por revisar» (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño: las tarjetas de una misma fila quedan del mismo alto (`.vcard.rs{align-self:stretch}`), se quitó la franja de color a la izquierda y el chip dice «N alertas» (antes «N por revisar», que se confundía con folios por revisar). Solo sintaxis verificada.
+
+## v469 — Cuadratura de kilos del mes: Excel con una hoja por vendedor (servidor PHP `lib/kilosmes.php` + app.js, sw.js; hay que desplegar en cPanel)
+- Pedido del dueño: lo importante es descargarlo y en la app no debe ser invasivo. La tarjeta de Informes queda con mes + «Descargar Excel» + «Ver resumen» (tabla corta por vendedor: días, dif. kg, faltante, sobrante); se quitaron las tablas día por día de la pantalla.
+- Excel (`libroKilosMes`): hoja RESUMEN (todos los vendedores, con TOTAL) y una hoja por vendedor con todas las tablas del mes: una tabla por día (producto, salió, volvió, facturado, diferencia, diferencia $, con TOTAL DEL DÍA con SUM); los días sin todo el retorno se rotulan «FALTA RETORNO: no suma». Servidor: `getKilosMes` ahora entrega `detalle` por producto en cada día. Suite SQLite igual que antes (fallas conocidas). Excel no probado abriéndolo; solo sintaxis.

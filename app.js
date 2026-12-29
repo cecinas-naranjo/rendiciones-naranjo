@@ -4271,68 +4271,66 @@ async function vInformes(m) {
 /* ============ v463: resumen mensual de la cuadratura de kilos por vendedor ============ */
 function kilosMesCard(box) {
   const mes0 = hoyCL().slice(0, 7); let mes = S.kgMes || mes0, datos = null;
-  const n2 = x => (Math.round(x * 100) / 100).toLocaleString('es-CL', { maximumFractionDigits: 2 }), dm = iso => iso.slice(8) + '-' + iso.slice(5, 7);
+  const n2 = x => (Math.round(x * 100) / 100).toLocaleString('es-CL', { maximumFractionDigits: 2 });
   box.innerHTML = `<b style="font-size:17px">CUADRATURA DE KILOS DEL MES</b>
-    <p class="muted" style="margin:4px 0 10px">Por vendedor: lo que salió, lo que volvió, lo facturado y la diferencia en kilos y en plata. Suma los días con todo el retorno anotado.</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" type="month" id="kgmm" value="${mes}" max="${mes0}" style="max-width:200px"><button class="btn cu" id="kgmv">Ver resumen</button></div>
+    <p class="muted" style="margin:4px 0 10px">Excel con una hoja por vendedor y una tabla por cada día del mes.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" type="month" id="kgmm" value="${mes}" max="${mes0}" style="max-width:200px"><button class="btn cu" id="kgmx">Descargar Excel</button><button class="btn" id="kgmv">Ver resumen</button></div>
     <div id="kgmr" style="margin-top:12px"></div>`;
   const res = $('#kgmr', box);
   $('#kgmm', box).onchange = e => { if (e.target.value) { mes = e.target.value; S.kgMes = mes; datos = null; res.innerHTML = ''; } };
-  const pintar = () => {
-    const vs = datos.vendedores;
-    if (!vs.length) { res.innerHTML = '<p class="muted">No hay salidas anotadas en Despacho en ese mes.</p>'; return; }
-    const tot = vs.reduce((t, v) => (t.dif += v.diferencia, t.fal += v.faltante, t.sob += v.sobrante, t), { dif: 0, fal: 0, sob: 0 });
-    res.innerHTML = `<div style="overflow-x:auto"><table class="t"><thead><tr><th>Vendedor</th><th>Días</th><th>Salió kg</th><th>Volvió kg</th><th>Facturado kg</th><th>Diferencia kg</th><th>Faltante $</th><th>Sobrante $</th><th>Días con diferencia</th></tr></thead><tbody>
-      ${vs.map(v => `<tr><td><b>${esc(v.nombre)}</b>${v.diasSinRetorno ? `<div class="muted" style="font-size:12px;white-space:normal">${v.diasSinRetorno} día(s) sin todo el retorno: no suman</div>` : ''}</td><td>${v.nDias}</td><td>${n2(v.salida)}</td><td>${n2(v.retorno)}</td><td>${n2(v.facturado)}</td><td><b>${n2(v.diferencia)}</b></td><td>${v.faltante ? clp(v.faltante) : '—'}</td><td>${v.sobrante ? clp(v.sobrante) : '—'}</td><td>${v.nDifDias}</td></tr>`).join('')}
-      <tr><td><b>TOTAL</b></td><td></td><td></td><td></td><td></td><td><b>${n2(tot.dif)}</b></td><td><b>${clp(tot.fal)}</b></td><td><b>${clp(tot.sob)}</b></td><td></td></tr></tbody></table></div>
-      <p class="muted" style="margin:8px 0">Diferencia positiva = salió y no volvió ni se facturó (faltante). Negativa = sobrante. Los días con diferencia son los que pasan de ${n2(datos.tolerancia)} kg.</p>
-      <h4 style="margin:16px 0 6px">Detalle día por día</h4>
-      <div id="kgmd"></div>
-      <div style="margin-top:10px"><button class="btn cu" id="kgmx">Descargar Excel</button></div>`;
-    const porDia = {};
-    vs.forEach(v => v.dias.forEach(x => (porDia[x.fecha] = porDia[x.fecha] || []).push({ v, x })));
-    const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-    $('#kgmd', res).innerHTML = Object.keys(porDia).sort().reverse().map(f => {
-      const filas = porDia[f].sort((a, b) => a.v.nombre.localeCompare(b.v.nombre, 'es'));
-      const d = new Date(f + 'T12:00:00'), tit = DIAS[d.getDay()] + ' ' + dm(f);
-      const sum = filas.filter(r => r.x.completo).reduce((t, r) => (t.dif += r.x.diferencia, t.p += r.x.pesos, t), { dif: 0, p: 0 });
-      const dif$ = p => p > 0 ? '<span style="color:#b3261e">falta ' + clp(p) + '</span>' : p < 0 ? 'sobra ' + clp(-p) : '—';
-      return `<h4 style="margin:18px 0 6px;text-transform:capitalize">${tit}</h4><div style="overflow-x:auto"><table class="t"><thead><tr><th>Vendedor</th><th>Salió kg</th><th>Volvió kg</th><th>Facturado kg</th><th>Dif. kg</th><th>Dif. $</th><th>Estado</th></tr></thead><tbody>
-        ${filas.map(({ v, x }) => `<tr${x.completo ? '' : ' style="opacity:.6"'}><td>${esc(v.nombre)}</td><td>${n2(x.salida)}</td><td>${n2(x.retorno)}</td><td>${n2(x.facturado)}</td><td><b>${n2(x.diferencia)}</b></td><td>${dif$(x.pesos)}</td><td>${x.completo ? (Math.abs(x.diferencia) > datos.tolerancia ? 'Revisar' : 'Cuadra') : 'Falta retorno: no suma'}</td></tr>`).join('')}
-        <tr><td><b>TOTAL DEL DÍA</b></td><td></td><td></td><td></td><td><b>${n2(sum.dif)}</b></td><td><b>${dif$(sum.p)}</b></td><td></td></tr></tbody></table></div>`;
-    }).join('') || '<p class="muted">Sin días.</p>';
-    $('#kgmx', res).onclick = async e => {
-      const fin = botonOcupado(e.currentTarget, 'Armando el Excel…');
-      try { await cargarXLSX(); XLSX.writeFile(libroKilosMes(datos), 'Cuadratura de kilos ' + datos.mes + '.xlsx'); toast('Excel descargado'); }
-      catch (er) { toast(er.message || 'No se pudo armar el Excel.', true); }
-      fin();
-    };
+  const traer = async () => { if (!datos || datos.mes !== mes) datos = await api('getKilosMes', S.sess.token, mes); return datos; };
+  $('#kgmx', box).onclick = async e => {
+    if (!$('#kgmm', box).value) return toast('Elige el mes.');
+    const fin = botonOcupado(e.currentTarget, 'Armando el Excel…');
+    try {
+      await traer(); if (!datos.vendedores.length) toast('No hay salidas anotadas en Despacho en ese mes.');
+      else { await cargarXLSX(); XLSX.writeFile(libroKilosMes(datos), 'Cuadratura de kilos ' + datos.mes + '.xlsx'); toast('Excel descargado'); }
+    } catch (er) { toast(er.message || 'No se pudo armar el Excel.', true); }
+    fin();
   };
   $('#kgmv', box).onclick = async e => {
     if (!$('#kgmm', box).value) return toast('Elige el mes.');
     const fin = botonOcupado(e.currentTarget, 'Calculando…');
-    try { datos = await api('getKilosMes', S.sess.token, mes); pintar(); }
-    catch (er) { toast(er.message || 'No se pudo calcular el resumen.', true); }
+    try {
+      await traer(); const vs = datos.vendedores;
+      res.innerHTML = !vs.length ? '<p class="muted">No hay salidas anotadas en Despacho en ese mes.</p>' :
+        `<div style="overflow-x:auto"><table class="t"><thead><tr><th>Vendedor</th><th>Días</th><th>Dif. kg</th><th>Faltante $</th><th>Sobrante $</th></tr></thead><tbody>
+        ${vs.map(v => `<tr><td>${esc(v.nombre)}</td><td>${v.nDias}</td><td>${n2(v.diferencia)}</td><td>${v.faltante ? clp(v.faltante) : '—'}</td><td>${v.sobrante ? clp(v.sobrante) : '—'}</td></tr>`).join('')}</tbody></table></div>
+        <p class="muted" style="margin:6px 0">Suma solo los días con todo el retorno anotado. El detalle día por día está en el Excel.</p>`;
+    } catch (er) { toast(er.message || 'No se pudo calcular el resumen.', true); }
     fin();
   };
 }
 /** Libro: RESUMEN (por vendedor, con total), POR DIA y POR PRODUCTO. */
 function libroKilosMes(d) {
   const wb = XLSX.utils.book_new(), vs = d.vendedores, ancho = a => a.map(w => ({ wch: w }));
+  const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], dmy = iso => iso.split('-').reverse().join('-');
   const cabR = ['Vendedor', 'Días contados', 'Salió kg', 'Volvió kg', 'Facturado kg', 'Diferencia kg', 'Faltante $', 'Sobrante $', 'Días con diferencia', 'Días sin todo el retorno (no suman)'];
   const filasR = vs.map(v => [v.nombre, v.nDias, v.salida, v.retorno, v.facturado, v.diferencia, v.faltante, v.sobrante, v.nDifDias, v.diasSinRetorno]);
   const ult = filasR.length + 1, sum = c => ({ t: 'n', f: 'SUM(' + c + '2:' + c + ult + ')', v: filasR.reduce((t, f) => t + f[c.charCodeAt(0) - 65], 0) });
   const wr = XLSX.utils.aoa_to_sheet([cabR].concat(filasR, [['TOTAL', sum('B'), sum('C'), sum('D'), sum('E'), sum('F'), sum('G'), sum('H'), sum('I'), sum('J')]]));
   wr['!cols'] = ancho([26, 12, 12, 12, 13, 14, 14, 14, 16, 22]); wr['!freeze'] = { ySplit: 1 };
   XLSX.utils.book_append_sheet(wb, wr, 'RESUMEN');
-  const filasD = []; vs.forEach(v => v.dias.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach(x => filasD.push([v.nombre, x.fecha.split('-').reverse().join('-'), x.salida, x.retorno, x.facturado, x.diferencia, x.pesos, x.completo ? 'Cuenta' : 'Falta retorno (' + x.sinRetorno + ' producto/s): no suma'])));
-  const wd = XLSX.utils.aoa_to_sheet([['Vendedor', 'Fecha', 'Salió kg', 'Volvió kg', 'Facturado kg', 'Diferencia kg', 'Diferencia $ (+ faltante / − sobrante)', 'Estado']].concat(filasD));
-  wd['!cols'] = ancho([26, 12, 12, 12, 13, 14, 22, 36]); wd['!freeze'] = { ySplit: 1 };
-  XLSX.utils.book_append_sheet(wb, wd, 'POR DIA');
-  const filasP = []; vs.forEach(v => v.productos.forEach(p => filasP.push([v.nombre, p.producto, p.salida, p.retorno, p.facturado, p.diferencia, p.pesos])));
-  const wp = XLSX.utils.aoa_to_sheet([['Vendedor', 'Producto', 'Salió', 'Volvió', 'Facturado', 'Diferencia', 'Diferencia $ (+ faltante / − sobrante)']].concat(filasP));
-  wp['!cols'] = ancho([26, 44, 11, 11, 11, 12, 22]); wp['!freeze'] = { ySplit: 1 };
-  XLSX.utils.book_append_sheet(wb, wp, 'POR PRODUCTO');
+  const usados = { RESUMEN: 1 };
+  vs.forEach(v => {
+    const filas = [[v.nombre.toUpperCase() + ' · cuadratura de kilos ' + d.mes.split('-').reverse().join('-')],
+      ['Salió ' + v.salida + ' kg · volvió ' + v.retorno + ' · facturado ' + v.facturado + ' · diferencia ' + v.diferencia + ' kg · faltante $' + v.faltante + ' · sobrante $' + v.sobrante + (v.diasSinRetorno ? ' · ' + v.diasSinRetorno + ' día(s) sin todo el retorno no suman' : '')], []];
+    const negr = [0];
+    v.dias.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach(x => {
+      const f = new Date(x.fecha + 'T12:00:00');
+      filas.push([DIAS[f.getDay()] + ' ' + dmy(x.fecha) + (x.completo ? '' : ' · FALTA RETORNO (' + x.sinRetorno + ' producto/s): no suma')]);
+      filas.push(['Producto', 'Salió', 'Volvió', 'Facturado', 'Diferencia', 'Diferencia $ (+ faltante / − sobrante)']);
+      const ini = filas.length + 1, det = x.detalle || [];
+      det.forEach(p => filas.push([p.producto, p.salida, p.retorno, p.facturado, p.diferencia, p.pesos]));
+      const fin = filas.length;
+      const tt = c => det.length ? { t: 'n', f: 'SUM(' + c + ini + ':' + c + fin + ')', v: det.reduce((t, p) => t + p[{ B: 'salida', C: 'retorno', D: 'facturado', E: 'diferencia', F: 'pesos' }[c]], 0) } : 0;
+      filas.push(['TOTAL DEL DÍA', tt('B'), tt('C'), tt('D'), tt('E'), tt('F')]); filas.push([]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(filas); ws['!cols'] = ancho([44, 11, 11, 12, 12, 24]);
+    let nom = v.nombre.replace(/[\\\/\?\*\[\]:]/g, ' ').trim().slice(0, 28) || 'Vendedor', k = 2, base = nom;
+    while (usados[nom.toUpperCase()]) nom = base.slice(0, 26) + ' ' + k++;
+    usados[nom.toUpperCase()] = 1; XLSX.utils.book_append_sheet(wb, ws, nom);
+  });
   return wb;
 }
 

@@ -15,7 +15,9 @@ function getKilosMes($token, $mes) {
                 'salida' => 0, 'retorno' => 0, 'facturado' => 0, 'diferencia' => 0, 'pesos' => 0, 'faltante' => 0, 'sobrante' => 0, 'nDias' => 0, 'nDifDias' => 0, 'diasSinRetorno' => 0];
             $completo = ($t['sinRetorno'] ?? 0) === 0;
             $vend[$u]['dias'][] = ['fecha' => $f, 'salida' => $k['salida'], 'retorno' => $k['retorno'], 'facturado' => $k['facturado'], 'diferencia' => $k['diferencia'],
-                'pesos' => $k['diferenciaPesos'], 'completo' => $completo, 'sinRetorno' => $t['sinRetorno'] ?? 0, 'sinPrecio' => $k['sinPrecio'] ?? []];
+                'pesos' => $k['diferenciaPesos'], 'completo' => $completo, 'sinRetorno' => $t['sinRetorno'] ?? 0, 'sinPrecio' => $k['sinPrecio'] ?? [],
+                'detalle' => array_values(array_map(fn($d) => ['producto' => $d['producto'], 'salida' => round($d['salida'] * 100) / 100, 'retorno' => round($d['retorno'] * 100) / 100,
+                    'facturado' => round($d['facturado'] * 100) / 100, 'diferencia' => round($d['diferencia'] * 100) / 100, 'pesos' => $d['monto']], $k['detalle'] ?? []))];
             if (!$completo) { $vend[$u]['diasSinRetorno']++; continue; }            // sin todo el retorno la diferencia no es real: no suma
             $v = &$vend[$u];
             $v['nDias']++; $v['salida'] += $k['salida']; $v['retorno'] += $k['retorno']; $v['facturado'] += $k['facturado']; $v['diferencia'] += $k['diferencia']; $v['pesos'] += $k['diferenciaPesos'];
