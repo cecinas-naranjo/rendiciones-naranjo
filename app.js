@@ -33,9 +33,9 @@ function cardRes(v, r) {
   if (v.depositoExceso) al.push(['bad', 'Depositó más que el efectivo', clp(v.depositoExceso)]);
   else if (v.depositoDif) al.push(['bad', 'El depósito no cuadra con los folios', '']);
   const hayBad = al.some(x => x[0] === 'bad');
-  const aviso = al.length ? `<span class="chip ${hayBad ? 'bad' : 'warn'}">${al.length} por revisar</span>` : '';
+  const aviso = al.length ? `<span class="chip ${hayBad ? 'bad' : 'warn'}">${al.length} alerta${al.length > 1 ? 's' : ''}</span>` : '';
   const alH = al.length ? `<details class="rsal2"><summary>Ver ${al.length === 1 ? 'la alerta' : 'las ' + al.length + ' alertas'}</summary>${al.map(([c, t, x]) => `<div class="rsa ${c}"><i></i><span>${esc(t)}</span><b>${esc(x)}</b></div>`).join('')}</details>` : '';
-  return `<div class="vcard rs clic${al.length ? (hayBad ? ' tbad' : ' twarn') : ''}" data-ver="${esc(v.vendedor)}" role="button" tabindex="0" aria-label="Ver detalle de ${esc(nomR(v))}"><div class="row"><b class="grow">${esc(nomR(v))}</b><span class="chips">${chips}${aviso}</span></div>
+  return `<div class="vcard rs clic" data-ver="${esc(v.vendedor)}" role="button" tabindex="0" aria-label="Ver detalle de ${esc(nomR(v))}"><div class="row"><b class="grow">${esc(nomR(v))}</b><span class="chips">${chips}${aviso}</span></div>
     <div class="rs3"><div><span>Venta</span><b>${clp(v.venta)}</b></div><div><span>Debe entregar</span><b>${clp(v.debeEntregar !== undefined ? v.debeEntregar : v.efectivoEntregar)}</b></div><div><span>Crédito</span><b>${clp(v.credito)}</b></div></div>${alH}</div>`;
 }
 const soloDigitos = v => Number(String(v).replace(/\D/g, '')) || 0;

@@ -1628,8 +1628,8 @@ details.dpl .dfolio{padding:6px 0}
 .rsal .chip{white-space:normal;line-height:1.25}
 
 /* v467: alertas del vendedor plegables */
-.vcard.rs.tbad{box-shadow:inset 3px 0 0 var(--bad)}
-.vcard.rs.twarn{box-shadow:inset 3px 0 0 #D9A300}
+/* v468: sin franja de color; tarjetas de una fila del mismo alto */
+.vcard.rs{align-self:stretch}
 .rsal2{margin-top:10px;border-top:1px solid #E6E3DF;padding-top:8px}
 .rsal2>summary{cursor:pointer;font-size:13px;color:var(--ink-2);list-style:none;display:flex;justify-content:space-between;align-items:center}
 .rsal2>summary::-webkit-details-marker{display:none}

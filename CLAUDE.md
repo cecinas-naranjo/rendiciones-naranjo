@@ -1860,3 +1860,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v467 — Alertas del vendedor: resumen en la cabecera y lista plegable (solo frontend: app.js, style.css, sw.js)
 - Pedido del dueño (mezcla de las opciones A y C): las chips de v466 se veían poco atractivas. Ahora la tarjeta del Resumen (`cardRes`) trae una chip «N por revisar» (roja si hay algo a revisar, ámbar si solo falta algo), franja de color a la izquierda (`.tbad`/`.twarn`, sombra interna fija) y bajo las cifras «Ver las N alertas» (`details.rsal2`) con filas punto de color + texto + valor a la derecha (`.rsa`). Tocar el plegable no abre la ficha (el click y el teclado de la tarjeta lo ignoran). Mismas reglas de v466. Solo sintaxis verificada.
+
+## v468 — Alertas del Resumen: mismo alto, sin franja roja y sin «por revisar» (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño: las tarjetas de una misma fila quedan del mismo alto (`.vcard.rs{align-self:stretch}`), se quitó la franja de color a la izquierda y el chip dice «N alertas» (antes «N por revisar», que se confundía con folios por revisar). Solo sintaxis verificada.
