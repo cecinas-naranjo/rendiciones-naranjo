@@ -1854,3 +1854,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v465 — Cuadratura de kilos del mes: una tabla por día (solo frontend: app.js, sw.js)
 - Pedido del dueño: el detalle día por día va como listado de tablas (la del 15-12, la del 16-12…), no una sola tabla con filtro. `kilosMesCard` arma una tabla por día (más reciente primero) con los vendedores como filas, estado y fila «TOTAL DEL DÍA» (solo suma los vendedores con retorno completo). Se quitó el selector de vendedor. Solo sintaxis verificada.
+
+## v466 — Alertas por vendedor en el Resumen (solo frontend: app.js, style.css, sw.js)
+- Pedido del dueño. Cada tarjeta del Resumen (`cardRes`) muestra bajo las cifras sus propias alertas (`.rsal`): ámbar «Falta registrar retorno (N productos)», «Falta contar el efectivo», «Falta reponer gastos $X», «N devoluciones sin cliente»; rojo «Revisar diferencia de kilos: faltan/sobran N kg», «Efectivo falta/sobra $X», «Depositó $X más que el efectivo», «El depósito no cuadra». Usa los mismos datos y reglas de «Antes de cerrar» (`resumen()`), sin cambios en el servidor. Se quitaron los chips sueltos «Falta/Sobra» y «Kilos» de arriba. Solo sintaxis verificada.

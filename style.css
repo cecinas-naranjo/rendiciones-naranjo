@@ -1622,3 +1622,7 @@ details.dpl .dfolio{padding:6px 0}
 
 /* v434: pasar un folio de Sin clasificar */
 .movsc{gap:8px;margin-top:6px;align-items:center}.movsc .btn{padding:6px 12px;font-size:13.5px}.movsc select{max-width:190px;padding:6px 8px;font-size:13.5px}
+
+/* v466: alertas por vendedor en la tarjeta del Resumen */
+.rsal{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.rsal .chip{white-space:normal;line-height:1.25}
