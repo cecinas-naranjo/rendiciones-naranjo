@@ -21,19 +21,21 @@ function cardRes(v, r) {
   const difCls = x => difClsR(x, r);
   const falta = v.efectivoContado !== null && v.efectivoContado !== undefined && v.efectivoDif;
   const chips = [v.pendientes ? `<button type="button" class="chip cu" data-detallar="${esc(v.vendedor)}" title="Detallar sus folios">${v.pendientes} por detallar ›</button>` : v.documentos ? '<span class="chip ok">Detallado</span>' : '<span class="chip">Sin folios</span>'].join('');
-  // v466: alertas del vendedor, a la vista en su tarjeta (rojo = revisar, ámbar = falta algo)
+  // v467: alertas del vendedor (rojo = revisar, ámbar = falta algo): resumen en la cabecera y lista plegable
   const kg = x => String(Math.round(Math.abs(x) * 100) / 100).replace('.', ',');
   const al = [];
-  if (v.sinRetorno) al.push(['warn', `Falta registrar retorno (${v.sinRetorno} producto${v.sinRetorno > 1 ? 's' : ''})`]);
-  if (r.hayDetalle && v.kilos.alerta) al.push(['bad', `Revisar diferencia de kilos: ${v.kilos.diferencia > 0 ? 'faltan' : 'sobran'} ${kg(v.kilos.diferencia)} kg`]);
-  if (falta) al.push(['bad', `Efectivo ${v.efectivoDif < 0 ? 'falta' : 'sobra'} ${clp(Math.abs(v.efectivoDif))}`]);
-  else if (v.efectivoContado === null && !v.pendientes && v.efectivoEntregar > 0) al.push(['warn', 'Falta contar el efectivo']);
-  if (v.gastoPorReponer > 0) al.push(['warn', `Falta reponer gastos ${clp(v.gastoPorReponer)}`]);
-  if (v.devSinCliente) al.push(['warn', `${v.devSinCliente} devolución${v.devSinCliente > 1 ? 'es' : ''} sin cliente`]);
-  if (v.depositoExceso) al.push(['bad', `Depositó ${clp(v.depositoExceso)} más que el efectivo`]);
-  else if (v.depositoDif) al.push(['bad', 'El depósito no cuadra con los folios']);
-  const alH = al.length ? `<div class="rsal">${al.map(([c, t]) => `<span class="chip ${c}">${esc(t)}</span>`).join('')}</div>` : '';
-  return `<div class="vcard rs clic" data-ver="${esc(v.vendedor)}" role="button" tabindex="0" aria-label="Ver detalle de ${esc(nomR(v))}"><div class="row"><b class="grow">${esc(nomR(v))}</b><span class="chips">${chips}</span></div>
+  if (v.sinRetorno) al.push(['warn', 'Falta registrar retorno', `${v.sinRetorno} producto${v.sinRetorno > 1 ? 's' : ''}`]);
+  if (r.hayDetalle && v.kilos.alerta) al.push(['bad', `Diferencia de kilos: ${v.kilos.diferencia > 0 ? 'faltan' : 'sobran'}`, `${kg(v.kilos.diferencia)} kg`]);
+  if (falta) al.push(['bad', `Efectivo ${v.efectivoDif < 0 ? 'falta' : 'sobra'}`, clp(Math.abs(v.efectivoDif))]);
+  else if (v.efectivoContado === null && !v.pendientes && v.efectivoEntregar > 0) al.push(['warn', 'Falta contar el efectivo', '']);
+  if (v.gastoPorReponer > 0) al.push(['warn', 'Falta reponer gastos', clp(v.gastoPorReponer)]);
+  if (v.devSinCliente) al.push(['warn', 'Devoluciones sin cliente', String(v.devSinCliente)]);
+  if (v.depositoExceso) al.push(['bad', 'Depositó más que el efectivo', clp(v.depositoExceso)]);
+  else if (v.depositoDif) al.push(['bad', 'El depósito no cuadra con los folios', '']);
+  const hayBad = al.some(x => x[0] === 'bad');
+  const aviso = al.length ? `<span class="chip ${hayBad ? 'bad' : 'warn'}">${al.length} por revisar</span>` : '';
+  const alH = al.length ? `<details class="rsal2"><summary>Ver ${al.length === 1 ? 'la alerta' : 'las ' + al.length + ' alertas'}</summary>${al.map(([c, t, x]) => `<div class="rsa ${c}"><i></i><span>${esc(t)}</span><b>${esc(x)}</b></div>`).join('')}</details>` : '';
+  return `<div class="vcard rs clic${al.length ? (hayBad ? ' tbad' : ' twarn') : ''}" data-ver="${esc(v.vendedor)}" role="button" tabindex="0" aria-label="Ver detalle de ${esc(nomR(v))}"><div class="row"><b class="grow">${esc(nomR(v))}</b><span class="chips">${chips}${aviso}</span></div>
     <div class="rs3"><div><span>Venta</span><b>${clp(v.venta)}</b></div><div><span>Debe entregar</span><b>${clp(v.debeEntregar !== undefined ? v.debeEntregar : v.efectivoEntregar)}</b></div><div><span>Crédito</span><b>${clp(v.credito)}</b></div></div>${alH}</div>`;
 }
 const soloDigitos = v => Number(String(v).replace(/\D/g, '')) || 0;
@@ -4052,8 +4054,8 @@ async function vResumen(m) {
   }).catch(() => {});
   $$('[data-detallar]', m).forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); S.vend = b.dataset.detallar; S.filtro = 'pend'; ir('folios'); });
   $$('[data-ver]', m).forEach(c => {
-    c.onclick = () => abrirVendedor(c.dataset.ver);
-    c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirVendedor(c.dataset.ver); } };
+    c.onclick = e => { if (e.target.closest('.rsal2')) return; abrirVendedor(c.dataset.ver); };
+    c.onkeydown = e => { if (e.target.closest('.rsal2')) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirVendedor(c.dataset.ver); } };
   });
   if ($('#impTodos')) $('#impTodos').onclick = () => imprimirInspeccion('');
   $$('[data-paso]', m).forEach(b => b.onclick = () => {
