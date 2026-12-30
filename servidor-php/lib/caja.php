@@ -128,9 +128,9 @@ function efectivoCajaChica($token, $fecha = '') {
     return array_merge(['fecha' => $fecha], efectivo_dia_cc($fecha));
 }
 function borrarCajaChica($token, $id = '') {
-    auth($token, ['RENDICION', 'SUPERVISOR']);
-    return con_candado(function () use ($id) {
-        foreach (leer('CAJA_CHICA') as $x) if ((string)$x['id'] === (string)$id) { borrar('CAJA_CHICA', [$x['_row']]); return ['ok' => true]; }
+    $u = auth($token, ['RENDICION', 'SUPERVISOR']);
+    return con_candado(function () use ($id, $u) {
+        foreach (leer('CAJA_CHICA') as $x) if ((string)$x['id'] === (string)$id) { papelera_guardar($u, 'CAJA_CHICA', $x); borrar('CAJA_CHICA', [$x['_row']]); return ['ok' => true]; }
         falla('No se encontró el movimiento.');
     });
 }
@@ -160,9 +160,9 @@ function guardarDepositoMonedas($token, $datos = []) {
     });
 }
 function borrarDepositoMonedas($token, $id = '') {
-    auth($token, ['RENDICION', 'SUPERVISOR']);
-    return con_candado(function () use ($id) {
-        foreach (leer('POZO_MONEDAS') as $x) if ((string)$x['id'] === (string)$id) { borrar('POZO_MONEDAS', [$x['_row']]); return ['ok' => true]; }
+    $u = auth($token, ['RENDICION', 'SUPERVISOR']);
+    return con_candado(function () use ($id, $u) {
+        foreach (leer('POZO_MONEDAS') as $x) if ((string)$x['id'] === (string)$id) { papelera_guardar($u, 'POZO_MONEDAS', $x); borrar('POZO_MONEDAS', [$x['_row']]); return ['ok' => true]; }
         falla('No se encontró el depósito.');
     });
 }

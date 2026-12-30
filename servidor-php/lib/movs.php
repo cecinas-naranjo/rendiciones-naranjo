@@ -98,7 +98,7 @@ function borrarMov($token, $tabla = '', $id = '') {
         if (!$r) return true;
         asegurar_abierta($r['fecha'], (string)($r['vendedor'] ?? $r['responsable'] ?? ''));
         if ($u['rol'] === 'VENDEDOR' && $r['registrado_por'] !== $u['usuario']) falla('Solo puedes borrar tus registros.');
-        borrar($tabla, [$r['_row']]); return true;
+        papelera_guardar($u, $tabla, $r); borrar($tabla, [$r['_row']]); return true;
     });
 }
 
@@ -364,6 +364,6 @@ function borrarDeposito($token, $id = '') {
         if (!$d) return true;
         asegurar_abierta($d['fecha'], (string)($d['vendedor'] ?? ''));
         if ($u['rol'] === 'VENDEDOR' && $d['vendedor'] !== $u['usuario']) falla('Solo puedes borrar tus depósitos.');
-        borrar('DEPOSITOS', [$d['_row']]); return true;
+        papelera_guardar($u, 'DEPOSITOS', $d); borrar('DEPOSITOS', [$d['_row']]); return true;
     });
 }

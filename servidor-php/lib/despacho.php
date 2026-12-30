@@ -191,10 +191,10 @@ function completarDevolucion($token, $id, $datos) {
     });
 }
 function borrarDevolucion($token, $id) {
-    auth($token, DEV_ROLES);
-    return con_candado(function () use ($id) {
+    $u = auth($token, DEV_ROLES);
+    return con_candado(function () use ($id, $u) {
         $r = dev_por_id($id); if (!$r) return true;
         asegurar_abierta($r['fecha']);
-        borrar('DEVOLUCIONES', [$r['_row']]); return true;
+        papelera_guardar($u, 'DEVOLUCIONES', $r); borrar('DEVOLUCIONES', [$r['_row']]); return true;
     });
 }

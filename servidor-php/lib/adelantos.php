@@ -222,7 +222,7 @@ function borrarAdelanto($token, $id = '') {
     return con_candado(function () use ($u, $id) {
         $a = adelanto_por_id($id); if (!$a) return true;
         if ($u['rol'] === 'VENDEDOR' && $a['vendedor'] !== $u['usuario']) falla('Este folio no es tuyo.');
-        deshacer_adelanto($a); borrar('ADELANTOS', [$a['_row']]); return true;
+        deshacer_adelanto($a); papelera_guardar($u, 'ADELANTOS', $a); borrar('ADELANTOS', [$a['_row']]); return true;
     });
 }
 /** El vendedor anotó menos que Mi DTE por una nota de crédito por hacer: aplica y deja la diferencia como línea NOTA_CREDITO. */

@@ -80,7 +80,7 @@ function borrarAnulacion($token, $id = '') {
         foreach (leer('ANULACIONES') as $a) if ((string)$a['id'] === (string)$id) {
             if ($u['rol'] === 'VENDEDOR' && $a['vendedor'] !== $u['usuario']) falla('Esta anulación no es tuya.');
             if ($a['estado'] !== 'PENDIENTE') falla('Esa anulación ya fue resuelta; pide a supervisión que la revise.');
-            asegurar_abierta($a['fecha']); borrar('ANULACIONES', [$a['_row']]); return true; }
+            asegurar_abierta($a['fecha']); papelera_guardar($u, 'ANULACIONES', $a); borrar('ANULACIONES', [$a['_row']]); return true; }
         return true;
     });
 }

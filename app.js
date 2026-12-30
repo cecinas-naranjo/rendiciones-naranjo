@@ -1436,7 +1436,11 @@ function abrirAnotados(vend, alCerrar) {
     const f = e.target.closest('.dfila'); if (!f) return; const id = f.dataset.id;
     if (e.target.closest('[data-ed]')) { const it = datos.find(x => String(x.id) === String(id)); if (it) abrirAdelanto(vend, () => { cambios = true; cargar(); }, it); return; }
     const nc = e.target.closest('[data-nc]'); if (nc) { nc.disabled = true; try { const r = await api('aplicarAdelantoConNC', S.sess.token, id); cambios = true; toast('Listo: ' + clp(r.diferencia) + ' quedó como nota de crédito por emitir.'); await cargar(); } catch (x) { toast(x.message || 'No se pudo', true); nc.disabled = false; } return; }
-    const b = e.target.closest('[data-del]'); if (!b) return; b.disabled = true;
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    const it = datos.find(x => String(x.id) === String(id)) || {};
+    const ya = it.estado === 'APLICADO';
+    if (!await confirmarHoja('¿Quitar este folio anotado?', `<b>${esc(it.tipo || '')} ${esc(it.folio || '')}</b>${it.monto ? ' · <b>' + clp(it.monto) + '</b>' : ''}<br>${ya ? 'Ya se detalló con lo que anotaste: al quitarlo, el folio vuelve a «por detallar» y se borran sus pagos.' : 'Se saca de tu lista de folios anotados.'}<br>Si te equivocas, la oficina lo puede recuperar.`, 'Sí, quitar')) return;
+    b.disabled = true;
     try { await api('borrarAdelanto', S.sess.token, id); cambios = true; await cargar(); } catch (x) { toast(x.message || 'No se pudo', true); b.disabled = false; } };
   // v225: cobranza, gastos y depósitos que registró ese día
   (async () => {
@@ -1516,7 +1520,9 @@ function abrirAnulacion(vend, docs, alCerrar) {
         ${(x.lineas || []).length ? `<div class="muted">${x.lineas.map(l => esc(l.producto || (prods.find(p => String(p.codigo) === String(l.codigo)) || {}).nombre || l.codigo) + ' ' + nk(l.cantidad)).join(' · ')}</div>` : ''}
         <div class="dvst ${c}">${t}</div>${x.nota ? `<div class="muted">${esc(x.nota)}</div>` : ''}</span>${x.estado === 'PENDIENTE' ? '<button class="btn ghost sm" data-del type="button">Quitar</button>' : ''}</div>`; }).join('') : '';
   }
-  $('#anL', ov).onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; b.disabled = true;
+  $('#anL', ov).onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return;
+    if (!await confirmarHoja('¿Quitar esta solicitud de anulación?', 'Se cancela el aviso a la oficina. Si te equivocas, la oficina lo puede recuperar.', 'Sí, quitar')) return;
+    b.disabled = true;
     try { await api('borrarAnulacion', S.sess.token, b.closest('.dfila').dataset.id); cambios = true; olvidarCache(false); await lista(); } finally { b.disabled = false; } };
   $('#anS', ov).onclick = async () => {
     const f = $('#anF', ov).value.trim(), d = keyDoc(); if (!f) return toast('Escribe el N° del folio.', true);
@@ -4250,6 +4256,25 @@ function libroReporte(r) {
   XLSX.utils.book_append_sheet(wb, wk, 'KILOS POR PRODUCTO');
   return wb;
 }
+/** v476: borrados recientes (adelantos, cobranza, gastos, depósitos…) que se pueden recuperar. */
+async function papeleraCard(box) {
+  box.innerHTML = '<b style="font-size:17px">BORRADOS RECIENTES</b><p class="muted" style="margin:4px 0 10px">Lo que alguien quitó por error se puede recuperar (últimos 30 días).</p><div id="papL" class="muted">Cargando…</div>';
+  const L = $('#papL', box);
+  async function cargar() {
+    let ls = []; try { ls = await api('listarBorrados', S.sess.token, 30); } catch (e) { L.textContent = e.message || 'No se pudo cargar.'; return; }
+    L.className = '';
+    L.innerHTML = ls.length ? ls.map(x => `<div class="dfila" style="align-items:center;flex-wrap:wrap" data-k="${esc(x.clave)}"><span class="grow"><b>${esc(x.tipo)}</b> · ${esc(x.detalle)}${x.vendedor ? ' · ' + esc(x.vendedor) : ''}
+      <div class="muted" style="font-size:13px">${x.fecha ? 'del ' + esc(fcorta(x.fecha)) + ' · ' : ''}lo quitó ${esc(x.quien)} el ${esc(fcorta(String(x.cuando).slice(0, 10)))} ${esc(String(x.cuando).slice(11, 16))}</div></span><button class="btn ghost sm" data-rec type="button">Recuperar</button></div>`).join('') : '<div class="muted">No hay nada borrado en los últimos 30 días.</div>';
+  }
+  L.onclick = async e => {
+    const b = e.target.closest('[data-rec]'); if (!b) return; const f = b.closest('.dfila');
+    if (!await confirmarHoja('¿Recuperar este registro?', f.querySelector('.grow').innerHTML, 'Sí, recuperar')) return;
+    b.disabled = true;
+    try { const r = await api('recuperarBorrado', S.sess.token, f.dataset.k); olvidarCache(false); toast('Recuperado: ' + r.tipo.toLowerCase()); await cargar(); }
+    catch (x) { toast(x.message || 'No se pudo recuperar', true); b.disabled = false; }
+  };
+  cargar();
+}
 async function vInformes(m) {
   const hoy = hoyCL();
   render(m, `<h2>Informes</h2>
@@ -4260,7 +4285,9 @@ async function vInformes(m) {
       <p class="muted" style="margin:4px 0 10px">Último precio facturado en Mi DTE de cada producto, ordenado por categoría (una hoja por categoría). Si un producto no se ha facturado, queda el precio de referencia.</p>
       <button class="btn cu" id="ipb">Descargar Excel</button></div>
     <div class="card" id="kgm" style="margin-top:12px"></div>
-    <div class="card" id="nbx" style="margin-top:12px"></div>`);
+    <div class="card" id="nbx" style="margin-top:12px"></div>
+    ${S.sess.rol === 'GERENCIA' ? '' : '<div class="card" id="pap" style="margin-top:12px"></div>'}`);
+  if ($('#pap', m)) papeleraCard($('#pap', m));
   kilosMesCard($('#kgm', m));
   nuboxCard($('#nbx', m));
   $('#ipb', m).onclick = async e => {
@@ -4731,7 +4758,7 @@ async function vMov(m, tabla) {
     if (ed) { const r = filas.find(x => String(x.id) === String(ed)); if (r) editarCobranza(r, async () => { olvidarCache(true); purgarListas(); lista(await api('listarMov', S.sess.token, tabla, S.fecha)); }); return; }
     const id = e.target.dataset.id; if (!id) return;
     const rg = filas.find(x => String(x.id) === String(id));
-    if (!await confirmarHoja('¿Borrar este registro?', rg ? `<b>${esc(rg.cliente || rg.concepto || rg.proveedor || 'Registro')}</b>${rg.folio ? ' · folio ' + esc(rg.folio) : ''}${rg.monto ? ' · <b>' + clp(rg.monto) + '</b>' : ''}<br>Esta acción no se puede deshacer.` : 'Esta acción no se puede deshacer.', 'Sí, borrar')) return;
+    if (!await confirmarHoja('¿Borrar este registro?', rg ? `<b>${esc(rg.cliente || rg.concepto || rg.proveedor || 'Registro')}</b>${rg.folio ? ' · folio ' + esc(rg.folio) : ''}${rg.monto ? ' · <b>' + clp(rg.monto) + '</b>' : ''}<br>Si te equivocas, la oficina lo puede recuperar.` : 'Si te equivocas, la oficina lo puede recuperar.', 'Sí, borrar')) return;
     await api('borrarMov', S.sess.token, tabla, id); lista(await api('listarMov', S.sess.token, tabla, S.fecha)); };
   // cobranza con cheque: se piden sus datos y el banco pasa a ser el del cheque
   const mf = $('#m_forma'), mch = $('#mch');
