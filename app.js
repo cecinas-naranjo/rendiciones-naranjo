@@ -212,7 +212,7 @@ function olvidarCache(todo) {
 const claveApi = (fn, args) => fn + '|' + JSON.stringify(args);
 /* v135: tras guardar o borrar algo, las listas que muestran ese dato se piden de nuevo al servidor (no se usa la copia guardada, que aún no lo trae:
    por eso antes «Cobrado hoy»/«Gastos» no mostraban lo recién registrado y al agregar otro aparecía el anterior). */
-const LISTAS_TRAS_ESCRIBIR = /^(getCajaChica|getPozoMonedas|listarMov|porCobrar|efectivoParaDepositar|listarDevoluciones|getConteoEfectivo|listarAdelantos|listarAnulaciones|anulacionesPendientes)\|/;
+const LISTAS_TRAS_ESCRIBIR = /^(getDespacho|getCajaChica|getPozoMonedas|listarMov|porCobrar|efectivoParaDepositar|listarDevoluciones|getConteoEfectivo|listarAdelantos|listarAnulaciones|anulacionesPendientes)\|/;
 const ESCRITURAS_DE_LISTA = new Set(['guardarCajaChica', 'borrarCajaChica', 'guardarDepositoMonedas', 'borrarDepositoMonedas', 'guardarMov', 'borrarMov', 'editarCobranza', 'guardarCobro', 'guardarDeposito', 'guardarDevolucion', 'borrarDevolucion', 'adelantarFolio', 'borrarAdelanto', 'editarAdelanto', 'solicitarAnulacion', 'borrarAnulacion', 'guardarConteoEfectivo']);
 /* v315: sin internet NO se borra la copia (queda marcada vieja y se le superpone lo pendiente): así Cobranza etc. siguen abriendo en ruta.
    Con internet se borra para pedir lo fresco y se vuelve a precargar por detrás, para que la copia exista si después se pierde la señal. */
