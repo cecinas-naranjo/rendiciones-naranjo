@@ -122,6 +122,7 @@ function validar_adelanto(array $u, $fecha, $tipo, $folio, $monto, $pagos, $vend
     if (count(array_filter($ls, fn($x) => $x['forma'] === 'NOTA_CREDITO')) > 1) falla('Solo puede haber una nota de crédito por folio.');
     if (array_sum(array_map(fn($p) => $p['monto'], $ls)) !== $m) falla('Los pagos no suman el monto del folio ($' . $m . ').');
     if (!preg_match('/bol/i', (string)$tipo)) $cli = ['cliente' => '', 'rut' => ''];
+    elseif (trim((string)$cli['cliente']) === '') falla('La boleta necesita la razón social del cliente: elige a quién corresponde.');   // v477
     return ['v' => $v, 'fecha' => $fecha, 't' => $t, 'f' => $f, 'm' => $m, 'ls' => $ls, 'key' => folio_key($t, $f), 'cliente' => $cli['cliente'], 'rut' => $cli['rut']];
 }
 function reg_adelanto(array $p, string $id): array {

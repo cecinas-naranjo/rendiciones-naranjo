@@ -40,7 +40,7 @@ P=lambda f,m,b='': [{'forma':f,'monto':m,'banco':b}]
 r=api('adelantarFolio',tiv,F,'Factura','2001',100000,P('EFECTIVO',100000)); chk('día ya importado y folio ausente → REVISAR con motivo',r['ok'] and r['data']['estado']=='REVISAR' and 'no aparece' in r['data']['nota'],r)
 r=api('adelantarFolio',tiv,F,'Factura','123456',1000,P('EFECTIVO',1000)); chk('folio de 6 dígitos se rechaza',not r['ok'] and 'máximo 5' in r['error'],r)
 r=api('adelantarFolio',tiv,F,'Factura','2002',100000,P('EFECTIVO',100000)); chk('2002 anotado',r['ok'])
-r=api('adelantarFolio',tiv,F,'Boleta','2003',100000,P('EFECTIVO',100000)); chk('2003 anotado como boleta (tipo errado)',r['ok'])
+r=api('adelantarFolio',tiv,F,'Boleta','2003',100000,P('EFECTIVO',100000),'','CLIENTE X','55555555-5'); chk('2003 anotado como boleta (tipo errado)',r['ok'])
 r=api('adelantarFolio',tiv,F,'Boleta','2004',80000,P('EFECTIVO',80000),'','don lucho','11111111-1'); chk('2004 boleta con cliente',r['ok'])
 r=api('adelantarFolio',tiv,F,'Factura','2005',50000,P('EFECTIVO',30000)); chk('pagos que no suman se rechazan',not r['ok'] and 'no suman' in r['error'],r)
 r=api('adelantarFolio',tiv,F,'Factura','2006',50000,P('EFECTIVO',50000)); chk('2006 anotado (nunca llega)',r['ok'])

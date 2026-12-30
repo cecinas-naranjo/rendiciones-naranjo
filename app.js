@@ -1224,7 +1224,7 @@ async function elegirClienteBoleta(alElegir) {
 /** Botón «Indicar cliente» del detalle de un folio que es boleta genérica. Devuelve el HTML; engancharClienteBoleta lo activa. */
 function htmlClienteBoleta(d) {
   if (!esBoletaGen(d)) return '';
-  return `<div class="cbol" style="margin:6px 0 2px"><button type="button" class="btn ghost sm" id="cbB">+ Indicar a quién corresponde la boleta</button></div>`;
+  return `<div class="cbol" style="margin:6px 0 2px"><button type="button" class="btn ghost sm" id="cbB">Elegir a quién corresponde la boleta (obligatorio)</button></div>`;
 }
 function engancharClienteBoleta(ov, d, cerrada) {
   const b = $('#cbB', ov); if (!b) return;
@@ -1288,7 +1288,7 @@ function abrirAdelanto(vend, alCerrar, edit) {
     <div class="adp" id="adp2"><div class="adh"><i>2</i>Número y monto</div>
       <div class="grid g2"><label class="f" style="margin:0">N° de folio<input class="in n" id="adF" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="Ej: 57443"></label>
         <label class="f" style="margin:0">Monto total $<input class="in n" id="adM" inputmode="numeric" autocomplete="off" placeholder="Total del documento"></label></div>
-      <div id="adCl" hidden style="margin-top:8px"><button type="button" class="adnc" id="adClB">+ Indicar a quién corresponde la boleta</button><div id="adClN" class="muted" style="margin-top:4px"></div></div>
+      <div id="adCl" hidden style="margin-top:8px"><button type="button" class="adnc" id="adClB">Elegir a quién corresponde la boleta (obligatorio)</button><div id="adClN" class="muted" style="margin-top:4px"></div></div>
       <button type="button" class="adnc" id="adNcB">+ Lleva nota de crédito</button>
       <div id="adNcW" hidden style="margin-top:6px"><label class="f" style="margin:0">Monto de la nota de crédito $<input class="in n" id="adN" inputmode="numeric" autocomplete="off"></label><div class="muted" id="adNi" style="margin-top:4px"></div><div id="adNcD" style="margin-top:8px"></div></div></div>
     <div class="adp" id="adp3"><div id="adPW"><div class="adh"><i>3</i>¿Cómo pagó el cliente?</div>
@@ -1342,8 +1342,8 @@ function abrirAdelanto(vend, alCerrar, edit) {
   $('#adPg', ov).addEventListener('change', e => { const bx = e.target.closest('.adln'); if (bx && e.target.dataset.c) lineas[Number(bx.dataset.i)].ch[e.target.dataset.c] = e.target.value; });
   $('#adM', ov).addEventListener('input', pintarNC);
   $('#adMas', ov).onclick = () => { if (lineas.length === 1) { const t = aPagar(); if (t && !lineas[0].monto) lineas[0].monto = String(t); } lineas.push({ forma: '', banco: '', monto: '', ch: {} }); pintarPagos(); };
-  const pintarCli = () => { $('#adCl', ov).hidden = tipo !== 'Boleta'; $('#adClB', ov).textContent = cli ? '− Quitar el cliente' : '+ Indicar a quién corresponde la boleta';
-    $('#adClN', ov).innerHTML = cli ? 'Cliente: <b>' + esc(cli.nombre) + '</b>' + (cli.rut ? ' · ' + esc(cli.rut) : '') : 'Mi DTE trae las boletas sin nombre; así queda el cliente en el folio.'; };
+  const pintarCli = () => { $('#adCl', ov).hidden = tipo !== 'Boleta'; $('#adClB', ov).textContent = cli ? '− Quitar el cliente' : 'Elegir a quién corresponde la boleta (obligatorio)';
+    $('#adClN', ov).innerHTML = cli ? 'Cliente: <b>' + esc(cli.nombre) + '</b>' + (cli.rut ? ' · ' + esc(cli.rut) : '') : 'Toda boleta lleva la razón social del cliente.'; };
   $('#adClB', ov).onclick = () => { if (cli) { cli = null; pintarCli(); } else elegirClienteBoleta(c => { cli = c; pintarCli(); }); };
   $('#adT', ov).onclick = e => { const b = e.target.closest('button'); if (b) { tipo = b.dataset.t; if (tipo !== 'Boleta') cli = null; pintarCli(); $$('#adT button', ov).forEach(y => y.classList.toggle('on', y.dataset.t === tipo)); pasos(); } };
   async function lista() {
@@ -1362,6 +1362,7 @@ function abrirAdelanto(vend, alCerrar, edit) {
     if (ncOn && !nc) return toast('Escribe el monto de la nota de crédito o quítala.', true);
     if (nc > m) return toast('La nota de crédito no puede ser mayor al total.', true);
     let ncd = null; if (nc) { const r = leerNC($('#adNcD .ncdet', ov)); if (r.error) return toast(r.error, true); ncd = r.nc; }
+    if (tipo === 'Boleta' && !cli) return toast('La boleta necesita la razón social: toca «Elegir a quién corresponde la boleta».', true);
     const pagos = [];
     for (let i = 0; ap > 0 && i < lineas.length; i++) { const l = lineas[i];
       if (!l.forma) return toast(lineas.length > 1 ? 'Elige la forma del pago ' + (i + 1) + '.' : 'Elige cómo pagó.', true);
@@ -1713,6 +1714,7 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
     if (lineas.some(l => (l.forma === 'TRANSFERENCIA' || l.forma === 'DEP_EFECTIVO') && !l.banco)) return toast('Indica a qué banco llegó la transferencia o depósito.', true);
     for (const c of $$('.lch', ls)) { const r = leerCheque(c); if (r.error) return toast(r.error, true); Object.assign(lineas[c.dataset.i], r.datos); }
     let ncx = null; if (lineas.some(l => l.forma === 'NOTA_CREDITO')) { const r = leerNC($('.ncdet', ov)); if (r.error) return toast(r.error, true); ncx = r.nc; }
+    if (esBoletaGen(d)) return toast('Esta boleta no tiene razón social: toca «Elegir a quién corresponde la boleta» arriba.', true);
     ok.disabled = true;
     try {
       const ls = lineas.map(l => Object.assign({ forma: l.forma, banco: l.banco, monto: soloDigitos(l.monto), referencia: l.referencia || '' },
@@ -1820,6 +1822,7 @@ function abrirDetalle(d, estadoDia, alGuardar, siguiente, ovPrevio) {
   let forma = null;
   // Sin esperas: el folio se marca al instante y se guarda por detrás (en orden), mientras ya se detalla el siguiente.
   const guardar = (f, banco, cheque) => {
+    if (esBoletaGen(d)) return toast('Esta boleta no tiene razón social: toca «Elegir a quién corresponde la boleta» arriba.', true);
     if (banco && f === 'TRANSFERENCIA') try { localStorage.setItem('rn_banco_' + S.sess.usuario, banco); } catch (e) {}
     const lineas = [Object.assign({ forma: f, banco: banco || '', monto, referencia: '' }, cheque || {})];
     alGuardar(Object.assign({}, d, { estado: 'DETALLADO', pagos: lineas, pagado: monto, diferencia: d.total - monto - aprob, detalladoPor: S.sess.rol === 'VENDEDOR' ? '' : S.sess.nombre }));
@@ -5097,7 +5100,11 @@ async function vNotasCredito(m) {
   const FIL = { pend: ['Por emitir', x => x.estado === 'POR_EMITIR'], emi: ['Ya emitidas', x => x.estado === 'EMITIDA'], todas: ['Todas', () => true] };
   render(m, `<h2>Notas de crédito</h2><p class="lead" style="margin:0 0 12px">Se juntan por cliente para emitirlas en Mi DTE a fin de mes.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><label class="muted" style="display:flex;gap:6px;align-items:center">Mes <input type="month" class="in" id="ncm" value="${mes}" max="${mes0}" style="width:auto"></label>
-      <button class="btn ghost" id="ncx">Descargar Excel</button></div>
+      <button class="btn ghost" id="ncx">Descargar Excel</button>
+      ${S.sess.rol === 'GERENCIA' ? '' : '<button class="btn cu" id="ncs">Subir las NC emitidas en Mi DTE</button><input type="file" id="ncfi" accept=".xlsx,.xls,.csv" class="sr">'}</div>
+    ${(r.sinAnotar || []).length ? `<details class="mas" style="margin:0 0 12px"><summary>${r.sinAnotar.length} NC emitida${r.sinAnotar.length === 1 ? '' : 's'} en Mi DTE que ningún vendedor anotó · ${clp(r.sinAnotar.reduce((a, x) => a + x.total, 0))}</summary>
+      <div class="muted" style="margin:6px 0">Se subieron de Mi DTE pero no calzan con ninguna nota anotada en un folio. Quedan guardadas aquí; no cambian ninguna venta.</div>
+      ${r.sinAnotar.map(x => `<div class="row" style="gap:10px;padding:5px 0;border-top:1px solid var(--line,#e5e2de)"><span class="grow">NC ${esc(x.folio)} <span class="muted">· ${fcorta(x.fecha)} · ${esc(x.cliente)} ${esc(x.rut)}</span></span><b>${clp(x.total)}</b></div>`).join('')}</details>` : ''}
     <div class="kpis"><div><span>Por emitir</span><b>${clp(suma(pend))}</b><small>${pend.length} nota${pend.length === 1 ? '' : 's'} · ${new Set(pend.map(x => x.rut || x.cliente)).size} cliente(s)</small></div>
       <div><span>Ya emitidas</span><b>${clp(suma(emi))}</b><small>${emi.length} nota${emi.length === 1 ? '' : 's'}</small></div></div>
     <div class="row" style="margin:14px 0 8px;flex-wrap:wrap"><div class="seg" id="ncf">${Object.keys(FIL).map(k => `<button type="button" data-f="${k}" class="${k === fil ? 'on' : ''}">${FIL[k][0]} <small>${todos.filter(FIL[k][1]).length}</small></button>`).join('')}</div>
@@ -5133,6 +5140,28 @@ async function vNotasCredito(m) {
   };
   $('#nce').onclick = () => marcar($('#ncf2').value.trim());
   $('#ncv').onclick = () => marcar('');
+  /** v477: sube Ventas Diarias de Mi DTE con las NC emitidas a fin de mes; la app las guarda y las une con las anotadas (por RUT y monto). */
+  if ($('#ncs')) {
+    $('#ncs').onclick = () => $('#ncfi').click();
+    $('#ncfi').onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      const b = $('#ncs'), fin = botonOcupado(b, 'Leyendo…');
+      try {
+        await cargarXLSX(); const lib = leerLibro(await f.arrayBuffer());
+        if (lib.tipo !== 'dte') throw new Error('Sube el informe «Ventas Diarias» de Mi DTE (el que trae las notas de crédito con su folio y total).');
+        const filas = lib.filas.filter(x => /nota de cr/i.test(String(x.Documento || ''))).map(x => ({ folio: x.Folio, fecha: isoFecha(x.Fecha), total: Math.abs(Number(x.Total) || 0), rut: x.RUT, cliente: x['Nombre Cliente'] }));
+        if (!filas.length) throw new Error('Ese archivo no trae notas de crédito.');
+        const vp = await api('cargarNCEmitidas', S.sess.token, filas, false);
+        const li = (xs, vacio) => xs.length ? xs.slice(0, 12).map(x => `<div style="padding:3px 0">NC ${esc(x.folio)} · ${esc(x.cliente)} · <b>${clp(x.total)}</b>${x.lineas > 1 ? ` <span class="muted">(${x.lineas} folios)</span>` : ''}${x.ambigua ? ' <span class="muted">(hay varias combinaciones posibles)</span>' : ''}</div>`).join('') + (xs.length > 12 ? `<div class="muted">y ${xs.length - 12} más…</div>` : '') : `<div class="muted">${vacio}</div>`;
+        const ok = await confirmarHoja('Notas de crédito emitidas', `<div><b>${vp.total}</b> nota${vp.total === 1 ? '' : 's'} de crédito en el archivo${vp.yaEstaban ? ` (${vp.yaEstaban} ya estaban cargadas)` : ''}.</div>
+          <div style="margin-top:10px"><b>Calzan con lo anotado por los vendedores (${vp.calzan.length}):</b>${li(vp.calzan, 'Ninguna.')}</div>
+          <div style="margin-top:10px"><b>Nadie las anotó (${vp.sinAnotar.length}):</b>${li(vp.sinAnotar, 'Ninguna.')}<div class="muted" style="margin-top:4px">Quedan guardadas; no cambian ninguna venta.</div></div>`, 'Guardar');
+        if (!ok) return;
+        const r2 = await api('cargarNCEmitidas', S.sess.token, filas, true);
+        toast(`Guardadas ${r2.total - r2.yaEstaban} nota(s). ${r2.lineasMarcadas} anotada(s) marcadas como emitidas.`); olvidarCache(true); ir('notascred', true);
+      } catch (x) { toast(x.message || String(x), true); } finally { fin(); }
+    };
+  }
   $('#ncx').onclick = async () => {
     if (!todos.length) return toast('No hay notas de crédito en este mes.', true);
     await cargarXLSX(); const wb = XLSX.utils.book_new();

@@ -11,7 +11,7 @@ def chk(n,c,x=''):
     global ok; print('OK   ' if c else 'FALLA',n,'' if c else x); ok&=bool(c)
 tok=api('login','ADMIN','Clave2026')['data']['token']; tiv=api('login','IVAN','1234')['data']['token']
 F='2027-04-05'
-r=api('adelantarFolio',tiv,F,'Boleta','88001',15000,[{'forma':'EFECTIVO','monto':15000}]); chk('anota adelanto',r['ok'],r); aid=r['data']['id']
+r=api('adelantarFolio',tiv,F,'Factura','88001',15000,[{'forma':'EFECTIVO','monto':15000}]); chk('anota adelanto',r['ok'],r); aid=r['data']['id']
 chk('vendedor borra su adelanto',api('borrarAdelanto',tiv,aid)['ok'])
 chk('ya no está en la lista',not any(x['id']==aid for x in api('listarAdelantos',tiv,F)['data']))
 chk('vendedor no ve la papelera',not api('listarBorrados',tiv)['ok'])

@@ -225,11 +225,8 @@ function marcarCheque($token, $claves = [], $estado = '', $fecha = '', $obs = ''
 }
 
 /* ---------- notas de crédito por emitir ---------- */
-function listarNotasCredito($token, $desde = '', $hasta = '') {
-    auth($token, ['RENDICION', 'SUPERVISOR', 'ADMIN', 'GERENCIA']);
-    $desde = norm_fecha($desde); $hasta = norm_fecha($hasta);
-    if (!$desde || !$hasta || $desde > $hasta) falla('Elige un período válido.');
-    if (suma_dias($desde, 400) < $hasta) falla('El período puede ser de hasta 13 meses.');
+/** Filas de notas de crédito anotadas por los vendedores (líneas NOTA_CREDITO de PAGOS) entre dos fechas, con su estado. */
+function nc_filas(string $desde, string $hasta): array {
     $docs = []; foreach (leer('DOCUMENTOS') as $d) $docs[$d['folio_key']] = $d;
     $nom = []; foreach (leer('USUARIOS') as $u) $nom[$u['usuario']] = $u['nombre'] ?: $u['usuario'];
     $em = []; foreach (leer('NC_EMITIDAS') as $e) $em[$e['clave']] = $e;
@@ -245,7 +242,81 @@ function listarNotasCredito($token, $desde = '', $hasta = '') {
             'ncFolio' => $e ? (string)$e['nc_folio'] : '', 'fechaEmision' => $e ? norm_fecha($e['fecha']) : ''];
     }
     usort($filas, fn($a, $b) => strcmp((string)$a['cliente'], (string)$b['cliente']) ?: strcmp($a['fecha'], $b['fecha']) ?: strcmp((string)$a['folio'], (string)$b['folio']));
-    return ['desde' => $desde, 'hasta' => $hasta, 'filas' => $filas];
+    return $filas;
+}
+function nc_dte_leer(): array { return json_decode((string)config_leer('NC_DTE'), true) ?: []; }
+function listarNotasCredito($token, $desde = '', $hasta = '') {
+    auth($token, ['RENDICION', 'SUPERVISOR', 'ADMIN', 'GERENCIA']);
+    $desde = norm_fecha($desde); $hasta = norm_fecha($hasta);
+    if (!$desde || !$hasta || $desde > $hasta) falla('Elige un período válido.');
+    if (suma_dias($desde, 400) < $hasta) falla('El período puede ser de hasta 13 meses.');
+    // v477: NC emitidas en Mi DTE (subidas a fin de mes) que ningún vendedor había anotado, con fecha dentro del período
+    $sin = [];
+    foreach (nc_dte_leer() as $x) if (empty($x['claves']) && $x['fecha'] >= $desde && $x['fecha'] <= $hasta) $sin[] = $x;
+    usort($sin, fn($a, $b) => strcmp($a['fecha'], $b['fecha']) ?: strcmp((string)$a['folio'], (string)$b['folio']));
+    return ['desde' => $desde, 'hasta' => $hasta, 'filas' => nc_filas($desde, $hasta), 'sinAnotar' => $sin];
+}
+/** Une cada NC emitida en Mi DTE con las notas por emitir del mismo RUT: una sola línea con el mismo monto o varias que sumen justo. */
+function nc_calzar(array $ncs, array $pend): array {
+    $porRut = []; foreach ($pend as $i => $p) $porRut[rut_cuerpo($p['rut'])][] = $i;
+    $usado = []; $res = [];
+    usort($ncs, fn($a, $b) => strcmp($a['fecha'], $b['fecha']) ?: strcmp($a['folio'], $b['folio']));
+    foreach ($ncs as $n) {
+        $r = rut_cuerpo($n['rut']); $cand = array_values(array_filter($porRut[$r] ?? [], fn($i) => empty($usado[$i]))); $sel = null; $amb = false;
+        if ($r !== '' && $cand) {
+            foreach ($cand as $i) if ($pend[$i]['monto'] === $n['total']) { $sel = [$i]; break; }
+            if (!$sel && count($cand) >= 2 && count($cand) <= 16) {
+                $sols = []; $busca = function ($k, $resta, $acum) use (&$busca, &$sols, $cand, $pend) {
+                    if (count($sols) > 1) return;
+                    if ($resta === 0 && $acum) { $sols[] = $acum; return; }
+                    if ($k >= count($cand) || $resta < 0) return;
+                    $busca($k + 1, $resta - $pend[$cand[$k]]['monto'], array_merge($acum, [$cand[$k]]));
+                    $busca($k + 1, $resta, $acum);
+                };
+                $busca(0, $n['total'], []);
+                if (count($sols) === 1) $sel = $sols[0]; elseif (count($sols) > 1) $amb = true;
+            }
+        }
+        if ($sel) foreach ($sel as $i) $usado[$i] = 1;
+        $res[] = $n + ['claves' => $sel ? array_map(fn($i) => $pend[$i]['clave'], $sel) : [], 'ambigua' => $amb];
+    }
+    return $res;
+}
+function rut_cuerpo($r): string { $d = preg_replace('/[^0-9kK]/', '', (string)$r); if ($d === '') return ''; return ltrim(strtoupper(substr($d, 0, -1)), '0'); }
+/** v477: sube las notas de crédito emitidas en Mi DTE (Ventas Diarias de fin de mes). NO crea documentos ni cambia ninguna venta: solo las guarda y marca como emitidas las anotadas que calzan. */
+function cargarNCEmitidas($token, $filas = [], $aplicar = false) {
+    $u = auth($token, ['RENDICION', 'SUPERVISOR', 'ADMIN']);
+    $ncs = []; $malas = 0;
+    foreach ((array)$filas as $f) {
+        $folio = ltrim(preg_replace('/\D/', '', (string)($f['folio'] ?? '')), '0'); $fecha = norm_fecha($f['fecha'] ?? ''); $total = (int)round(num($f['total'] ?? 0));
+        if ($folio === '' || !$fecha || $total <= 0) { $malas++; continue; }
+        $ncs[$folio] = ['folio' => $folio, 'fecha' => $fecha, 'rut' => trim((string)($f['rut'] ?? '')), 'cliente' => trim((string)($f['cliente'] ?? '')), 'total' => $total];
+    }
+    if (!$ncs) falla('No encontré notas de crédito en el archivo. Sube el informe «Ventas Diarias» de Mi DTE del día o los días en que las emitieron.');
+    $ncs = array_values($ncs); $minF = min(array_column($ncs, 'fecha')); $maxF = max(array_column($ncs, 'fecha'));
+    $go = function () use ($u, $ncs, $aplicar, $minF, $maxF, $malas) {
+        $previas = nc_dte_leer(); $ya = [];
+        foreach ($previas as $k => $x) if (!empty($x['claves'])) $ya[$k] = 1;
+        $nuevas = array_values(array_filter($ncs, fn($n) => empty($ya[$n['folio']])));
+        $pend = array_values(array_filter(nc_filas(suma_dias($minF, -150), $maxF), fn($x) => $x['estado'] === 'POR_EMITIR'));
+        $res = nc_calzar($nuevas, $pend);
+        $calzan = array_values(array_filter($res, fn($x) => $x['claves'])); $sin = array_values(array_filter($res, fn($x) => !$x['claves']));
+        $lineas = 0; foreach ($calzan as $c) $lineas += count($c['claves']);
+        if ($aplicar) {
+            $ex = []; foreach (leer('NC_EMITIDAS') as $e) $ex[$e['clave']] = $e; $nu = [];
+            foreach ($calzan as $c) foreach ($c['claves'] as $k) {
+                $fila = ['clave' => $k, 'nc_folio' => $c['folio'], 'fecha' => $c['fecha'], 'registrado_por' => $u['usuario'], 'registrado' => ahora()];
+                if (isset($ex[$k])) actualizar('NC_EMITIDAS', $ex[$k]['_row'], $fila); else $nu[] = $fila;
+            }
+            if ($nu) agregar('NC_EMITIDAS', $nu);
+            foreach ($res as $x) $previas[$x['folio']] = ['folio' => $x['folio'], 'fecha' => $x['fecha'], 'rut' => $x['rut'], 'cliente' => $x['cliente'], 'total' => $x['total'], 'claves' => $x['claves'], 'cargada' => ahora(), 'por' => $u['usuario']];
+            config_guardar('NC_DTE', json_encode($previas, JSON_UNESCAPED_UNICODE));
+        }
+        $ver = fn($x) => ['folio' => $x['folio'], 'fecha' => $x['fecha'], 'cliente' => $x['cliente'], 'rut' => $x['rut'], 'total' => $x['total'], 'lineas' => count($x['claves']), 'ambigua' => $x['ambigua']];
+        return ['aplicado' => (bool)$aplicar, 'total' => count($ncs), 'yaEstaban' => count($ncs) - count($nuevas), 'calzan' => array_map($ver, $calzan), 'lineasMarcadas' => $lineas,
+            'sinAnotar' => array_map($ver, $sin), 'porEmitirRestantes' => count($pend) - $lineas, 'filasInvalidas' => $malas, 'desde' => $minF, 'hasta' => $maxF];
+    };
+    return $aplicar ? con_candado($go) : $go();
 }
 function marcarNotaEmitida($token, $claves = [], $ncFolio = '', $fecha = '') {
     $u = auth($token, ['RENDICION', 'SUPERVISOR', 'ADMIN']);
