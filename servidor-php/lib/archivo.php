@@ -105,7 +105,7 @@ function hoja_vendedor(XlsxLibro $L, string $fecha, array $t, ?array $u, array $
     $pd = por_dia($docs, $cob, $gas);
     if ($pd) { $H->tabla('DESGLOSE POR DÍA (todo se rinde hoy)', [['h' => 'DÍA'], ['h' => 'DOCUMENTOS', 'sum' => 1], ['h' => 'VENTA', 't' => '$', 'sum' => 1], ['h' => 'EFECTIVO VENTAS', 't' => '$', 'sum' => 1], ['h' => 'CRÉDITO + CHEQUES', 't' => '$', 'sum' => 1], ['h' => 'COBRANZA EFECTIVO', 't' => '$', 'sum' => 1], ['h' => 'GASTOS', 't' => '$', 'sum' => 1]],
         array_map(fn($x) => [fecha_larga_txt($x['fecha']), $x['documentos'], $x['venta'], $x['efVentas'], $x['credito'], $x['efCob'], $x['gastos']], $pd)); $H->fila(); }
-    $dsc = descuentos_dte($docs, array_values(array_filter($datos['detV'] ?? [], fn($x) => $x['vendedor'] === $v)), precios_kg($datos['detV'] ?? []))['lista'];
+    $dsc = descuentos_dte($docs, array_values(array_filter($datos['detV'] ?? [], fn($x) => $x['vendedor'] === $v)))['lista'];
     if ($dsc) {   /* v420: descuentos hechos en Mi DTE, por folio y producto (repartidos en proporción al valor de cada línea) */
         $fl = []; foreach ($dsc as $x) foreach ($x['productos'] as $p) $fl[] = [$x['folio'], $x['cliente'], $p['producto'], $p['cantidad'], $p['valor'], $p['descuento'], $p['final']];
         $H->tabla('DESCUENTOS HECHOS EN MI DTE (por producto, repartido en proporción al valor)', [['h' => 'FOLIO'], ['h' => 'CLIENTE'], ['h' => 'PRODUCTO'], ['h' => 'CANTIDAD', 't' => 'kg'], ['h' => 'VALOR LÍNEA', 't' => '$', 'sum' => 1], ['h' => 'DESCUENTO', 't' => '$', 'sum' => 1], ['h' => 'QUEDÓ EN', 't' => '$', 'sum' => 1]], $fl); $H->fila();
