@@ -4630,7 +4630,7 @@ async function vMov(m, tabla) {
   const campos = cfg.f.filter(c => !(esV && c[2] === 'vend'));
   const inp = c => c[2] === 'forma' ? `<select class="in" name="${c[0]}" id="m_${c[0]}">${S.cat.formas.filter(f => f !== 'CREDITO').map(f => `<option value="${f}">${FL[f]}</option>`).join('')}</select>`
     : c[2] === 'banco' ? `<select class="in" name="${c[0]}" id="m_${c[0]}"><option value="">—</option>${S.cat.bancos.map(b => `<option>${b}</option>`).join('')}</select>`
-    : c[2] === 'vend' ? `<select class="in" name="${c[0]}" id="m_${c[0]}">${tabla === 'GASTOS' ? '<option value="GENERAL">General / planta</option>' : ''}${opcVend(S.vend)}</select>`
+    : c[2] === 'vend' ? `<select class="in" name="${c[0]}" id="m_${c[0]}">${tabla === 'GASTOS' ? '<option value="GENERAL">General / planta</option>' : ''}${opcVend(S.vend, false, false, tabla === 'GASTOS')}</select>`
     : tabla === 'COBRANZA' && c[0] === 'cliente' && clientesLista.length ? `<div class="cpick"><input class="in" id="m_cliente_q" placeholder="Busca y elige el cliente" autocomplete="off"><input type="hidden" name="cliente" id="m_cliente"><input type="hidden" name="rut" id="m_rut"><div id="m_cliente_l" class="cpl" hidden></div></div>`
     : `<input class="in ${c[2] === 'n' ? 'n' : ''}" name="${c[0]}" id="m_${c[0]}" ${c[2] === 'n' ? 'inputmode="numeric"' : ''}>`;
   const rows = await api('listarMov', S.sess.token, tabla, S.fecha);
