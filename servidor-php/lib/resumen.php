@@ -98,23 +98,31 @@ function kilos_de(string $v, array $desp, array $detV, array $unidad, array $pre
         'diferenciaPesos' => array_sum(array_column($detalle, 'monto')), 'detalle' => array_values(array_filter($detalle, fn($d) => abs($d['diferencia']) >= 0.005))];
 }
 
-/** Descuentos hechos en Mi DTE: el total del documento (Ventas Diarias) es menor que la suma de sus líneas (Informe de ventas, cantidad × precio de lista). */
-function descuentos_dte(array $ds, array $detV): array {
+/** Descuentos hechos en Mi DTE (v480): cada producto vale su precio del día (`$precios`, el que más se repite); lo que se cobró de menos es descuento.
+ *  Viene de dos lados: el precio de la propia línea del Informe de ventas (exacto por producto) y, si el total del documento (Ventas Diarias) es menor que
+ *  la suma de sus líneas, esa rebaja del total, que se reparte en proporción al valor de cada línea. Sin `$precios` solo cuenta la rebaja del total. */
+function descuentos_dte(array $ds, array $detV, ?array $precios = null): array {
     $lin = []; $items = [];
     foreach ($detV as $x) { $lin[$x['folio_key']] = ($lin[$x['folio_key']] ?? 0) + num($x['total']); $items[$x['folio_key']][] = $x; }
     $tot = 0; $lista = [];
     foreach ($ds as $d) {
         if (es_guia($d['tipo']) || preg_match('/cr[eé]dito/iu', (string)$d['tipo']) || !isset($lin[$d['folio_key']])) continue;
-        $dif = r0($lin[$d['folio_key']] - num($d['total']));
-        if ($dif <= 5) continue;
-        /* v420: Mi DTE no dice a qué producto fue la rebaja (solo trae el total del documento): se reparte en proporción al valor de cada línea; con una sola línea es exacto */
-        $prods = []; $base = $lin[$d['folio_key']]; $resto = $dif; $n = count($items[$d['folio_key']]);
-        foreach ($items[$d['folio_key']] as $i => $x) {
-            $lt = r0(num($x['total'])); $dp = $i === $n - 1 ? $resto : ($base > 0 ? r0($dif * $lt / $base) : 0); $resto -= $dp;
-            $prods[] = ['producto' => $x['producto'], 'cantidad' => num($x['cantidad']), 'precio' => r0(num($x['precio'])), 'valor' => $lt, 'descuento' => $dp, 'final' => $lt - $dp];
+        $fk = $d['folio_key']; $n = count($items[$fk]);
+        $docDesc = r0($lin[$fk] - num($d['total'])); if ($docDesc <= 5) $docDesc = 0;
+        $filas = []; $baseTot = 0; $lineDesc = 0;
+        foreach ($items[$fk] as $x) {
+            $cant = num($x['cantidad']); $lt = r0(num($x['total'])); $base = $precios[code_key($x['codigo'])] ?? 0; $unit = $cant > 0 ? $lt / $cant : 0;
+            $bv = ($precios !== null && $base > 0 && $cant > 0 && abs($unit - $base) >= 1.5) ? r0($cant * $base) : $lt;
+            $filas[] = [$x, $lt, $bv]; $baseTot += $bv; $lineDesc += $bv - $lt;
+        }
+        $dif = $docDesc + $lineDesc; if (abs($dif) <= 5) continue;
+        $prods = []; $resto = $docDesc; $i = 0;
+        foreach ($filas as [$x, $lt, $bv]) {
+            $i++; $dp = $i === $n ? $resto : ($lin[$fk] > 0 ? r0($docDesc * $lt / $lin[$fk]) : 0); $resto -= $dp; $dtot = ($bv - $lt) + $dp;
+            $prods[] = ['producto' => $x['producto'], 'cantidad' => num($x['cantidad']), 'precio' => r0(num($x["cantidad"]) > 0 ? $bv / num($x["cantidad"]) : num($x["precio"])), 'valor' => $bv, 'descuento' => $dtot, 'final' => $bv - $dtot];
         }
         $tot += $dif;
-        $lista[] = ['folio' => $d['folio'], 'tipo' => $d['tipo'], 'cliente' => $d['cliente'], 'lineas' => r0($lin[$d['folio_key']]), 'total' => r0(num($d['total'])), 'descuento' => $dif, 'exacto' => $n === 1, 'productos' => $prods];
+        $lista[] = ['folio' => $d['folio'], 'tipo' => $d['tipo'], 'cliente' => $d['cliente'], 'lineas' => $baseTot, 'total' => r0(num($d['total'])), 'descuento' => $dif, 'exacto' => $docDesc === 0 || $n === 1, 'productos' => $prods];
     }
     return ['total' => $tot, 'lista' => $lista];
 }
@@ -305,7 +313,7 @@ function getInspeccion($token, $fecha = null, $vendedor = '') {
                 'efContado' => array_key_exists($u, $contados) ? $contados[$u] : null, 'entregar' => $efVentas + $efCob - $tDev - $tGas - $tDep, 'debeEntregar' => $efVentas + $efCob - $tDev - $tDep,
                 'porReponer' => max(0, $tGas - $repo), 'reposicion' => $repo, 'cheques' => array_sum(array_column($cheques, 'monto'))],
             'transf' => $transf, 'cheques' => $cheques, 'cobranza' => $cobranza, 'gastos' => $gastos, 'depositos' => $depositos, 'devoluciones' => $devoluciones, 'creditos' => $creditos, 'porDia' => por_dia($ds, $cs, $gs),
-            'kilos' => kilos_de($u, $desp, $detV, $unidadP, $precios, $anul), 'descuentoDTE' => descuentos_dte($ds, array_values(array_filter($detV, fn($x) => $x['vendedor'] === $u))),
+            'kilos' => kilos_de($u, $desp, $detV, $unidadP, $precios, $anul), 'descuentoDTE' => descuentos_dte($ds, array_values(array_filter($detV, fn($x) => $x['vendedor'] === $u)), $precios),
             'sinRetorno' => count(array_filter($desp, fn($x) => $x['vendedor'] === $u && $x['salida'] !== '' && $x['retorno'] === '')),
             'folios' => array_map(fn($d) => ['folio_key' => $d['folio_key'], 'folio' => $d['folio'], 'tipo' => str_replace(' Electrónica', '', $d['tipo']), 'cliente' => $d['cliente'], 'rut' => $d['rut'] ?: '',
                 'total' => num($d['total']), 'estado' => $d['estado'], 'descAprob' => num($d['descAprob']), 'detalladoPor' => $d['detalladoPor'] ?: '',

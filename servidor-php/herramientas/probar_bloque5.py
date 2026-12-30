@@ -63,6 +63,16 @@ if _r:
     chk('el descuento viene repartido por producto y suma lo mismo',bool(_pr) and sum(x['descuento'] for x in _pr)==10000 and sum(x['final'] for x in _pr)==_l.get('total'),_l)
     db.execute("UPDATE DOCUMENTOS SET total=? WHERE folio_key=?",(str(_orig),_r[0])); db.commit()
 else: chk('hay documento con líneas para probar descuento',False)
+# v480: precio único por producto y día; una línea más barata es descuento y no mueve el precio del día
+def _ins(k,cant,tot):
+    db.execute("INSERT INTO VENTAS_DETALLE (linea_key,fecha,folio_key,tipo,folio,codigo,producto,cantidad,precio,total,neto,terminal,vendedor,categoria,pago,es_guia,importado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (k,F,'FAC-2001','Factura Electrónica','2001','1','LONGANIZA',cant,tot/cant,tot,tot/1.19,'NARANJOT2','IVAN','PROPIOS','','FALSE','2026-12-30 00:00:00'))
+_ins('T480#1',10,30000); _ins('T480#2',10,28500); db.commit()
+_i=api('getInspeccion',tok,F,'IVAN')['data']['vendedores'][0]; _dd=_i.get('descuentoDTE',{})
+chk('la línea más barata cuenta como descuento ($1.500) y no hay otros',_dd.get('total')==1500,_dd)
+_p=[x for l in _dd.get('lista',[]) for x in l['productos'] if x['descuento']]
+chk('el descuento va en el producto y su precio de lista es 3.000',len(_p)==1 and _p[0]['descuento']==1500 and _p[0]['precio']==3000 and _p[0]['final']==28500,_p)
+db.execute("DELETE FROM VENTAS_DETALLE WHERE linea_key LIKE 'T480#%'"); db.commit()
 chk('inspección trae la venta valorizada',api('getInspeccion',tok,F,'IVAN')['data']['vendedores'][0]['kilos']['valorizada']==24000)
 ins=api('getInspeccion',tok,F,'IVAN')['data']['vendedores'][0]; chk('inspección trae efectivo contado',ins['totales']['efContado']==total)
 # avance

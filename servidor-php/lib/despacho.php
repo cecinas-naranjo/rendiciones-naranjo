@@ -124,15 +124,14 @@ function sugerido(string $fecha, string $vendedor): array {
 }
 
 /* ---- devoluciones y mermas ---- */
-/** Precios por kilo del día (total facturado / kilos facturados), por producto y por «vendedor|producto»; si no se facturó, el precio de PRODUCTOS. */
+/** v480: precio del día por producto = el precio unitario que más se repite en las líneas del día (ponderado por cantidad; si empatan, el mayor).
+ *  Un mismo producto tiene un solo precio por día: lo que salga más barato es descuento y NO cambia este precio. Sin facturación ese día: el precio de PRODUCTOS. */
 function precios_kg(array $detV): array {
-    $t = []; $q = []; $tv = []; $qv = [];
-    foreach ($detV as $x) { $c = code_key($x['codigo']); $k = $x['vendedor'] . '|' . $c; $cant = num($x['cantidad']); $tot = num($x['total']);
-        $t[$c] = ($t[$c] ?? 0) + $tot; $q[$c] = ($q[$c] ?? 0) + $cant; $tv[$k] = ($tv[$k] ?? 0) + $tot; $qv[$k] = ($qv[$k] ?? 0) + $cant; }
+    $c = [];   /* código => [precio => cantidad] */
+    foreach ($detV as $x) { $cant = num($x['cantidad']); if ($cant <= 0) continue; $u = (int)round(num($x['total']) / $cant); if ($u <= 0) continue; $k = code_key($x['codigo']); $c[$k][$u] = ($c[$k][$u] ?? 0) + $cant; }
     $p = [];
-    foreach (leer_productos() as $x) { $c = code_key($x['codigo']); $p[$c] = ($q[$c] ?? 0) > 0 ? $t[$c] / $q[$c] : num($x['precio']); }
-    foreach ($q as $c => $_) if (!isset($p[$c])) $p[$c] = $q[$c] > 0 ? $t[$c] / $q[$c] : 0;
-    foreach ($qv as $k => $v) if ($v > 0) $p[$k] = $tv[$k] / $v;
+    foreach ($c as $k => $m) { $best = 0; $bq = -1; foreach ($m as $u => $q) if ($q > $bq + 1e-9 || (abs($q - $bq) <= 1e-9 && $u > $best)) { $best = $u; $bq = $q; } $p[$k] = $best; }
+    foreach (leer_productos() as $x) { $k = code_key($x['codigo']); if (!isset($p[$k])) $p[$k] = num($x['precio']); }
     return $p;
 }
 function valor_devolucion(array $p, $cantidad, string $fecha, string $origen): int {
