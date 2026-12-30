@@ -187,15 +187,16 @@ function saldos_clientes(): array {
     $clientes = [];                                          // clave => objeto cliente
     $maestro = []; $aliasRut = [];
     foreach (leer('CLIENTES') as $c) {
-        $k = rut_norm($c['rut']); if ($k === '') continue;
+        $k = rut_base($c['rut']); if ($k === '') continue;
         $maestro[$k] = $c; foreach (lista_alias($c['alias']) as $a) $aliasRut[$a] = $k; $aliasRut[norm_txt($c['razon_social'])] = $k;
     }
     $cli = function ($rut, $nom) use (&$clientes, $maestro, $aliasRut) {
-        if ($rut === '' || $rut === null) $rut = $aliasRut[norm_txt($nom)] ?? '';
-        $k = $rut !== '' ? 'R' . rut_norm($rut) : 'N' . norm_txt($nom);
-        $mc = $rut !== '' ? ($maestro[rut_norm($rut)] ?? null) : null;
+        $cu = ($rut !== '' && $rut !== null) ? rut_base($rut) : ($aliasRut[norm_txt($nom)] ?? '');   // el RUT con y sin dígito es el mismo cliente
+        $k = $cu !== '' ? 'R' . $cu : 'N' . norm_txt($nom);
+        $mc = $cu !== '' ? ($maestro[$cu] ?? null) : null;
         if (!isset($clientes[$k])) $clientes[$k] = (object)['clave' => $k, 'cliente' => trim((string)(($mc['razon_social'] ?? '') !== '' ? $mc['razon_social'] : ($nom !== '' && $nom !== null ? $nom : 'SIN NOMBRE'))),
-            'rut' => $mc ? $mc['rut'] : ($rut !== '' ? rut_fmt($rut) : ''), 'condicion' => $mc ? num($mc['condicion']) : 0, 'facturas' => [], 'abonos' => [], 'vendedores' => [], 'ultimoPago' => ''];
+            'rut' => $mc ? $mc['rut'] : ($rut !== '' && $rut !== null ? rut_fmt($rut) : ''), 'condicion' => $mc ? num($mc['condicion']) : 0, 'facturas' => [], 'abonos' => [], 'vendedores' => [], 'ultimoPago' => ''];
+        elseif (!$mc && $rut !== '' && $rut !== null && !rut_valido($clientes[$k]->rut) && rut_valido($rut)) $clientes[$k]->rut = rut_fmt($rut);   // se queda el RUT con dígito
         return $clientes[$k];
     };
     // 1) facturas a crédito
@@ -258,7 +259,7 @@ function saldos_clientes(): array {
     foreach ($cobros as $p) {
         if ($p['folio_key'] !== '' && isset($regBase[$p['folio_key']]) && !isset($porKey[$p['folio_key']]) && substr((string)$p['fecha'], 0, 10) <= $regBase[$p['folio_key']]) continue;   // folio que la planilla ya dio por cerrado
         $resto = $p['monto']; $c = null;
-        $cp = ($p['rut'] !== '' && isset($clientes['R' . rut_norm($p['rut'])])) ? $clientes['R' . rut_norm($p['rut'])] : $buscarCliente($p['cliente']);
+        $cp = ($p['rut'] !== '' && isset($clientes['R' . rut_base($p['rut'])])) ? $clientes['R' . rut_base($p['rut'])] : $buscarCliente($p['cliente']);
         if ($p['folio_key'] !== '' && isset($porKey[$p['folio_key']])) { [$c, $f] = $porKey[$p['folio_key']]; $resto -= $aplicar($f, $resto, $p); }
         elseif ($p['folio'] !== '' && isset($porFolio[$p['folio']])) {
             $cands = $porFolio[$p['folio']]; $m = null;

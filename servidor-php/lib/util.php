@@ -37,6 +37,8 @@ function norm_txt($t): string {
 }
 function clave_inv($t): string { $s = preg_replace('/[^A-Z0-9]/', '', norm_txt($t)); $s = preg_replace('/^PILPA/', 'PULPA', $s); return preg_replace('/^PULKPA/', 'PULPA', $s); }
 function rut_norm($r): string { return strtoupper(preg_replace('/[^0-9kK]/', '', (string)($r ?? ''))); }
+/** Número del RUT sin dígito verificador: Mi DTE a veces lo trae con dígito (8964353-8) y a veces sin él (8964353); así ambos son el mismo cliente. */
+function rut_base($r): string { $n = rut_norm($r); return rut_valido($n) ? substr($n, 0, -1) : $n; }
 function rut_fmt($r): string { $n = rut_norm($r); if (strlen($n) < 2) return $n; return preg_replace('/\B(?=(\d{3})+(?!\d))/', '.', substr($n, 0, -1)) . '-' . substr($n, -1); }
 function rut_valido($r): bool {
     $n = rut_norm($r); if (strlen($n) < 8 || strlen($n) > 9) return false;

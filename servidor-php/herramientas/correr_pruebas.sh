@@ -28,3 +28,4 @@ python3 herramientas/probar_nc_fin_mes.py | grep -v "^OK"
 python3 herramientas/probar_cheques_ra.py
 [ -f herramientas/probar_archivo.py ] && python3 herramientas/probar_archivo.py | grep -v "^OK"
 pkill -f "php -S 127.0.0.1:8099"; rm -f config.php
+php herramientas/probar_rut.php | grep -v "^OK"
