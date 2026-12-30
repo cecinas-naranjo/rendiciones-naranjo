@@ -4697,7 +4697,8 @@ async function vMov(m, tabla) {
     filas = rows;
     if (tabla === 'COBRANZA' && !simple) {
       const mf = $('#mf', m), vs = [...new Set(rows.map(r => r.vendedor).filter(Boolean))];
-      if (mf && !mf.dataset.ok) { mf.dataset.ok = '1'; mf.innerHTML = `<input class="in grow" id="mfq" placeholder="Buscar folio o cliente" style="min-width:200px" autocomplete="off"><select class="in" id="mfv" style="width:auto"></select><button class="btn ghost sm" id="mfx" type="button">Descargar Excel</button>`;
+      if (mf && !mf.dataset.ok) { mf.dataset.ok = '1'; mf.innerHTML = `<input class="in grow" id="mfq" placeholder="Buscar folio o cliente" style="min-width:200px" autocomplete="off"><select class="in" id="mfv" style="width:auto"></select><button class="btn ghost sm" id="mfx" type="button">Descargar Excel</button><button class="btn ghost sm" id="mfb" type="button">Buscar en todos los días</button>`;
+        $('#mfb', m).onclick = () => buscarCobranzaTodos();
         $('#mfq', m).oninput = e => { fl.q = e.target.value; lista(filas); }; $('#mfv', m).onchange = e => { fl.v = e.target.value; lista(filas); };
         $('#mfx', m).onclick = async () => { try { await cargarXLSX(); descargarCobranzaDia(fl.vista || [], S.fecha); toast('Excel descargado'); } catch (e) { errorApi(e); } }; }
       const sv = $('#mfv', m); if (sv) { const nm = u => ((S.cat.vendedores || []).find(x => x.usuario === u) || {}).nombre || u;
@@ -5417,6 +5418,28 @@ function cargarChequesUI(alTerminar) {
     try { const r = await api('cargarChequesCartera', S.sess.token, filas, true); olvidarCache(true); cerrar(); toast(`Cheques cargados: ${r.total} ✓`); if (alTerminar) alTerminar(); }
     catch (e) { fin(); toast(e.message || 'No se pudo cargar.', true); }
   };
+}
+function buscarCobranzaTodos() {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Buscar cobranzas"><div class="grip"></div><div class="body">
+    <div style="font-weight:700;font-size:19px;margin-bottom:4px">Buscar cobranzas en todos los días</div>
+    <div class="muted" style="margin-bottom:8px">Escribe el cliente, RUT, folio o monto. Sale la fecha, quién la registró y cuándo.</div>
+    <div class="row" style="gap:8px"><input class="in grow" id="bcq" placeholder="Ej: Dulce Aroma, 41556 o 24602" autocomplete="off"><button class="btn cu" id="bcb" type="button">Buscar</button></div>
+    <div id="bcr" style="margin-top:12px;max-height:55vh;overflow:auto"></div>
+    <div class="row" style="margin-top:12px"><span class="grow"></span><button class="btn ghost" id="bcx" type="button">Cerrar</button></div></div></div>`;
+  document.body.appendChild(ov);
+  const cerrar = () => cerrarHoja(ov); $('#bcx', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
+  const buscar = async () => {
+    const q = $('#bcq', ov).value.trim(), box = $('#bcr', ov), b = $('#bcb', ov), fin = botonOcupado(b, 'Buscando…');
+    try {
+      const r = await api('buscarCobranza', S.sess.token, q);
+      box.innerHTML = r.filas.length ? `<div class="muted" style="margin-bottom:6px">${r.total} pago${r.total === 1 ? '' : 's'}${r.total > r.filas.length ? ' (se muestran los más recientes)' : ''}</div>
+        <table class="t"><thead><tr><th>Día</th><th>Cliente</th><th>Folio</th><th>Monto</th><th>Forma</th><th>Vendedor</th><th>Registró</th></tr></thead><tbody>${r.filas.map(x => `<tr><td>${esc(x.fecha)}</td><td style="white-space:normal">${esc(x.cliente)}</td><td>${esc(x.folio)}</td><td style="white-space:nowrap">${clp(x.monto)}</td><td>${esc(x.forma)}${x.banco ? '<br><span class="muted">' + esc(x.banco) + '</span>' : ''}</td><td>${esc(x.vendedor)}</td><td>${esc(x.por)}<br><span class="muted">${esc((x.registrado || '').slice(0, 16))}</span></td></tr>`).join('')}</tbody></table>`
+        : '<div class="muted">No hay pagos con eso.</div>';
+    } catch (e) { box.innerHTML = ''; toast(e.message || 'No se pudo buscar.', true); } finally { fin(); }
+  };
+  $('#bcb', ov).onclick = buscar; $('#bcq', ov).onkeydown = e => { if (e.key === 'Enter') buscar(); };
+  setTimeout(() => $('#bcq', ov).focus(), 60);
 }
 function confirmarHoja(titulo, detalle, textoOk) {
   return new Promise(res => {

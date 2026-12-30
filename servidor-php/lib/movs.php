@@ -47,6 +47,24 @@ function listarMov($token, $tabla = '', $fecha = '') {
     }, $rows);
 }
 
+/* v482: buscar cobranzas en TODOS los días por cliente, RUT, folio o monto (para saber de dónde salió un pago) */
+function buscarCobranza($token, $q = '') {
+    auth($token, ['RENDICION', 'SUPERVISOR', 'ADMIN', 'GERENCIA']);
+    $q = trim((string)$q); if (mb_strlen($q) < 2) falla('Escribe al menos 2 letras o números.');
+    $n = norm_txt($q); $d = preg_replace('/\D/', '', $q);
+    $nom = []; foreach (leer('USUARIOS') as $x) $nom[$x['usuario']] = $x['nombre'];
+    $out = [];
+    foreach (leer('COBRANZA') as $r) {
+        $ok = norm_txt((string)$r['cliente']) !== '' && strpos(norm_txt((string)$r['cliente']), $n) !== false;
+        if (!$ok && $d !== '') $ok = preg_replace('/\D/', '', (string)$r['folio']) === ltrim($d, '0') || (string)(int)num($r['monto']) === $d || strpos(preg_replace('/\D/', '', (string)$r['rut']), $d) !== false;
+        if (!$ok) continue;
+        $out[] = ['id' => $r['id'], 'fecha' => $r['fecha'], 'cliente' => $r['cliente'], 'rut' => $r['rut'], 'folio' => $r['folio'], 'monto' => num($r['monto']), 'forma' => $r['forma'], 'banco' => $r['banco'],
+            'vendedor' => $nom[$r['vendedor']] ?? $r['vendedor'], 'por' => $nom[$r['registrado_por']] ?? $r['registrado_por'], 'registrado' => (string)$r['registrado']];
+    }
+    usort($out, fn($a, $b) => strcmp((string)$b['fecha'], (string)$a['fecha']) ?: strcmp((string)$b['registrado'], (string)$a['registrado']));
+    return ['total' => count($out), 'filas' => array_slice($out, 0, 150)];
+}
+
 function guardarMov($token, $tabla = '', $fecha = '', $obj = []) {
     $u = auth($token, roles_mov($tabla));
     asegurar_abierta((string)$fecha, $u['rol'] === 'VENDEDOR' ? $u['usuario'] : (string)(((array)$obj)['vendedor'] ?? ((array)$obj)['responsable'] ?? ''));
@@ -252,7 +270,7 @@ function saldos_clientes(): array {
         $c = $c ?: $cp;
         if (!$c) continue;                                   // pago de un cliente sin créditos registrados en la app: no afecta saldos
         $fs = $c->facturas; usort($fs, fn($a, $b) => strcmp((string)$a->fecha, (string)$b->fecha));
-        foreach ($fs as $f) if ($resto > 0) $resto -= $aplicar($f, $resto, $p);
+        foreach ($fs as $f) if ($resto > 0 && substr((string)$f->fecha, 0, 10) <= substr((string)$p['fecha'], 0, 10)) $resto -= $aplicar($f, $resto, $p);   // un pago no cubre una factura emitida después
         if ($resto > 0.5) $c->abonos[] = ['fecha' => $p['fecha'], 'monto' => (int)round($resto), 'forma' => $p['forma'], 'folio' => $p['folio']];
         if ($c->ultimoPago === '' || $p['fecha'] > $c->ultimoPago) $c->ultimoPago = $p['fecha'];
     }

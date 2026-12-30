@@ -1903,3 +1903,10 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v479 — Aviso en Despacho si la salida es menor que las salidas adicionales (solo frontend: app.js, sw.js)
 - Caso (captura de Muñoz 30-12): chuleta con «+31,15 kg» de salida adicional y «Salió» 14,35. La salida adicional no quedó en el total (causa no encontrada en el servidor: probado jueves/viernes con el día anterior). Ahora, en Salida, si el total en kilos es menor que la suma de los `EXTRA … kg` de `obs`, la fila muestra en rojo «La salida (X kg) es menor que las salidas adicionales (Y kg). Revisa el total.» Solo sintaxis verificada.
+
+## v481 — Un pago ya no cubre facturas emitidas después (servidor PHP `lib/movs.php`; hay que desplegar en cPanel)
+- Caso (Iván Aguilera, 30-12): la boleta 41556 de Dulce Aroma (29-12) salía «Pagada» con una transferencia del 15-12. Causa probable (no confirmada con datos reales): en `saldos_clientes`, lo que sobra de un pago sin factura calzada se repartía entre las facturas más antiguas del cliente sin mirar fechas. Ahora solo usa facturas con fecha igual o anterior al pago; el resto queda como «abono sin factura». Los pagos con folio exacto no cambian.
+- Comparación Iván planilla vs app (17.526.787 vs 17.587.192): 3 facturas pagadas en la planilla que la app no sabe (subir la planilla las cierra), Miriam Bustos 69292 y Dulce Aroma 41556.
+
+## v482 — Buscar cobranzas en todos los días (servidor PHP `lib/movs.php`, `api.php` + app.js, sw.js; hay que desplegar en cPanel)
+- Cobranza (oficina) → botón «Buscar en todos los días» (`buscarCobranzaTodos`): se escribe cliente, RUT, folio o monto y salen los pagos de todas las fechas (día, cliente, folio, monto, forma/banco, vendedor, quién registró y cuándo). API `buscarCobranza(token, q)` (RENDICION/SUPERVISOR/ADMIN/GERENCIA, lectura, mín. 2 caracteres, hasta 150 filas, más recientes primero). Prueba en `probar_bloque3.py`. Solo SQLite; no visto en pantalla.

@@ -113,4 +113,7 @@ for fn,args in [('guardarMov',[tiv,'GASTOS','2026-12-10',{'concepto':'X','monto'
 r=api('listarClientes',tiv); chk('listarClientes trae los del DTE',r['ok'] and any(c['nombre']=='C D' and c['rut'] for c in r['data']),r)
 r=api('batch',[['porCobrar',[tiv]],['listarMov',[tiv,'COBRANZA',F]],['efectivoParaDepositar',[tiv,F,'']]]); chk('lecturas dentro de batch',r['ok'] and all(x['ok'] for x in r['data']),r)
 r=api('batch',[['guardarMov',[tiv,'GASTOS',F,{'concepto':'q','monto':1}]]]); chk('un guardado no entra en batch',r['ok'] and not r['data'][0]['ok'],r)
+r=api('buscarCobranza',tok,'C D'); chk('buscarCobranza por cliente',r['ok'] and r['data']['total']>0 and 'por' in r['data']['filas'][0],r)
+r=api('buscarCobranza',tok,'1001'); chk('buscarCobranza por folio',r['ok'] and r['data']['total']>0,r)
+r=api('buscarCobranza',tok,'x'); chk('buscarCobranza exige 2 caracteres',not r['ok'],r)
 print('TODO OK' if ok else 'HAY FALLAS')
