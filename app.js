@@ -1224,7 +1224,7 @@ async function elegirClienteBoleta(alElegir) {
 /** Botón «Indicar cliente» del detalle de un folio que es boleta genérica. Devuelve el HTML; engancharClienteBoleta lo activa. */
 function htmlClienteBoleta(d) {
   if (!esBoletaGen(d)) return '';
-  return `<div class="cbol" style="margin:6px 0 2px"><button type="button" class="btn ghost sm" id="cbB">Elegir a quién corresponde la boleta (obligatorio)</button></div>`;
+  return `<div class="cbol" style="margin:6px 0 2px"><button type="button" class="btn ghost sm" id="cbB">Indicar a quién corresponde la boleta</button></div>`;
 }
 function engancharClienteBoleta(ov, d, cerrada) {
   const b = $('#cbB', ov); if (!b) return;
@@ -1288,7 +1288,7 @@ function abrirAdelanto(vend, alCerrar, edit) {
     <div class="adp" id="adp2"><div class="adh"><i>2</i>Número y monto</div>
       <div class="grid g2"><label class="f" style="margin:0">N° de folio<input class="in n" id="adF" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="Ej: 57443"></label>
         <label class="f" style="margin:0">Monto total $<input class="in n" id="adM" inputmode="numeric" autocomplete="off" placeholder="Total del documento"></label></div>
-      <div id="adCl" hidden style="margin-top:8px"><button type="button" class="adnc" id="adClB">Elegir a quién corresponde la boleta (obligatorio)</button><div id="adClN" class="muted" style="margin-top:4px"></div></div>
+      <div id="adCl" hidden style="margin-top:8px"><button type="button" class="adnc" id="adClB">Indicar a quién corresponde la boleta</button><div id="adClN" class="muted" style="margin-top:4px"></div></div>
       <button type="button" class="adnc" id="adNcB">+ Lleva nota de crédito</button>
       <div id="adNcW" hidden style="margin-top:6px"><label class="f" style="margin:0">Monto de la nota de crédito $<input class="in n" id="adN" inputmode="numeric" autocomplete="off"></label><div class="muted" id="adNi" style="margin-top:4px"></div><div id="adNcD" style="margin-top:8px"></div></div></div>
     <div class="adp" id="adp3"><div id="adPW"><div class="adh"><i>3</i>¿Cómo pagó el cliente?</div>
@@ -1342,8 +1342,8 @@ function abrirAdelanto(vend, alCerrar, edit) {
   $('#adPg', ov).addEventListener('change', e => { const bx = e.target.closest('.adln'); if (bx && e.target.dataset.c) lineas[Number(bx.dataset.i)].ch[e.target.dataset.c] = e.target.value; });
   $('#adM', ov).addEventListener('input', pintarNC);
   $('#adMas', ov).onclick = () => { if (lineas.length === 1) { const t = aPagar(); if (t && !lineas[0].monto) lineas[0].monto = String(t); } lineas.push({ forma: '', banco: '', monto: '', ch: {} }); pintarPagos(); };
-  const pintarCli = () => { $('#adCl', ov).hidden = tipo !== 'Boleta'; $('#adClB', ov).textContent = cli ? '− Quitar el cliente' : 'Elegir a quién corresponde la boleta (obligatorio)';
-    $('#adClN', ov).innerHTML = cli ? 'Cliente: <b>' + esc(cli.nombre) + '</b>' + (cli.rut ? ' · ' + esc(cli.rut) : '') : 'Toda boleta lleva la razón social del cliente.'; };
+  const pintarCli = () => { $('#adCl', ov).hidden = tipo !== 'Boleta'; $('#adClB', ov).textContent = cli ? '− Quitar el cliente' : 'Indicar a quién corresponde la boleta';
+    $('#adClN', ov).innerHTML = cli ? 'Cliente: <b>' + esc(cli.nombre) + '</b>' + (cli.rut ? ' · ' + esc(cli.rut) : '') : ''; };
   $('#adClB', ov).onclick = () => { if (cli) { cli = null; pintarCli(); } else elegirClienteBoleta(c => { cli = c; pintarCli(); }); };
   $('#adT', ov).onclick = e => { const b = e.target.closest('button'); if (b) { tipo = b.dataset.t; if (tipo !== 'Boleta') cli = null; pintarCli(); $$('#adT button', ov).forEach(y => y.classList.toggle('on', y.dataset.t === tipo)); pasos(); } };
   async function lista() {
@@ -1362,7 +1362,6 @@ function abrirAdelanto(vend, alCerrar, edit) {
     if (ncOn && !nc) return toast('Escribe el monto de la nota de crédito o quítala.', true);
     if (nc > m) return toast('La nota de crédito no puede ser mayor al total.', true);
     let ncd = null; if (nc) { const r = leerNC($('#adNcD .ncdet', ov)); if (r.error) return toast(r.error, true); ncd = r.nc; }
-    if (tipo === 'Boleta' && !cli) return toast('La boleta necesita la razón social: toca «Elegir a quién corresponde la boleta».', true);
     const pagos = [];
     for (let i = 0; ap > 0 && i < lineas.length; i++) { const l = lineas[i];
       if (!l.forma) return toast(lineas.length > 1 ? 'Elige la forma del pago ' + (i + 1) + '.' : 'Elige cómo pagó.', true);
@@ -1714,7 +1713,6 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
     if (lineas.some(l => (l.forma === 'TRANSFERENCIA' || l.forma === 'DEP_EFECTIVO') && !l.banco)) return toast('Indica a qué banco llegó la transferencia o depósito.', true);
     for (const c of $$('.lch', ls)) { const r = leerCheque(c); if (r.error) return toast(r.error, true); Object.assign(lineas[c.dataset.i], r.datos); }
     let ncx = null; if (lineas.some(l => l.forma === 'NOTA_CREDITO')) { const r = leerNC($('.ncdet', ov)); if (r.error) return toast(r.error, true); ncx = r.nc; }
-    if (esBoletaGen(d)) return toast('Esta boleta no tiene razón social: toca «Elegir a quién corresponde la boleta» arriba.', true);
     ok.disabled = true;
     try {
       const ls = lineas.map(l => Object.assign({ forma: l.forma, banco: l.banco, monto: soloDigitos(l.monto), referencia: l.referencia || '' },
@@ -1822,7 +1820,6 @@ function abrirDetalle(d, estadoDia, alGuardar, siguiente, ovPrevio) {
   let forma = null;
   // Sin esperas: el folio se marca al instante y se guarda por detrás (en orden), mientras ya se detalla el siguiente.
   const guardar = (f, banco, cheque) => {
-    if (esBoletaGen(d)) return toast('Esta boleta no tiene razón social: toca «Elegir a quién corresponde la boleta» arriba.', true);
     if (banco && f === 'TRANSFERENCIA') try { localStorage.setItem('rn_banco_' + S.sess.usuario, banco); } catch (e) {}
     const lineas = [Object.assign({ forma: f, banco: banco || '', monto, referencia: '' }, cheque || {})];
     alGuardar(Object.assign({}, d, { estado: 'DETALLADO', pagos: lineas, pagado: monto, diferencia: d.total - monto - aprob, detalladoPor: S.sess.rol === 'VENDEDOR' ? '' : S.sess.nombre }));
