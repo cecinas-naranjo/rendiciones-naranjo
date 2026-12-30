@@ -2190,6 +2190,9 @@ async function vDespacho(m) {
     filas.forEach(el => {
       const c = el.dataset.c, s = S0(el), rt = R0(el), st = $('.st', el), esKg = el.dataset.u !== 'UN';
       const fac = r.facturado[c] || 0, vend = dec(s) - dec(rt); let h = '', rf = '';
+      // v479: si la salida es menor que las salidas adicionales anotadas, algo la pisó: se avisa
+      { const ex = (el.dataset.obs || '').split(' | ').reduce((n, sg) => { const x = /^EXTRA \d{2}:\d{2} (.+)$/.exec(sg); if (!x) return n; const mk = /\+([\d.,]+)\s*kg/i.exec(x[1]); return n + (mk ? (parseFloat(mk[1].replace(',', '.')) || 0) : 0); }, 0);
+        if (S.dmod === 'salida' && esKg && ex > 0 && dec(s) + 0.001 < ex) h += `<span class="bad">La salida (${kg(dec(s))} kg) es menor que las salidas adicionales (${kg(ex)} kg). Revisa el total.</span>`; }
       if (S.dmod === 'retorno') {
         const su = inp(el, 'salidaUn'), ru = inp(el, 'retornoUn');
         if (s !== '') rf = `<b>${esKg ? kg(dec(s)) + ' kg' : dec(s) + ' ' + (el.dataset.w || 'un')}${su && su.value !== '' ? ' · ' + dec(su.value) + ' un' : ''}</b>`;

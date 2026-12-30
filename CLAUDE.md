@@ -1900,3 +1900,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v478 — Despacho: después de guardar se vuelve a pedir al servidor (solo frontend: app.js, sw.js)
 - Caso (Muñoz, 30-12): las salidas adicionales «no se sumaban». El servidor SÍ suma bien (probado jueves/viernes de un vendedor que rinde con el día anterior: extra del viernes → 27, y del jueves → 23 y el viernes 30). Sospecha no confirmada: tras guardar, `getDespacho` seguía en la caché del teléfono (hasta 30 s) sin la salida adicional; al volver al vendedor se veía el valor viejo y un Guardar posterior lo pisaba. `getDespacho` entra a `LISTAS_TRAS_ESCRIBIR`: tras cualquier guardado en línea se borra su copia y la siguiente lectura va al servidor. Solo sintaxis verificada; falta que el dueño confirme si el problema sigue.
+
+## v479 — Aviso en Despacho si la salida es menor que las salidas adicionales (solo frontend: app.js, sw.js)
+- Caso (captura de Muñoz 30-12): chuleta con «+31,15 kg» de salida adicional y «Salió» 14,35. La salida adicional no quedó en el total (causa no encontrada en el servidor: probado jueves/viernes con el día anterior). Ahora, en Salida, si el total en kilos es menor que la suma de los `EXTRA … kg` de `obs`, la fila muestra en rojo «La salida (X kg) es menor que las salidas adicionales (Y kg). Revisa el total.» Solo sintaxis verificada.
