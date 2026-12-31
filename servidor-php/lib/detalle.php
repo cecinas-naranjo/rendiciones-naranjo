@@ -48,6 +48,7 @@ function guardarDetalle($token, $fecha = '', $folio_key = '', $pagos = [], $_sin
         $limpios = pagos_limpios((array)$pagos);
         $suma = array_sum(array_map(fn($p) => num($p['monto']), $limpios));
         $aprobado = 0; foreach (consultar('DESCUENTOS', ['folio_key' => $d['folio_key']]) as $x) if ($x['estado'] === 'APROBADO') { $aprobado = num($x['monto']); break; }
+        if (es_nc($d['tipo'])) { cambiar('DOCUMENTOS', $d['_row'], ['estado' => 'DETALLADO']); return ['folio_key' => $d['folio_key'], 'estado' => 'DETALLADO']; }   // v486
         $desc = $aprobado + (nc_aprob_de($d['fecha'])[$d['folio_key']] ?? 0);
         if (round($suma + $desc) !== round(num($d['total']))) falla('La suma (' . ($suma + $desc) . ') no cuadra con el total del documento (' . num($d['total']) . ').');
         borrar('PAGOS', array_map(fn($x) => $x['_row'], consultar('PAGOS', ['folio_key' => $d['folio_key']])));

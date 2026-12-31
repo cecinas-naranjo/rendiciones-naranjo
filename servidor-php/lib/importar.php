@@ -205,18 +205,19 @@ function docs_del_dia(string $fecha, string $vendedor = ''): array {
         $ncAprob = array_sum(array_map(fn($x) => round(num($x['monto'])), $apr));
         $descAprob = array_sum(array_map(fn($x) => num($x['monto']), array_filter($ds, fn($x) => $x['estado'] === 'APROBADO'))) + $ncAprob;
         $completo = $ncAprob > 0 && round(num($d['total']) - $descAprob) <= 0;
+        $esNc = es_nc($d['tipo']);   // v486: una nota de crédito de Mi DTE no lleva pago que detallar
         $pg = $completo ? [] : $p;
         $pagado = array_sum(array_map(fn($x) => num($x['monto']), $pg));
         $desc = array_map(fn($x) => ['id' => $x['id'], 'monto' => num($x['monto']), 'motivo' => $x['motivo'], 'estado' => $x['estado'], 'autorizado_por' => $x['autorizado_por']], $ds);
         foreach ($apr as $x) $desc[] = ['id' => $x['id'], 'monto' => round(num($x['monto'])), 'motivo' => ($x['modo'] === 'COMPLETO' ? 'Anulación completa' : 'Nota de crédito parcial') . ($x['motivo'] !== '' ? ': ' . $x['motivo'] : ''), 'estado' => 'APROBADO', 'autorizado_por' => $x['resuelto_por'], 'nc' => true];
         $out[] = [
             'folio_key' => $k, 'fecha' => $d['fecha'], 'tipo' => $d['tipo'], 'folio' => $d['folio'], 'cliente' => $d['cliente'], 'rut' => $d['rut'], 'total' => num($d['total']),
-            'condicion_dte' => $d['condicion_dte'], 'terminal' => $d['terminal'], 'vendedor' => $d['vendedor'], 'estado' => $completo ? 'DETALLADO' : $d['estado'], 'destinoManual' => (folio_destino_mapa()[$k][0] ?? ''),
+            'condicion_dte' => $d['condicion_dte'], 'terminal' => $d['terminal'], 'vendedor' => $d['vendedor'], 'estado' => ($completo || $esNc) ? 'DETALLADO' : $d['estado'], 'esNC' => $esNc, 'destinoManual' => (folio_destino_mapa()[$k][0] ?? ''),
             'pagos' => array_map(fn($x) => ['forma' => $x['forma'], 'banco' => $x['banco'], 'monto' => num($x['monto']), 'referencia' => $x['referencia'],
                 'cheque_numero' => $x['cheque_numero'] ?? '', 'cheque_fecha' => $x['cheque_fecha'] ?? '', 'cheque_titular' => $x['cheque_titular'] ?? ''], $pg),
             'descuentos' => $desc,
             'anulaciones' => array_map(fn($x) => ['id' => $x['id'], 'modo' => $x['modo'], 'monto' => round(num($x['monto'])), 'estado' => $x['estado']], $as),
-            'ncAprob' => $ncAprob, 'anulado' => $completo, 'pagado' => $pagado, 'descAprob' => $descAprob, 'diferencia' => num($d['total']) - $pagado - $descAprob,
+            'ncAprob' => $ncAprob, 'anulado' => $completo, 'pagado' => $pagado, 'descAprob' => $descAprob, 'diferencia' => $esNc ? 0 : num($d['total']) - $pagado - $descAprob,
             'detalladoPor' => ($p && $p[0]['registrado_por'] !== '' && $p[0]['registrado_por'] !== $d['vendedor']) ? ($nombres[$p[0]['registrado_por']] ?? $p[0]['registrado_por']) : '',
         ];
     }

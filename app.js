@@ -1638,6 +1638,7 @@ async function vFolios(m) {
   if (S.autoempezar) { S.autoempezar = false; const e = $('#emp'); if (e) e.click(); }      // viene del botón de "Hoy"
 }
 function chipsEstado(d) {
+  if (d.esNC) return '<span class="chip ok">Nota de crédito · no se detalla</span>';
   let h = d.estado === 'DETALLADO' ? `<span class="chip ok">Detallado${d.detalladoPor ? ' por ' + esc(d.detalladoPor.split(' ')[0]) : ''}</span>` : '<span class="chip cu">Por detallar</span>';
   h += d.pagos.map(p => `<span class="chip">${FL[p.forma]}${p.banco ? ' ' + esc(p.banco) : ''}</span>`).join('');
   d.descuentos.forEach(x => h += x.nc ? `<span class="chip ok">${d.anulado ? 'Anulado' : 'Nota de crédito'} ${clp(x.monto)}</span>`
@@ -1792,6 +1793,7 @@ document.addEventListener('change', e => { const b = e.target.closest && e.targe
 const FORMAS_RAPIDAS = [['EFECTIVO', 'Efectivo', 'cash'], ['TRANSFERENCIA', 'Transferencia', 'bank'], ['CREDITO', 'Crédito', 'receipt'], ['CHEQUE', 'Cheque', 'list']];
 const esCreditoDTE = d => /cr[ée]dito/i.test(d.condicion_dte);
 function abrirDetalle(d, estadoDia, alGuardar, siguiente, ovPrevio) {
+  if (d.esNC) { if (ovPrevio) ovPrevio.remove(); return toast('Las notas de crédito de Mi DTE no se detallan: ya restan de la venta.'); }
   const cerrada = estadoDia === 'CERRADA';
   const descPend = d.descuentos.some(x => x.estado === 'PENDIENTE');
   if (cerrada || descPend || d.pagos.length > 1) { if (ovPrevio) ovPrevio.remove(); return abrirDetalleCompleto(d, estadoDia, alGuardar); }
