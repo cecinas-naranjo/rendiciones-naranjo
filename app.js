@@ -1197,7 +1197,7 @@ const ICO_AD = {
 const FORMAS_AD = [['EFECTIVO', 'Efectivo'], ['TRANSFERENCIA', 'Transferencia'], ['CREDITO', 'Crédito'], ['CHEQUE', 'Cheque']];
 /* v207: elegir el cliente de una boleta (Mi DTE las trae genéricas). Hoja con buscador sobre la lista de clientes del DTE; también acepta un nombre que no esté. alElegir({nombre, rut}) */
 const esBoletaGen = d => /bol/i.test(String(d.tipo || '')) && (/^66666666/.test(String(d.rut || '').replace(/[^0-9kK]/g, '')) || /^\s*CLIENTE\s+BOLETA\s*$/i.test(String(d.cliente || '')));
-async function elegirClienteBoleta(alElegir) {
+async function elegirClienteBoleta(alElegir, alCancelar) {
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Cliente de la boleta"><div class="grip"></div><div class="body">
     <div style="font-weight:700;font-size:19px">¿A quién corresponde la boleta?</div>
@@ -1205,7 +1205,9 @@ async function elegirClienteBoleta(alElegir) {
     <input class="in" id="cbq" autocomplete="off" placeholder="Buscar cliente…"><div id="cbr" style="margin-top:8px;max-height:46vh;overflow:auto"></div>
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="cbX" type="button">Cancelar</button></div></div></div>`;
   document.body.appendChild(ov);
-  const cerrar = () => cerrarHoja(ov); $('#cbX', ov).onclick = cerrar; ov.onclick = e => { if (e.target === ov) cerrar(); };
+  let elegido = false;
+  const cerrar = () => cerrarHoja(ov), cancelar = () => { cerrar(); if (!elegido && alCancelar) alCancelar(); };
+  $('#cbX', ov).onclick = cancelar; ov.onclick = e => { if (e.target === ov) cancelar(); };
   let clientes = [];
   const q = $('#cbq', ov), res = $('#cbr', ov);
   const buscar = () => { const t = normBus(q.value); let xs = clientes;
@@ -1217,9 +1219,23 @@ async function elegirClienteBoleta(alElegir) {
   q.oninput = buscar; buscar(); q.focus();
   res.onclick = e => { const b = e.target.closest('.cli'); if (!b) return;
     const c = b.dataset.libre ? { nombre: q.value.trim().toUpperCase(), rut: '' } : res._xs[Number(b.dataset.i)];
-    cerrar(); alElegir(c); };
+    elegido = true; cerrar(); alElegir(c); };
   try { clientes = (await pedir('listarClientes', [S.sess.token], claveApi('listarClientes', [S.sess.token])) || []).slice(); } catch (e) { try { clientes = (await api('listarClientes', S.sess.token) || []).slice(); } catch (x) { clientes = []; } }
   buscar();
+}
+/** v490: una boleta a crédito necesita razón social. Si el documento es boleta genérica, pide el cliente (de la lista o escrito) y lo guarda. Devuelve true si ya quedó con cliente. */
+function exigirClienteBoleta(d) {
+  if (!esBoletaGen(d)) return Promise.resolve(true);
+  return new Promise(res => {
+    elegirClienteBoleta(async c => {
+      try {
+        await api('asignarClienteDoc', S.sess.token, d.folio_key, c.nombre, c.rut);
+        d.cliente = c.nombre; d.rut = c.rut || ''; olvidarCache(false); purgarListas();
+        const t = $('.ctit'); if (t) t.textContent = d.cliente; const bb = $('#cbB'); if (bb) bb.remove();
+        res(true);
+      } catch (x) { toast((x && x.message) || 'No se pudo indicar el cliente. Revisa tu conexión.', true); res(false); }
+    }, () => { toast('La boleta a crédito necesita razón social.', true); res(false); });
+  });
 }
 /** Botón «Indicar cliente» del detalle de un folio que es boleta genérica. Devuelve el HTML; engancharClienteBoleta lo activa. */
 function htmlClienteBoleta(d) {
@@ -1362,6 +1378,7 @@ function abrirAdelanto(vend, alCerrar, edit) {
     if (ncOn && !nc) return toast('Escribe el monto de la nota de crédito o quítala.', true);
     if (nc > m) return toast('La nota de crédito no puede ser mayor al total.', true);
     let ncd = null; if (nc) { const r = leerNC($('#adNcD .ncdet', ov)); if (r.error) return toast(r.error, true); ncd = r.nc; }
+    if (tipo === 'Boleta' && !cli && ap > 0 && lineas.some(l => l.forma === 'CREDITO')) { toast('La boleta a crédito necesita razón social. Elige el cliente o escribe su nombre.', true); return elegirClienteBoleta(c => { cli = c; pintarCli(); toast('Cliente elegido. Toca Guardar de nuevo.'); }); }
     const pagos = [];
     for (let i = 0; ap > 0 && i < lineas.length; i++) { const l = lineas[i];
       if (!l.forma) return toast(lineas.length > 1 ? 'Elige la forma del pago ' + (i + 1) + '.' : 'Elige cómo pagó.', true);
@@ -1713,6 +1730,7 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
     if (saldo() !== 0) return;
     if (lineas.some(l => (l.forma === 'TRANSFERENCIA' || l.forma === 'DEP_EFECTIVO') && !l.banco)) return toast('Indica a qué banco llegó la transferencia o depósito.', true);
     for (const c of $$('.lch', ls)) { const r = leerCheque(c); if (r.error) return toast(r.error, true); Object.assign(lineas[c.dataset.i], r.datos); }
+    if (lineas.some(l => l.forma === 'CREDITO') && esBoletaGen(d)) { if (!(await exigirClienteBoleta(d))) return; }
     let ncx = null; if (lineas.some(l => l.forma === 'NOTA_CREDITO')) { const r = leerNC($('.ncdet', ov)); if (r.error) return toast(r.error, true); ncx = r.nc; }
     ok.disabled = true;
     try {
@@ -1852,6 +1870,10 @@ function abrirDetalle(d, estadoDia, alGuardar, siguiente, ovPrevio) {
   let forma = null;
   // Sin esperas: el folio se marca al instante y se guarda por detrás (en orden), mientras ya se detalla el siguiente.
   const guardar = (f, banco, cheque) => {
+    if (f === 'CREDITO' && esBoletaGen(d)) { exigirClienteBoleta(d).then(ok => { if (ok) guardar0(f, banco, cheque); }); return; }
+    guardar0(f, banco, cheque);
+  };
+  const guardar0 = (f, banco, cheque) => {
     if (banco && f === 'TRANSFERENCIA') try { localStorage.setItem('rn_banco_' + S.sess.usuario, banco); } catch (e) {}
     const lineas = [Object.assign({ forma: f, banco: banco || '', monto, referencia: '' }, cheque || {})];
     alGuardar(Object.assign({}, d, { estado: 'DETALLADO', pagos: lineas, pagado: monto, diferencia: d.total - monto - aprob, detalladoPor: S.sess.rol === 'VENDEDOR' ? '' : S.sess.nombre }));
@@ -1976,6 +1998,7 @@ function marcarVarios(docs, alGuardar) {
         const c = $('.vch[data-k="' + k + '"]', ov); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       cheques[k] = r.datos;
     }
+    for (const k of ks.filter(k => sel[k][0] === 'CREDITO')) { const d = pend.find(x => x.folio_key === k); if (d && esBoletaGen(d)) { toast('Folio ' + d.folio + ': boleta a crédito, elige la razón social.'); if (!(await exigirClienteBoleta(d))) return; } }
     const items = ks.map(k => sel[k][0] === 'CHEQUE' ? Object.assign({ folio_key: k, forma: 'CHEQUE' }, cheques[k]) : { folio_key: k, forma: sel[k][0], banco: sel[k][1] });
     try {
       const r = await api('guardarVarios', S.sess.token, S.fecha, items);
