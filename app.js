@@ -4010,7 +4010,7 @@ async function vEfectivo(m) {
       <small class="muted" id="s_ccn"></small>
       <dl class="efd" id="s_hel" hidden style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line,#ccc)"><dt><b>Helados (se deposita aparte)</b></dt><dd></dd>
         <dt>Billetes contados</dt><dd id="h_bil"></dd><dt>Gastos de Helados</dt><dd id="h_gas"></dd>
-        <dt>Monedas (al pozo)</dt><dd id="h_mon"></dd><dt><b>Efectivo a depositar de Helados</b></dt><dd id="h_dep"></dd></dl>
+        <dt>Monedas (al pozo)</dt><dd id="h_mon"></dd><dt>Efectivo de Helados</dt><dd id="h_tot"></dd><dt id="h_dpt">Ya depositado (depósitos registrados)</dt><dd id="h_dpd"></dd><dt><b id="h_lbl">Efectivo a depositar de Helados</b></dt><dd id="h_dep"></dd></dl>
       ${cerrada ? '<p class="muted">El día está cerrado: para cambiar el conteo hay que reabrirlo desde Rendición.</p>' : '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn cu" id="efg">Guardar conteo</button></div>'}</div>`);
   const filas = $$('.efv', m);
   function calc() {
@@ -4037,7 +4037,10 @@ async function vEfectivo(m) {
     const rm = r.reposMonedas || 0; $('#s_rm').textContent = rm ? '− ' + clp(rm) : ''; $('#s_rmt').style.display = $('#s_rm').style.display = rm ? '' : 'none';
     $('#s_dep').textContent = clp(bil + (r.gastos || 0) - cc - rm);
     const hh = $('#s_hel'), hay = filas.some(f => f.dataset.ap); hh.hidden = !hay;
-    if (hay) { $('#h_bil').textContent = clp(hb); $('#h_gas').textContent = clp(r.gastosHelados || 0); $('#h_mon').textContent = clp(hm); $('#h_dep').textContent = clp(hb + (r.gastosHelados || 0)); }
+    if (hay) { $('#h_bil').textContent = clp(hb); $('#h_gas').textContent = clp(r.gastosHelados || 0); $('#h_mon').textContent = clp(hm); const ht = hb + (r.gastosHelados || 0), hd = r.depositosHelados || 0, falta = ht - hd;
+      $('#h_tot').textContent = clp(ht); $('#h_dpd').textContent = hd ? '− ' + clp(hd) : ''; $('#h_dpt').style.display = $('#h_dpd').style.display = hd ? '' : 'none';
+      $('#h_lbl').textContent = hd ? (falta > 0 ? 'Falta depositar de Helados' : falta < 0 ? 'Depositado de más' : 'Helados: todo depositado ✓') : 'Efectivo a depositar de Helados';
+      $('#h_dep').textContent = hd && falta === 0 ? '$0' : clp(Math.abs(falta)); }
     return { esp, bil, mon, cc };
   }
   m.oninput = e => { if (e.target.matches('input')) { S.tocado = true; calc(); } };

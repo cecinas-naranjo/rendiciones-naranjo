@@ -391,6 +391,7 @@ function getConteoEfectivo($token, $fecha) {
     $ccConteo = r0(num($g['caja_chica'] ?? 0)); $ccDia = cc_dia($fecha);
     return ['fecha' => $fecha, 'estado' => $r['estado'], 'vendedores' => $vs, 'cajaChicaConteo' => $ccConteo, 'cajaChicaBil' => cc_billetes_dia($fecha), 'cajaChicaMon' => cc_monedas_dia($fecha), 'reposMonedas' => repos_monedas_dia($fecha), 'cajaChicaDia' => $ccDia, 'cajaChica' => $ccConteo + $ccDia,
         'gastos' => array_sum(array_map(fn($t) => $t['vendedor'] === HELADOS_USR ? 0 : r0(num($t['gastos'])), $r['porVendedor'])), 'gastosHelados' => array_sum(array_map(fn($t) => $t['vendedor'] === HELADOS_USR ? r0(num($t['gastos'])) : 0, $r['porVendedor'])),
+        'depositosHelados' => array_sum(array_map(fn($t) => $t['vendedor'] === HELADOS_USR ? r0(num($t['depositos'] ?? 0)) : 0, $r['porVendedor'])),
         'efectivoRecaudado' => array_sum(array_map(fn($t) => max(0, r0(num($t['efectivoEntregar']))), $r['porVendedor'])), 'obs' => $g['obs'] ?? ''];
 }
 function guardarConteoEfectivo($token, $fecha, $datos) {
