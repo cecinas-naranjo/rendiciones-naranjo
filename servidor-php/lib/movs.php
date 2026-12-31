@@ -251,7 +251,7 @@ function saldos_clientes(): array {
     };
     $aplicar = function ($f, $monto, $pago) { $q = min($monto, $f->credito - $f->pagado); if ($q <= 0) return 0;
         if (!empty($f->base) && substr((string)$pago['fecha'], 0, 10) <= $f->base) return $q;   // ya está dentro del saldo de la planilla
-        $f->pagado += $q; $f->pagos[] = ['fecha' => $pago['fecha'], 'monto' => $q, 'forma' => $pago['forma']]; return $q; };
+        $f->pagado += $q; $f->pagos[] = ['fecha' => $pago['fecha'], 'monto' => $q, 'forma' => $pago['forma'], 'anterior' => substr((string)$pago['fecha'], 0, 10) < substr((string)$f->fecha, 0, 10)]; return $q; };   // anterior = el pago tiene fecha antes de la factura (se marca para revisarlo)
     foreach ($superNC as $d) { $c = $cli($d['rut'], $d['cliente']); $m = abs(num($d['total'])); if ($m > 0) $c->abonos[] = ['fecha' => $d['fecha'], 'monto' => (int)round($m), 'forma' => 'NOTA_CREDITO', 'folio' => (string)$d['folio']]; }
     // 2) pagos: primero los que traen folio, después el resto (en orden de fecha)
     $cobros = array_map(fn($x) => ['fecha' => $x['fecha'], 'cliente' => $x['cliente'], 'rut' => $x['rut'], 'folio' => folio_num($x['folio']), 'folio_key' => $x['folio_key'], 'monto' => num($x['monto']), 'forma' => $x['forma']], leer('COBRANZA'));
@@ -262,11 +262,13 @@ function saldos_clientes(): array {
         $cp = ($p['rut'] !== '' && isset($clientes['R' . rut_base($p['rut'])])) ? $clientes['R' . rut_base($p['rut'])] : $buscarCliente($p['cliente']);
         if ($p['folio_key'] !== '' && isset($porKey[$p['folio_key']])) { [$c, $f] = $porKey[$p['folio_key']]; $resto -= $aplicar($f, $resto, $p); }
         elseif ($p['folio'] !== '' && isset($porFolio[$p['folio']])) {
-            $cands = $porFolio[$p['folio']]; $m = null;
-            foreach ($cands as $x) if ($cp === $x[0] && $x[1]->pagado < $x[1]->credito) { $m = $x; break; }
-            if (!$m) foreach ($cands as $x) if ($x[1]->pagado < $x[1]->credito) { $m = $x; break; }
-            if (!$m) $m = $cands[0];
-            $c = $m[0]; $resto -= $aplicar($m[1], $resto, $p);
+            $cands = $porFolio[$p['folio']]; $m = null; $fp = substr((string)$p['fecha'], 0, 10);
+            // el mismo N° de folio existe en boleta y factura y en distintos clientes: primero el del mismo cliente emitido antes del pago
+            foreach ($cands as $x) if ($cp === $x[0] && $x[1]->pagado < $x[1]->credito && substr((string)$x[1]->fecha, 0, 10) <= $fp) { $m = $x; break; }
+            if (!$m) foreach ($cands as $x) if ($cp === $x[0] && $x[1]->pagado < $x[1]->credito) { $m = $x; break; }
+            if (!$m && !$cp) foreach ($cands as $x) if ($x[1]->pagado < $x[1]->credito && substr((string)$x[1]->fecha, 0, 10) <= $fp) { $m = $x; break; }   // otro cliente: solo si el cobro no dice de quién es y la factura ya existía
+            if ($m) { $c = $m[0]; $resto -= $aplicar($m[1], $resto, $p); }
+            elseif (!$cp) $c = $cands[0][0];
         }
         $c = $c ?: $cp;
         if (!$c) continue;                                   // pago de un cliente sin créditos registrados en la app: no afecta saldos

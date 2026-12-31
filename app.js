@@ -3266,7 +3266,7 @@ async function vHistCred(m) {
   const r = await api('historialCreditos', S.sess.token);
   const H = S.hc = S.hc || { est: '', cmp: '', vend: '', canal: '', tipo: '', q: '', lim: 150, desde: '', hasta: '', dias: '' };
   const F = r.filas.map(f => Object.assign({}, f, {
-    est: f.soloPlanilla ? 'pagada' : f.saldo <= 0 ? 'pagada' : f.pagado > 0 ? 'parcial' : 'pendiente',
+    ant: (f.pagos || []).some(p => p.anterior), est: f.soloPlanilla ? 'pagada' : f.saldo <= 0 ? 'pagada' : f.pagado > 0 ? 'parcial' : 'pendiente',
     esp: String(f.estadoPlanilla) === 'PAGADO' ? 0 : f.montoPlanilla,
     cmp: !f.enPlanilla ? 'solo' : (f.saldo === (String(f.estadoPlanilla) === 'PAGADO' ? 0 : f.montoPlanilla) ? 'calza' : 'dif') }));
   const vends = [...new Set(F.map(f => f.vendedor).filter(Boolean))].sort();
@@ -3282,7 +3282,7 @@ async function vHistCred(m) {
     <details class="mas"><summary>Cómo van por mes de emisión</summary><div class="tw" id="hcm" style="margin-top:8px"></div></details>
     <div class="row" style="margin:14px 0 8px;flex-wrap:wrap;gap:8px">
       <input class="in grow" id="hq" placeholder="Buscar cliente, RUT o folio" style="min-width:200px" value="${esc(H.q)}">
-      <select class="in" id="he" style="width:auto"><option value="">Todos los estados</option><option value="pendiente">Pendientes</option><option value="parcial">Con abono</option><option value="pagada">Pagadas</option></select>
+      <select class="in" id="he" style="width:auto"><option value="">Todos los estados</option><option value="pendiente">Pendientes</option><option value="parcial">Con abono</option><option value="pagada">Pagadas</option><option value="ant">Con pago anterior a la factura</option></select>
       <select class="in" id="hm" style="width:auto"><option value="">Todo vs planilla</option><option value="calza">Calzan con la planilla</option><option value="dif">Distintos de la planilla</option><option value="solo">No están en la planilla</option></select>
       <select class="in" id="hv" style="width:auto"><option value="">Todos los vendedores</option>${vends.map(v => `<option>${esc(v)}</option>`).join('')}</select>
       <select class="in" id="ht" style="width:auto"><option value="">Crédito y cheques</option><option value="cred">Solo crédito (sin cheques)</option><option value="chq">Solo cheques</option></select>
@@ -3297,7 +3297,7 @@ async function vHistCred(m) {
   $('#hdi').value = H.dias; $('#he').value = H.est; $('#hm').value = H.cmp; $('#hv').value = H.vend; $('#hc').value = H.canal; $('#ht').value = H.tipo;
   const suma = (xs, k) => xs.reduce((a, x) => a + x[k], 0);
   const filtrar = () => { const q = normTxt(H.q), qd = H.q.replace(/\W/g, '').toLowerCase();
-    return F.filter(f => (!H.est || f.est === H.est) && (!H.cmp || f.cmp === H.cmp) && (!H.vend || f.vendedor === H.vend) && (!H.canal || f.canal === H.canal) && (!H.tipo || (H.tipo === 'chq') === !!f.cheque) && (!H.desde || String(f.fecha) >= H.desde) && (!H.hasta || String(f.fecha) <= H.hasta) && (!H.dias || (f.saldo > 0 && f.dias >= +H.dias)) &&
+    return F.filter(f => (!H.est || (H.est === 'ant' ? f.ant : f.est === H.est)) && (!H.cmp || f.cmp === H.cmp) && (!H.vend || f.vendedor === H.vend) && (!H.canal || f.canal === H.canal) && (!H.tipo || (H.tipo === 'chq') === !!f.cheque) && (!H.desde || String(f.fecha) >= H.desde) && (!H.hasta || String(f.fecha) <= H.hasta) && (!H.dias || (f.saldo > 0 && f.dias >= +H.dias)) &&
       (!q || normTxt(f.cliente).indexOf(q) >= 0 || (qd && (String(f.rut).replace(/\W/g, '').toLowerCase().indexOf(qd) >= 0 || String(f.folio).indexOf(qd) >= 0)))); };
   const resumen = () => {
     const xs = filtrar();
@@ -3313,11 +3313,11 @@ async function vHistCred(m) {
     $('#hl').innerHTML = orden.length ? `<table><thead><tr><th>Fecha</th><th>Cliente</th><th>Documento</th><th>Vendedor</th><th class="r">Crédito</th><th class="r">Cobrado</th><th class="r">Por cobrar</th><th>Estado</th><th>Planilla</th></tr></thead><tbody>${orden.slice(0, H.lim).map((f, i) => `<tr data-i="${i}" style="cursor:pointer">
       <td>${fcorta(f.fecha)}</td><td>${esc(f.cliente)}<div class="muted">${esc(f.rut || 'sin RUT')}</div></td><td>${esc(nom(f))} ${f.cheque ? '<span class="chip warn">Cheque</span>' : ''}</td><td>${esc(f.vendedor)}</td>
       <td class="r">${clp(f.credito)}</td><td class="r">${clp(f.pagado)}</td><td class="r"><b>${clp(f.saldo)}</b></td>
-      <td><span class="chip ${f.est === 'pagada' ? 'ok' : f.est === 'parcial' ? 'warn' : f.dias > 30 ? 'bad' : 'cu'}">${ESTL[f.est]}</span>${f.est !== 'pagada' ? `<div class="muted">${f.dias} días</div>` : ''}</td><td>${cmpTxt(f)}</td></tr>`).join('')}</tbody></table>
+      <td><span class="chip ${f.est === 'pagada' ? 'ok' : f.est === 'parcial' ? 'warn' : f.dias > 30 ? 'bad' : 'cu'}">${ESTL[f.est]}</span>${f.est !== 'pagada' ? `<div class="muted">${f.dias} días</div>` : ''}${f.ant ? '<div><span class="chip warn">Pago anterior a la factura</span></div>' : ''}</td><td>${cmpTxt(f)}</td></tr>`).join('')}</tbody></table>
       ${orden.length > H.lim ? '<div style="text-align:center;margin:10px"><button class="btn ghost sm" id="hmas">Ver más</button></div>' : ''}` : '<div class="empty">No hay documentos con ese filtro.</div>';
     if ($('#hmas')) $('#hmas').onclick = () => { H.lim += 150; resumen(); };
     $$('#hl tbody tr').forEach(tr => tr.onclick = () => { const f = orden[+tr.dataset.i];
-      const pg = f.pagos.length ? f.pagos.map(p => `<tr><td>${fcorta(p.fecha)}</td><td>${esc(String(p.forma).replace('_', ' ').toLowerCase())}</td><td class="r">${clp(p.monto)}</td></tr>`).join('') : '<tr><td colspan="3" class="muted">Sin pagos registrados en la app.</td></tr>';
+      const pg = f.pagos.length ? f.pagos.map(p => `<tr><td>${fcorta(p.fecha)}</td><td>${esc(String(p.forma).replace('_', ' ').toLowerCase())}${p.anterior ? ' <span class="chip warn">antes de la factura</span>' : ''}</td><td class="r">${clp(p.monto)}</td></tr>`).join('') : '<tr><td colspan="3" class="muted">Sin pagos registrados en la app.</td></tr>';
       verHoja(`<h3>${esc(f.cliente)}</h3><div class="muted">${esc(nom(f))} · ${fcorta(f.fecha)} · ${esc(f.vendedor)}${f.origen === 'CARGA' ? ' · viene de la planilla' : ''}</div>
         <div class="kpis" style="margin:10px 0"><div><span>Crédito</span><b>${clp(f.credito)}</b></div><div><span>Cobrado</span><b>${clp(f.pagado)}</b></div><div><span>Por cobrar</span><b>${clp(f.saldo)}</b></div></div>
         <table><thead><tr><th>Fecha</th><th>Forma</th><th class="r">Monto</th></tr></thead><tbody>${pg}</tbody></table>

@@ -349,7 +349,7 @@ function historialCreditos($token) {
                 'dias' => $f['dias'], 'vendedor' => $f['vendedorNombre'] ?? '', 'credito' => (int)round($f['credito']), 'pagado' => (int)round($f['pagado']), 'saldo' => $f['saldo'], 'cheque' => !empty($f['cheque']),
                 'origen' => ($f['origen'] ?? '') === 'CARGA' ? 'CARGA' : 'APP', 'enPlanilla' => (bool)$px, 'montoPlanilla' => $px ? (int)round(num($px['monto'])) : 0,
                 'estadoPlanilla' => $px ? (string)$px['estado'] : '', 'obs' => ($f['obs'] ?? '') ?: ($px['obs'] ?? ''),
-                'pagos' => array_map(fn($p) => ['fecha' => $p['fecha'], 'monto' => (int)round($p['monto']), 'forma' => $p['forma']], (array)($f['pagos'] ?? []))];
+                'pagos' => array_map(fn($p) => ['fecha' => $p['fecha'], 'monto' => (int)round($p['monto']), 'forma' => $p['forma'], 'anterior' => !empty($p['anterior'])], (array)($f['pagos'] ?? []))];
         }
     };
     $add($r['clientes'], 'C'); $add($r['supermercados'] ?? [], 'S'); $add($r['distribuidores'] ?? [], 'D');

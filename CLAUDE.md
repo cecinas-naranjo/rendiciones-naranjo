@@ -1933,3 +1933,8 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v488 — «Cambiar la fecha de un folio» (solo frontend: app.js, sw.js)
 - Pedido del dueño: ya no se habla de «pasar a hoy» ni «pasar a otro día»; solo se elige la fecha y se cambia. Detalle del folio: «Cambiar la fecha de este folio» + botón «Cambiar fecha»; Importar: tarjeta «Cambiar la fecha de un folio» (botón «Cambiar a <fecha>» / «Dejar su fecha»); Cambios por enviar: «Usar la fecha de hoy». El servidor no cambia: acepta cualquier día pasado (antes o después del actual), no futuro; ambos días deben estar abiertos.
+
+## v489 — Pagos con fecha anterior a la factura (servidor PHP `lib/movs.php`, `lib/creditos.php` + app.js, sw.js; hay que desplegar en cPanel)
+- Caso: facturas «Pagadas» con abonos de fecha anterior a la emisión. v481 (el sobrante de un pago no cubre facturas emitidas después) y v483 (RUT con y sin dígito = mismo cliente) cerraron dos causas. Esta cierra la tercera: un cobro con N° de folio sin `folio_key` se calzaba con cualquier factura/boleta de ese N° (de otro cliente o emitida después). Ahora `saldos_clientes` prefiere el mismo cliente con factura emitida antes del pago, luego el mismo cliente sin mirar fecha, y a otro cliente solo si el cobro no trae RUT/cliente y la factura ya existía.
+- Un cobro con `folio_key` exacto sigue aplicándose (la persona eligió ese folio), pero cada pago lleva `anterior` = fecha del pago < fecha de la factura. Historial de créditos: filtro «Con pago anterior a la factura», chip en la fila y «antes de la factura» en cada pago. Así se ven los que hay que corregir (fecha o folio mal puesto en la cobranza).
+- Sin prueba propia (suite SQLite igual que antes, solo fallas conocidas); no probado con datos reales.
