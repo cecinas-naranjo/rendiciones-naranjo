@@ -631,7 +631,7 @@ function abrirPendientes(soloSiHayErrores) {
       <p class="muted" style="margin:4px 0 10px">Se guardaron en este teléfono y se envían solos cuando hay internet. Si el servidor rechaza alguno (por ejemplo, si el día ya se cerró), queda aquí para que lo revises.</p>
       ${ys.length ? ys.map(p => `<div class="cfac"><div class="row" style="gap:8px"><span class="grow"><b>${esc(descPend(p))}</b><div class="muted">${fcorta(fechaDe(p))}</div>
         ${p.error ? `<div style="color:var(--bad)">${esc(p.error)}</div>` : '<div class="muted">Esperando conexión</div>'}</span>
-        ${p.error && p.fn === 'adelantarFolio' && fechaDe(p) < hoyCL() ? `<button class="btn cu sm" data-h="${esc(p.op)}">Pasar a hoy</button>` : ''}${p.error ? `<button class="btn ghost sm" data-r="${esc(p.op)}">Reintentar</button>` : ''}<button class="btn ghost sm" data-d="${esc(p.op)}">Descartar</button></div></div>`).join('') : '<div class="alert ok">No queda nada pendiente.</div>'}`; };
+        ${p.error && p.fn === 'adelantarFolio' && fechaDe(p) < hoyCL() ? `<button class="btn cu sm" data-h="${esc(p.op)}">Usar la fecha de hoy</button>` : ''}${p.error ? `<button class="btn ghost sm" data-r="${esc(p.op)}">Reintentar</button>` : ''}<button class="btn ghost sm" data-d="${esc(p.op)}">Descartar</button></div></div>`).join('') : '<div class="alert ok">No queda nada pendiente.</div>'}`; };
   ov.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Cambios por enviar"><div class="grip"></div><div class="body"></div>
     <div class="foot"><button class="btn ghost" id="pcx">Cerrar</button><span class="grow"></span><button class="btn cu" id="pcs">Enviar ahora</button></div></div>`;
   document.body.appendChild(ov); pintar();
@@ -1247,23 +1247,23 @@ function htmlMoverFolio(d) {
     .concat(S.cat.heladosOn ? [`<option value="HELADOS"${cur === 'HELADOS' ? ' selected' : ''}>Helados</option>`] : []);
   return `<label class="f" style="margin:6px 0 2px;font-size:13px">Rendir este folio en
     <select class="in" id="mvF">${ops.join('')}</select></label>
-    <div style="margin:8px 0 2px;font-size:13px"><span class="muted">Pasar este folio a otro día</span>
-      <div class="row" style="gap:8px;margin-top:4px"><input class="in" type="date" id="mvD" max="${hoyCL()}" value="${esc(d.fecha || '')}" style="flex:1"><button type="button" class="btn ghost sm" id="mvDb">Mover…</button></div></div>`;
+    <div style="margin:8px 0 2px;font-size:13px"><span class="muted">Cambiar la fecha de este folio</span>
+      <div class="row" style="gap:8px;margin-top:4px"><input class="in" type="date" id="mvD" max="${hoyCL()}" value="${esc(d.fecha || '')}" style="flex:1"><button type="button" class="btn ghost sm" id="mvDb">Cambiar fecha</button></div></div>`;
 }
 function engancharMoverFolio(ov, d, cerrada) {
   const s = $('#mvF', ov); if (!s) return;
   const bd = $('#mvDb', ov), fd = $('#mvD', ov);
   if (bd) { if (cerrada) { bd.disabled = true; fd.disabled = true; } else bd.onclick = async () => {
     const nf = fd.value;
-    if (!nf || nf === d.fecha) { toast('Elige otro día para pasar el folio', true); return; }
-    const ok = await confirmarHoja('¿Pasar el folio ' + d.folio + ' al ' + fechaLarga(nf) + '?', 'Hoy está en ' + esc(fechaLarga(d.fecha)) + '. Se mueven el documento, sus kilos y sus pagos. Los dos días deben estar abiertos.', 'Sí, mover');
+    if (!nf || nf === d.fecha) { toast('Elige una fecha distinta a la actual', true); return; }
+    const ok = await confirmarHoja('¿Cambiar la fecha del folio ' + d.folio + ' al ' + fechaLarga(nf) + '?', 'Ahora está en ' + esc(fechaLarga(d.fecha)) + '. Se mueven el documento, sus kilos y sus pagos. Los dos días deben estar abiertos.', 'Sí, cambiar');
     if (!ok) return;
     bd.disabled = true;
     try {
       await api('moverFolioDia', S.sess.token, d.folio_key, nf);
       olvidarCache(false); purgarListas(); cerrarHoja(ov);
-      toast('Folio ' + d.folio + ' pasó al ' + fechaLarga(nf)); ir(S.tab, true);
-    } catch (x) { toast(x.message || 'No se pudo mover el folio', true); bd.disabled = false; }
+      toast('Folio ' + d.folio + ' ahora tiene fecha ' + fechaLarga(nf)); ir(S.tab, true);
+    } catch (x) { toast(x.message || 'No se pudo cambiar la fecha del folio', true); bd.disabled = false; }
   }; }
   if (cerrada) { s.disabled = true; return; }
   s.onchange = async () => {
@@ -3761,12 +3761,12 @@ async function vImportar(m) {
       const movidos = docs.filter(x => x.f._aHoy);
       const hallados = q ? docs.filter(x => !x.f._aHoy && isoFecha(x.f.Fecha) !== hoy && (String(x.f.Folio).includes(q) || String(x.f['Nombre Cliente'] || '').toLowerCase().includes(q))).slice(0, 6) : [];
       const fila = (x, mov) => `<li><span class="grow">${nombreDoc(x.f)} ${esc(x.f.Folio)} · ${esc(x.f['Nombre Cliente'])} · <b>${clp(x.f.Total)}</b> <span class="muted">· ${esc(fcorta(mov ? x.f._fPrev : isoFecha(x.f.Fecha)))}</span></span>
-          <button class="btn ${mov ? 'ghost' : 'cu'} sm" data-pf="${esc(x.f.Folio)}" data-pt="${x.tipo}" data-pm="${mov ? 1 : 0}" data-pd="${hoy}">${mov ? 'Volver a su día' : (hoy === hoyCL() ? 'Pasar a hoy' : 'Pasar al ' + esc(fcorta(hoy)))}</button></li>`;
-      return `<div class="card ordc"><b>Pasar un folio a otro día</b>
-        <p class="muted" style="margin:4px 0 8px">Si un folio salió con fecha de otro día, elige el día de destino, búscalo aquí y pásalo.</p>
-        <label class="muted" for="pasard" style="display:block;margin-bottom:4px">¿A qué día lo quieres pasar?</label><input class="in" type="date" id="pasard" value="${hoy}" max="${hoyCL()}" style="margin-bottom:8px">
+          <button class="btn ${mov ? 'ghost' : 'cu'} sm" data-pf="${esc(x.f.Folio)}" data-pt="${x.tipo}" data-pm="${mov ? 1 : 0}" data-pd="${hoy}">${mov ? 'Dejar su fecha' : 'Cambiar a ' + esc(fcorta(hoy))}</button></li>`;
+      return `<div class="card ordc"><b>Cambiar la fecha de un folio</b>
+        <p class="muted" style="margin:4px 0 8px">Si un folio salió con fecha de otro día, elige la fecha que debe tener, búscalo aquí y cámbiala.</p>
+        <label class="muted" for="pasard" style="display:block;margin-bottom:4px">¿Qué fecha debe tener?</label><input class="in" type="date" id="pasard" value="${hoy}" max="${hoyCL()}" style="margin-bottom:8px">
         <input class="in" id="pasarq" placeholder="N° de folio o cliente" value="${esc(S.pasarQ || '')}" autocomplete="off">
-        ${movidos.length ? `<div class="muted" style="margin:10px 0 4px">Se pasarán de día (${movidos.length})</div><ul class="ordl">${movidos.map(x => fila(x, true)).join('')}</ul>` : ''}
+        ${movidos.length ? `<div class="muted" style="margin:10px 0 4px">Cambiarán de fecha (${movidos.length})</div><ul class="ordl">${movidos.map(x => fila(x, true)).join('')}</ul>` : ''}
         ${q ? (hallados.length ? `<ul class="ordl" style="margin-top:8px">${hallados.map(x => fila(x, false)).join('')}</ul>` : '<p class="muted" style="margin:8px 0 0">No hay folios de otros días con eso.</p>') : ''}</div>`;
     };
     autoNC();

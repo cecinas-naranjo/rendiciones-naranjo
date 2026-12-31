@@ -1930,3 +1930,6 @@ Tras cambiar archivos del frontend, subir la versión de `CACHE_NAME` en `sw.js`
 
 ## v487 — Helados en el producto de la nota de crédito (solo frontend: app.js, sw.js)
 - Pedido del dueño: al detallar una nota de crédito (v400), la lista de productos también trae los helados Kreems de `PRECIOS KREEMS.xlsx` (28 productos: paletas cremosas, rellenas y frutales, galletas NY). `HELADOS_NC` (app.js) se suma a la lista del catálogo en `camposNC`; el campo sigue admitiendo texto libre. Para agregar/quitar un helado, editar esa lista. Solo sintaxis verificada.
+
+## v488 — «Cambiar la fecha de un folio» (solo frontend: app.js, sw.js)
+- Pedido del dueño: ya no se habla de «pasar a hoy» ni «pasar a otro día»; solo se elige la fecha y se cambia. Detalle del folio: «Cambiar la fecha de este folio» + botón «Cambiar fecha»; Importar: tarjeta «Cambiar la fecha de un folio» (botón «Cambiar a <fecha>» / «Dejar su fecha»); Cambios por enviar: «Usar la fecha de hoy». El servidor no cambia: acepta cualquier día pasado (antes o después del actual), no futuro; ambos días deben estar abiertos.
