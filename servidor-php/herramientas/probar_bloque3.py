@@ -116,4 +116,9 @@ r=api('batch',[['guardarMov',[tiv,'GASTOS',F,{'concepto':'q','monto':1}]]]); chk
 r=api('buscarCobranza',tok,'C D'); chk('buscarCobranza por cliente',r['ok'] and r['data']['total']>0 and 'por' in r['data']['filas'][0],r)
 r=api('buscarCobranza',tok,'1001'); chk('buscarCobranza por folio',r['ok'] and r['data']['total']>0,r)
 r=api('buscarCobranza',tok,'x'); chk('buscarCobranza exige 2 caracteres',not r['ok'],r)
+r=api('buscarFolio',tok,'1001'); d0=(r['data']['docs'] or [{}])[0] if r['ok'] else {}
+chk('buscarFolio por folio: venta, estado, pagos y rinde',r['ok'] and r['data']['total']>0 and d0.get('esVenta') and 'estado' in d0 and 'pagos' in d0 and d0.get('rinde') and 'abonos' in d0,r)
+r=api('buscarFolio',tok,'C D'); chk('buscarFolio por cliente',r['ok'] and r['data']['total']>0,r)
+r=api('buscarFolio',tiv,'1001'); chk('buscarFolio no es para vendedores',not r['ok'],r)
+r=api('buscarFolio',tok,'x'); chk('buscarFolio exige 2 caracteres',not r['ok'],r)
 print('TODO OK' if ok else 'HAY FALLAS')

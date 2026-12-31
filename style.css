@@ -1657,3 +1657,6 @@ details.dpl .dfolio{padding:6px 0}
 #hck{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 #hck>div{padding:20px 32px}
 #hck b{font-size:20px;margin-top:8px;white-space:nowrap;letter-spacing:0}
+
+/* v485: Buscar folio */
+.bfc{margin-bottom:10px}.bfch{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.bfl>div{margin-top:5px;line-height:1.4}

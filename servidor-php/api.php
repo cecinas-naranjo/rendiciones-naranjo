@@ -33,6 +33,7 @@ require __DIR__ . '/lib/kpis.php';
 require __DIR__ . '/lib/precios.php';
 require __DIR__ . '/lib/kilosmes.php';
 require __DIR__ . '/lib/papelera.php';
+require __DIR__ . '/lib/buscar.php';
 
 // Permite que la app (GitHub Pages) llame a este servidor desde otro dominio.
 $origen = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -53,7 +54,7 @@ $API = [
     'guardarDetalle' => 'guardarDetalle', 'guardarDetalleVarios' => 'guardarDetalleVarios', 'guardarVarios' => 'guardarVarios', 'asignarClienteDoc' => 'asignarClienteDoc', 'asignarFolioDestino' => 'asignarFolioDestino', 'moverFolioDia' => 'moverFolioDia',
     'adelantarFolio' => 'adelantarFolio', 'adelantarVarios' => 'adelantarVarios', 'reintentarAdelantos' => 'reintentarAdelantos', 'listarAdelantos' => 'listarAdelantos',
     'editarAdelanto' => 'editarAdelanto', 'borrarAdelanto' => 'borrarAdelanto', 'aplicarAdelantoConNC' => 'aplicarAdelantoConNC',
-    'listarMov' => 'listarMov', 'buscarCobranza' => 'buscarCobranza', 'guardarMov' => 'guardarMov', 'editarCobranza' => 'editarCobranza', 'borrarMov' => 'borrarMov', 'guardarCobro' => 'guardarCobro',
+    'listarMov' => 'listarMov', 'buscarCobranza' => 'buscarCobranza', 'buscarFolio' => 'buscarFolio', 'guardarMov' => 'guardarMov', 'editarCobranza' => 'editarCobranza', 'borrarMov' => 'borrarMov', 'guardarCobro' => 'guardarCobro',
     'listarClientes' => 'listarClientes', 'porCobrar' => 'porCobrar', 'getSaldosClientes' => 'getSaldosClientes',
     'efectivoParaDepositar' => 'efectivoParaDepositar', 'guardarDeposito' => 'guardarDeposito', 'borrarDeposito' => 'borrarDeposito',
     'getDespacho' => 'getDespacho', 'saveDespacho' => 'saveDespacho', 'getSugerido' => 'getSugerido', 'listarDevoluciones' => 'listarDevoluciones',
@@ -74,7 +75,7 @@ $API = [
     'guardarConfigInventario' => 'guardarConfigInventario', 'aplicarNominaInventario' => 'aplicarNominaInventario', 'cargarSaldoInicial' => 'cargarSaldoInicial', 'actualizarNominaInventario' => 'actualizarNominaInventario',
 ];
 $LECTURAS = ['ping' => 1, 'catalogo' => 1, 'listarUsuariosAdmin' => 1, 'vendedoresReemplazo' => 1, 'listarTerminales' => 1, 'misDocumentos' => 1, 'listarAdelantos' => 1,
-    'listarMov' => 1, 'buscarCobranza' => 1, 'listarClientes' => 1, 'porCobrar' => 1, 'getSaldosClientes' => 1, 'efectivoParaDepositar' => 1, 'getDespacho' => 1, 'getSugerido' => 1, 'listarDevoluciones' => 1,
+    'listarMov' => 1, 'buscarCobranza' => 1, 'buscarFolio' => 1, 'listarClientes' => 1, 'porCobrar' => 1, 'getSaldosClientes' => 1, 'efectivoParaDepositar' => 1, 'getDespacho' => 1, 'getSugerido' => 1, 'listarDevoluciones' => 1,
     'getResumen' => 1, 'getInspeccion' => 1, 'archivoRendicion' => 1, 'getConteoEfectivo' => 1, 'getAvance' => 1, 'getMismoDia' => 1,
     'listarCheques' => 1, 'listarNotasCredito' => 1, 'historialCreditos' => 1, 'listarBoletasSinCliente' => 1, 'getInventario' => 1, 'getConfigInventario' => 1, 'getCajaChica' => 1, 'efectivoCajaChica' => 1, 'getPozoMonedas' => 1, 'listarAnulaciones' => 1, 'anulacionesPendientes' => 1, 'historial' => 1, 'getCanal' => 1, 'getDistDias' => 1, 'getSuperCreditos' => 1, 'getHelados' => 1, 'getClientesHelados' => 1, 'datosNubox' => 1, 'reporteVenta' => 1, 'getKpis' => 1, 'ultimosPrecios' => 1, 'getKilosMes' => 1, 'listarBorrados' => 1];
 // Guardados que agregan filas: si la app los reenvía (se cortó internet), se reconocen por su `op` y no se duplican.

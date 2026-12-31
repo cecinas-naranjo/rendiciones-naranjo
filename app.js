@@ -748,16 +748,16 @@ const TABS = {
   BODEGA: [['despacho', 'Despacho', 'box'], ['devoluciones', 'Devoluciones', 'undo']],
   RENDICION: [['resumen', 'Resumen del día', 'home'], ['efectivo', 'Conteo de efectivo', 'cash'], ['importar', 'Importar Mi DTE', 'upload'], ['folios', 'Detallar ventas', 'list'],
     ['despacho', 'Despacho y kilos', 'box'], ['devoluciones', 'Devoluciones', 'undo'], ['clihel', 'Clientes helados', 'users'],
-    ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['COBRANZA', 'Cobranza', 'cash'], ['deudores', 'Deudores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'],
+    ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['buscar', 'Buscar folio', 'list'], ['COBRANZA', 'Cobranza', 'cash'], ['deudores', 'Deudores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'],
     ['depositos', 'Depósitos', 'bank'], ['GASTOS', 'Gastos', 'receipt'], ['bancos', 'Bancos', 'bank'], ['cajachica', 'Caja chica', 'cash'], ['pozo', 'Pozo de monedas', 'cash'], ['PROVEEDORES', 'Proveedores', 'store'], ['CONSUMO', 'Consumo', 'box'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']]
 };
 TABS.SUPERVISOR = TABS.RENDICION.slice();
 TABS.ADMIN = TABS.SUPERVISOR.concat([['datos', 'Indicadores de gestión', 'chart'], ['usuarios', 'Usuarios', 'users']]);
 
 TABS.STOCK = [['inventario', 'Stock', 'box']];
-TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['bancos', 'Bancos', 'bank'], ['clihel', 'Clientes helados', 'users'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
+TABS.GERENCIA = [['datos', 'Indicadores de gestión', 'chart'], ['resumen', 'Resumen del día', 'home'], ['buscar', 'Buscar folio', 'list'], ['super', 'Supermercados', 'store'], ['distrib', 'Distribuidores', 'users'], ['saldos', 'Política de créditos', 'users'], ['histcred', 'Historial de créditos', 'list'], ['cheques', 'Cheques', 'doc'], ['notascred', 'Notas de crédito', 'undo'], ['bancos', 'Bancos', 'bank'], ['clihel', 'Clientes helados', 'users'], ['informes', 'Informes', 'doc'], ['historial', 'Historial', 'chart']];   // solo lectura
 // En oficina, las pantallas se agrupan por tarea (barra lateral en computador, barra inferior en el celular)
-const GRUPOS = [['g-hoy', 'Hoy', ['importar', 'resumen', 'efectivo'], 'home'], ['g-ventas', 'Ventas', ['folios', 'super', 'distrib'], 'upload'],
+const GRUPOS = [['g-hoy', 'Hoy', ['importar', 'resumen', 'efectivo'], 'home'], ['g-ventas', 'Ventas', ['buscar', 'folios', 'super', 'distrib'], 'upload'],
   ['g-cobro', 'Créditos', ['COBRANZA', 'deudores', 'saldos', 'histcred', 'cheques', 'notascred'], 'cash'],
   ['g-caja', 'Caja', ['depositos', 'bancos', 'GASTOS', 'cajachica', 'pozo', 'PROVEEDORES', 'CONSUMO'], 'bank'], ['g-bodega', 'Bodega', ['despacho', 'devoluciones', 'clihel'], 'box'], ['g-mas', 'Informes', ['datos', 'informes', 'historial', 'usuarios'], 'dots']];
 const ICO_GRUPO = { 'g-hoy': 'home', 'g-ventas': 'receipt', 'g-cobro': 'cash', 'g-caja': 'bank', 'g-bodega': 'box', 'g-mas': 'chart' };
@@ -1118,7 +1118,7 @@ function ir(t, silencioso) {
   let m = main.firstElementChild;          // cada carga tiene su propio contenedor: si llega tarde, no pisa la pantalla nueva
   const nuevo = !silencioso || !m || !m.classList.contains('vm');
   const salir = nuevo && m && m.classList.contains('vm') && m._tab !== t && !m.querySelector('.sk');
-  const v = { hoy: vHoy, folios: vFolios, despacho: vDespacho, resumen: vResumen, importar: vImportar, depositos: vDepositos, inventario: vInventario, saldos: vSaldos, deudores: vDeudores, histcred: vHistCred, cheques: vCheques, notascred: vNotasCredito, super: m => vCanal(m, 'SUPERMERCADOS'), distrib: m => vCanal(m, 'DISTRIBUIDORES'), cajachica: vCajaChica, pozo: vPozo, bancos: vBancos, usuarios: vUsuarios, datos: vDatos, devoluciones: vDevoluciones, helados: vHelados, clihel: vClientesHelados, efectivo: vEfectivo, historial: vHistorial, informes: vInformes }[t] || vMov;
+  const v = { hoy: vHoy, folios: vFolios, despacho: vDespacho, resumen: vResumen, importar: vImportar, depositos: vDepositos, inventario: vInventario, saldos: vSaldos, deudores: vDeudores, histcred: vHistCred, buscar: vBuscar, cheques: vCheques, notascred: vNotasCredito, super: m => vCanal(m, 'SUPERMERCADOS'), distrib: m => vCanal(m, 'DISTRIBUIDORES'), cajachica: vCajaChica, pozo: vPozo, bancos: vBancos, usuarios: vUsuarios, datos: vDatos, devoluciones: vDevoluciones, helados: vHelados, clihel: vClientesHelados, efectivo: vEfectivo, historial: vHistorial, informes: vInformes }[t] || vMov;
   const arrancar = () => {
     if (id !== S.vistaId) return;           // la persona ya fue a otra parte durante la salida
     if (nuevo) { m = document.createElement('div'); m.className = 'vm'; main.replaceChildren(m); m.innerHTML = skeleton(4); if (!silencioso) window.scrollTo({ top: 0, behavior: 'instant' }); }
@@ -4277,6 +4277,54 @@ async function papeleraCard(box) {
     catch (x) { toast(x.message || 'No se pudo recuperar', true); b.disabled = false; }
   };
   cargar();
+}
+/* v485: buscador global de facturas, boletas y notas de crédito */
+const FORMA_TXT = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', DEP_EFECTIVO: 'Depósito de efectivo', CHEQUE: 'Cheque', CREDITO: 'Crédito', NOTA_CREDITO: 'Nota de crédito' };
+async function vBuscar(m) {
+  render(m, `<h2>Buscar folio</h2>
+    <div class="row" style="gap:8px;margin:6px 0 4px"><input class="in grow" id="bfq" placeholder="Folio, cliente, RUT o monto" autocomplete="off" value="${esc(S.bfq || '')}"><button class="btn cu" id="bfb" type="button">Buscar</button></div>
+    <div class="muted" style="margin-bottom:12px">Ejemplos: 41556 · Dulce Aroma · 76.765.865 · 337162</div>
+    <div id="bfr"></div>`);
+  const dmy = f => String(f || '').split('-').reverse().join('-');
+  const fila = d => {
+    const nom = (String(d.tipo || '').replace(' Electrónica', '') + ' ' + d.folio).trim();
+    const clase = d.clase === 'VENTA' ? '<span class="chip ok">Es venta</span>' : d.clase === 'NC' ? '<span class="chip warn">Nota de crédito · resta de la venta</span>' : '<span class="chip">Guía de despacho · no es venta</span>';
+    const est = d.clase !== 'VENTA' ? '' : d.estado === 'DETALLADO' ? '<span class="chip ok">Detallado</span>' : '<span class="chip cu">Por detallar</span>';
+    const cr = d.credito;
+    const deuda = !cr ? '' : cr.saldo <= 0 ? '<span class="chip ok">Crédito pagado</span>' : cr.pagado > 0 ? `<span class="chip warn">Con abono · debe ${clp(cr.saldo)}</span>` : `<span class="chip warn">A crédito · debe ${clp(cr.saldo)}</span>`;
+    const lineas = [];
+    lineas.push(`<div><b>Rinde:</b> ${esc(d.rinde)} · ${esc(d.canal)}${d.vendedor && d.vendedor !== d.rinde ? ' <span class="muted">(emitida desde el terminal de ' + esc(d.vendedor) + ')</span>' : ''}</div>`);
+    if (d.clase === 'VENTA') {
+      if (d.pagos.length) lineas.push(`<div><b>Cómo pagó:</b> ${d.pagos.map(p => `${esc(FORMA_TXT[p.forma] || p.forma)}${p.banco ? ' ' + esc(p.banco) : ''}${p.cheque ? ' N° ' + esc(p.cheque) : ''} <b>${clp(p.monto)}</b>`).join(' · ')}<br><span class="muted">Detalló ${esc(d.pagos[0].por || '')}${d.pagos[0].cuando ? ' · ' + esc(String(d.pagos[0].cuando).slice(0, 16)) : ''}</span></div>`);
+      else lineas.push(`<div><b>Cómo pagó:</b> <span class="muted">aún sin detallar${d.condicionDte ? ' · Mi DTE dice ' + esc(d.condicionDte) : ''}</span></div>`);
+      const nc = d.pagos.filter(p => p.forma === 'NOTA_CREDITO' && p.nota);
+      nc.forEach(p => lineas.push(`<div class="muted">Nota de crédito: ${esc(p.nota)}</div>`));
+    }
+    if (cr) lineas.push(`<div><b>Crédito:</b> ${clp(cr.monto)} · abonado ${clp(cr.pagado)} · <b>saldo ${clp(cr.saldo)}</b>${cr.cheque ? ' · en cheque' : ''}${cr.dias != null && cr.saldo > 0 ? ' · ' + cr.dias + ' días' : ''} <span class="muted">(${esc(cr.tipoCliente)})</span></div>`);
+    if (d.abonos.length) lineas.push(`<div><b>Abonos / cobranza (${d.abonos.length}):</b>${d.abonos.map(a => `<div class="muted" style="margin-left:10px">${esc(dmy(a.fecha))} · <b>${clp(a.monto)}</b> · ${esc(FORMA_TXT[a.forma] || a.forma)}${a.banco ? ' ' + esc(a.banco) : ''}${a.cheque ? ' N° ' + esc(a.cheque) : ''} · ${esc(a.vendedor || '')}${a.por && a.por !== a.vendedor ? ' (registró ' + esc(a.por) + ')' : ''}</div>`).join('')}</div>`);
+    else if (d.clase === 'VENTA') lineas.push('<div><b>Abonos:</b> <span class="muted">ninguno</span></div>');
+    if (d.planilla) lineas.push(`<div><b>Planilla de créditos:</b> ${esc(d.planilla.estado)} · ${clp(d.planilla.monto)}${d.planilla.obs ? ' · ' + esc(d.planilla.obs) : ''}</div>`);
+    d.adelantos.forEach(a => lineas.push(`<div><b>Folio anotado por el vendedor:</b> ${esc(a.vendedor)} el ${esc(dmy(a.fecha))} · ${clp(a.monto)} · ${esc(a.estado)}${a.nota ? ' <span class="muted">' + esc(a.nota) + '</span>' : ''}</div>`));
+    d.anulaciones.forEach(a => lineas.push(`<div><b>Anulación ${esc(a.estado.toLowerCase())}:</b> ${esc(a.modo)} · ${clp(a.monto)}${a.motivo ? ' · ' + esc(a.motivo) : ''}${a.ncFolio ? ' · NC ' + esc(a.ncFolio) : ''}</div>`));
+    return `<div class="card bfc"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-size:17px">${esc(nom)}</b><span class="muted">${esc(dmy(d.fecha))}</span><span class="grow"></span><b style="font-size:17px">${clp(d.total)}</b></div>
+      <div style="margin:2px 0 6px">${esc(d.cliente || '(sin cliente)')}${d.rut ? ' <span class="muted">· ' + esc(d.rut) + '</span>' : ''}</div>
+      <div class="bfch">${clase}${est}${deuda}${d.diaCerrado ? '<span class="chip">Día cerrado</span>' : ''}</div>
+      <div class="bfl">${lineas.join('')}</div></div>`;
+  };
+  const buscar = async () => {
+    const q = $('#bfq', m).value.trim(), box = $('#bfr', m), b = $('#bfb', m), fin = botonOcupado(b, 'Buscando…');
+    S.bfq = q;
+    try {
+      const r = await api('buscarFolio', S.sess.token, q);
+      const partes = [];
+      if (r.docs.length) partes.push(`<div class="muted" style="margin-bottom:6px">${r.total} documento${r.total === 1 ? '' : 's'}${r.total > r.docs.length ? ' (se muestran los más recientes; afina la búsqueda)' : ''}</div>${r.docs.map(fila).join('')}`);
+      if (r.anotados.length) partes.push(`<h3>Folios anotados por vendedores que aún no llegan de Mi DTE</h3>${r.anotados.map(a => `<div class="card bfc"><b>${esc(a.tipo)} ${esc(a.folio)}</b> · ${esc(dmy(a.fecha))} · ${clp(a.monto)}<br><span class="muted">${esc(a.vendedor)}${a.cliente ? ' · ' + esc(a.cliente) : ''} · ${esc(a.estado)}${a.nota ? ' · ' + esc(a.nota) : ''}</span></div>`).join('')}`);
+      if (r.soloPlanilla.length) partes.push(`<h3>Solo en la planilla de créditos (no hay documento importado)</h3>${r.soloPlanilla.map(a => `<div class="card bfc"><b>${esc(a.tipo)} ${esc(a.folio)}</b> · ${esc(dmy(a.fecha))} · ${clp(a.monto)}<br>${esc(a.cliente)}${a.rut ? ' <span class="muted">· ' + esc(a.rut) + '</span>' : ''}<br><span class="muted">Planilla: ${esc(a.estado)}${a.obs ? ' · ' + esc(a.obs) : ''}${a.saldo != null ? ' · la app dice que debe ' + clp(a.saldo) : ''}</span></div>`).join('')}`);
+      box.innerHTML = partes.join('') || '<div class="empty">No hay nada con eso. Prueba con el número de folio o parte del nombre del cliente.</div>';
+    } catch (e) { box.innerHTML = ''; toast(e.message || 'No se pudo buscar.', true); } finally { fin(); }
+  };
+  $('#bfb', m).onclick = buscar; $('#bfq', m).onkeydown = e => { if (e.key === 'Enter') buscar(); };
+  if (S.bfq) buscar(); else setTimeout(() => { const i = $('#bfq', m); if (i) i.focus(); }, 60);
 }
 async function vInformes(m) {
   const hoy = hoyCL();
