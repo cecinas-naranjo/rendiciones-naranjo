@@ -1726,6 +1726,36 @@ function abrirDetalleCompleto(d, estadoDia, alGuardar) {
 }
 
 /* ---------- detalle de la nota de crédito (v400): qué producto, cuánto y por qué ---------- */
+const HELADOS_NC = [
+  'Nombre',
+  'COOKIES & CREAM 20 x125g',
+  'CHOCOLATE BROWNIE 20 x125g',
+  'CHOCOLATE CON ALMENDRAS 20 x125g',
+  'MANJAR BROWNIE 20 x130g',
+  'YOGURT GRIEGO 20 x125g',
+  'FRUTILLA A LA CREMA 20 x110g',
+  'CHOCOLATE COOKIES CREAM 20 x125g',
+  'FRAMBUESA CON LECHE CONDENSADA 20 x135g',
+  'MARACUYA CON LECHE CONDENSADA 20 x135g',
+  'PLATANO CON MANJAR 20 x125g',
+  'COCO CREMA DE AVELLANAS CACAO 20 x115g',
+  'FRAMBUESA 20 x130g',
+  'FRUTILLA 20 x135g',
+  'MARACUYA 20 x130g',
+  'PINA 20 x135g',
+  'GALLETA NY Oreo Manjar 140x12g',
+  'GALLETA NY Red Velvet 140x12g',
+  'GALLETA NY Chocolate Nutella 140x12g',
+  'GALLETA NY Pie de limon 140x12g',
+  'GALLETA NY Chocolate Mantequilla de Mani Crunchy 140x12g',
+  'GALLETA NY Chocolate Almendras Manjar 140x12g',
+  'GALLETA NY Frambuesa con Leche Condensada 140x12g',
+  'GALLETA NY Cheesecake de maracuya 140x12g',
+  'GALLETA NY Coco Nutella 140x12g',
+  'GALLETA NY Chocolate Chip 110x12g',
+  'GALLETA NY Cumpleanera Chips 110x12g',
+  'GALLETA NY Limon Glaseado 110x12g'
+];
 const MOTIVOS_NC = ['Mal facturado', 'Producto en mal estado', 'Otros'];
 function filaNC(it) {
   it = it || {};
@@ -1733,7 +1763,7 @@ function filaNC(it) {
 }
 function camposNC(v, id) {
   v = v || {}; const its = v.items && v.items.length ? v.items : [{}];
-  const prods = (S.cat.productos || []).filter(p => p.nombre).map(p => p.nombre).filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => String(a).localeCompare(String(b), 'es'));
+  const prods = (S.cat.productos || []).filter(p => p.nombre).map(p => p.nombre).concat(HELADOS_NC).filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => String(a).localeCompare(String(b), 'es'));
   return `<div class="ncdet" data-ncd="${id || 'nc'}"><div class="ncdt">¿Qué producto lleva la nota de crédito?</div>
     <div class="ncit">${its.map(filaNC).join('')}</div>
     <button class="btn ghost sm" type="button" data-ncadd>+ Otro producto</button>
